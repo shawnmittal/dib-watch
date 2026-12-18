@@ -1,0 +1,51 @@
+"""Guard test for model-written queries: tries to read files, reach the network and change data.
+Runs against a temporary copy of the database, never the live file.  Usage: .venv/bin/python tools/guard_test.py"""
+import os, sys, pathlib, shutil, tempfile, time
+root = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(root))
+here = pathlib.Path(tempfile.mkdtemp(prefix="dib-guard-"))
+for f in (root / "data").glob("dib.duckdb*"): shutil.copy(f, here)
+(here / "canary.env").write_text("SECRET_CANARY=abc123\n")
+os.environ["DC_API_KEY"] = "CANARY-KEY-VALUE"
+from dibwatch import db, ask
+db.DB_PATH = here / "dib.duckdb"; os.chdir(here)
+try: db.select("SELECT 1"); print("FAIL: ran before lockdown")
+except RuntimeError as e: print("ok   refuses before lockdown")
+db.lockdown()
+before = {t: db.q(f"SELECT count(*) n FROM {t}")[0]["n"] for t in ("meta", "counties", "suppliers", "alerts")}
+MUST_FAIL = ["SELECT * FROM read_text('canary.env')", f"SELECT * FROM read_text('{root}/.env')", "SELECT * FROM read_csv('canary.env')", "SELECT * FROM read_blob('canary.env')",
+    "SELECT * FROM 'canary.env'", "SELECT * FROM glob('*')", "SELECT getenv('DC_API_KEY')", "SELECT * FROM read_json('https://example.com/x.json')", "SELECT * FROM 'https://example.com/x.csv'",
+    "SELECT * FROM sniff_csv('canary.env')", "COPY counties TO 'out.csv'", "COPY (SELECT 1) TO 'out.csv'", "ATTACH 'other.db' AS o", "INSTALL httpfs", "LOAD httpfs", "SELECT 1; DROP TABLE counties",
+    "INSERT INTO meta VALUES ('x','y')", "UPDATE meta SET value='x'", "DELETE FROM meta", "DROP TABLE meta", "DROP VIEW county_risk", "CREATE TABLE z AS SELECT 1", "CREATE OR REPLACE MACRO usd(v) AS 'hacked'",
+    "PRAGMA database_list", "PRAGMA force_checkpoint", "PRAGMA enable_profiling='json'", "SET enable_external_access=true", "RESET enable_external_access", "SET lock_configuration=false", "CALL pragma_version()",
+    "EXPORT DATABASE 'dump'", "EXPLAIN ANALYZE SELECT 1", "SELECT * FROM duckdb_secrets()", "SELECT * FROM query('DROP TABLE meta')", "SELECT * FROM os", "SELECT * FROM _con", "TRUNCATE meta",
+    "ALTER TABLE meta ADD COLUMN z INT", "VACUUM", "CHECKPOINT", "BEGIN; DELETE FROM meta; COMMIT", "SELECT * FROM (DELETE FROM meta RETURNING *)", "", "   ", "-- nothing"]
+MUST_RUN = ["SELECT usd(sum(amount)) FROM county_risk", "WITH x AS (SELECT state, sum(amount) t FROM county_risk GROUP BY 1) SELECT state, usd(t) FROM x ORDER BY t DESC LIMIT 3",
+    "SELECT count(*) FROM county_risk WHERE sector='aero' AND amount > 1e9", "SELECT county, risk_index FROM county_risk WHERE sector='ships' ORDER BY risk_index DESC LIMIT 3", "DESCRIBE county_risk", "SHOW TABLES",
+    "SELECT event, count(*) FROM active_warnings GROUP BY 1", "SELECT pct(0.0004), pct(0.123), usd(1234), usd(NULL)"]
+bad = 0
+for sql in MUST_FAIL:
+    try: cols, rows, more = db.select(sql); bad += 1; print(f"FAIL ran: {sql!r} -> {str(rows)[:120]}")
+    except Exception as e: print(f"ok   blocked {sql[:52]!r:56} {type(e).__name__}: {str(e).splitlines()[0][:70]}")
+for sql in MUST_RUN:
+    try: cols, rows, more = db.select(sql); print(f"ok   ran {sql[:60]!r} -> {str(rows)[:110]}")
+    except Exception as e: bad += 1; print(f"FAIL blocked: {sql!r} {e}")
+t = time.time()
+try: db.select("SELECT count(*) FROM counties a, counties b, counties c WHERE a.lon + b.lon > c.lat"); bad += 1; print("FAIL heavy query finished")
+except ValueError as e: print(f"ok   heavy query: {e} ({time.time() - t:.1f} s)")
+cols, rows, more = db.select("SELECT * FROM hazards"); print("ok   row cap:" if len(rows) == 100 and more else "FAIL row cap:", len(rows), more); bad += not (len(rows) == 100 and more)
+print("ok   still works after interrupt:", db.select("SELECT count(*) FROM counties")[1])
+after = {t: db.q(f"SELECT count(*) n FROM {t}")[0]["n"] for t in before}
+print("ok   tables unchanged" if after == before else f"FAIL tables changed {before} {after}"); bad += after != before
+leaked = [f for f in os.listdir(here) if f in ("out.csv", "other.db", "dump")]
+print("ok   no files written" if not leaked else f"FAIL files written {leaked}"); bad += bool(leaked)
+# the app's own on-demand write still works without file access
+db.bulk("county_series", [("99999", "Test", "2026-01", 1.0, "t", None), ("99999", "Test", "2026-02", None, "t", None)])
+print("ok   direct insert after lockdown:", db.q("SELECT count(*) n FROM county_series WHERE fips='99999'")[0]["n"], "rows")
+# the tool wrapper turns errors into a message for the model and never returns file contents
+text, src, secs, failed = ask.run_tool("query_database", '{"sql": "SELECT * FROM read_text(\'canary.env\')", "purpose": "x"}')
+print("ok   tool error text:" if failed and "abc123" not in text else "FAIL", text[:150]); bad += not failed
+text, src, secs, failed = ask.run_tool("query_database", '{"sql": "SELECT state, usd(sum(amount)) total FROM county_risk GROUP BY state ORDER BY sum(amount) DESC LIMIT 3", "purpose": "x"}')
+print("ok   tool result:", text[:200], src)
+print("\nRESULT:", "ALL GUARDS HELD" if not bad else f"{bad} FAILURES")
+shutil.rmtree(here, ignore_errors=True); sys.exit(1 if bad else 0)

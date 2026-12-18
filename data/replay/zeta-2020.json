@@ -1,0 +1,191 @@
+{
+ "id": "zeta-2020",
+ "label": "Hurricane Zeta, Gulf Coast",
+ "valid": "2020-10-28T22:00:00Z",
+ "source": "Iowa Environmental Mesonet archive of National Weather Service warnings",
+ "alerts": [
+  {
+   "id": "replay:zeta-2020:JAN.TR.1028",
+   "event": "Tropical Storm Warning",
+   "severity": "Severe",
+   "headline": "Tropical Storm Warning issued by NWS JAN",
+   "effective": "2020-10-27T09:25:00Z",
+   "expires": "2020-10-29T04:40:00Z",
+   "fips": [
+    "28023",
+    "28035",
+    "28067",
+    "28073",
+    "28075",
+    "28091"
+   ]
+  },
+  {
+   "id": "replay:zeta-2020:MOB.TR.1028",
+   "event": "Tropical Storm Warning",
+   "severity": "Severe",
+   "headline": "Tropical Storm Warning issued by NWS MOB",
+   "effective": "2020-10-27T09:44:00Z",
+   "expires": "2020-10-29T12:00:00Z",
+   "fips": [
+    "01003",
+    "01013",
+    "01023",
+    "01025",
+    "01035",
+    "01039",
+    "01041",
+    "01053",
+    "01097",
+    "01099",
+    "01129",
+    "01131",
+    "28153"
+   ]
+  },
+  {
+   "id": "replay:zeta-2020:MOB.SS.1028",
+   "event": "Storm Surge Warning",
+   "severity": "Extreme",
+   "headline": "Storm Surge Warning issued by NWS MOB",
+   "effective": "2020-10-27T09:44:00Z",
+   "expires": "2020-10-29T09:03:00Z",
+   "fips": [
+    "01003",
+    "01097"
+   ]
+  },
+  {
+   "id": "replay:zeta-2020:LIX.HU.1028",
+   "event": "Hurricane Warning",
+   "severity": "Extreme",
+   "headline": "Hurricane Warning issued by NWS LIX",
+   "effective": "2020-10-27T12:00:00Z",
+   "expires": "2020-10-29T03:06:00Z",
+   "fips": [
+    "22005",
+    "22007",
+    "22051",
+    "22057",
+    "22063",
+    "22071",
+    "22075",
+    "22087",
+    "22089",
+    "22093",
+    "22095",
+    "22103",
+    "22105",
+    "22109",
+    "22117",
+    "28045",
+    "28047",
+    "28059",
+    "28109"
+   ]
+  },
+  {
+   "id": "replay:zeta-2020:LIX.SS.1028",
+   "event": "Storm Surge Warning",
+   "severity": "Extreme",
+   "headline": "Storm Surge Warning issued by NWS LIX",
+   "effective": "2020-10-27T12:00:00Z",
+   "expires": "2020-10-29T03:06:00Z",
+   "fips": [
+    "22071",
+    "22075",
+    "22087",
+    "22089",
+    "22095",
+    "22103",
+    "22105",
+    "22109",
+    "28045",
+    "28047",
+    "28059"
+   ]
+  },
+  {
+   "id": "replay:zeta-2020:LIX.TR.1028",
+   "event": "Tropical Storm Warning",
+   "severity": "Severe",
+   "headline": "Tropical Storm Warning issued by NWS LIX",
+   "effective": "2020-10-27T12:00:00Z",
+   "expires": "2020-10-29T03:06:00Z",
+   "fips": [
+    "22091",
+    "28113",
+    "28147"
+   ]
+  },
+  {
+   "id": "replay:zeta-2020:TAE.TR.1028",
+   "event": "Tropical Storm Warning",
+   "severity": "Severe",
+   "headline": "Tropical Storm Warning issued by NWS TAE",
+   "effective": "2020-10-28T09:02:00Z",
+   "expires": "2020-10-29T11:56:00Z",
+   "fips": [
+    "01031",
+    "01045",
+    "01061"
+   ]
+  },
+  {
+   "id": "replay:zeta-2020:BMX.TR.1028",
+   "event": "Tropical Storm Warning",
+   "severity": "Severe",
+   "headline": "Tropical Storm Warning issued by NWS BMX",
+   "effective": "2020-10-28T15:06:00Z",
+   "expires": "2020-10-29T08:59:00Z",
+   "fips": [
+    "01001",
+    "01005",
+    "01007",
+    "01011",
+    "01015",
+    "01017",
+    "01019",
+    "01021",
+    "01027",
+    "01029",
+    "01037",
+    "01047",
+    "01051",
+    "01055",
+    "01063",
+    "01065",
+    "01073",
+    "01081",
+    "01085",
+    "01087",
+    "01091",
+    "01101",
+    "01105",
+    "01109",
+    "01111",
+    "01113",
+    "01115",
+    "01117",
+    "01119",
+    "01121",
+    "01123",
+    "01125"
+   ]
+  },
+  {
+   "id": "replay:zeta-2020:MOB.HU.1028",
+   "event": "Hurricane Warning",
+   "severity": "Extreme",
+   "headline": "Hurricane Warning issued by NWS MOB",
+   "effective": "2020-10-28T15:36:00Z",
+   "expires": "2020-10-29T06:26:00Z",
+   "fips": [
+    "28039",
+    "28041",
+    "28111",
+    "28131"
+   ]
+  }
+ ]
+}

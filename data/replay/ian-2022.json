@@ -1,0 +1,191 @@
+{
+ "id": "ian-2022",
+ "label": "Hurricane Ian, Florida",
+ "valid": "2022-09-28T20:00:00Z",
+ "source": "Iowa Environmental Mesonet archive of National Weather Service warnings",
+ "alerts": [
+  {
+   "id": "replay:ian-2022:MFL.TR.1009",
+   "event": "Tropical Storm Warning",
+   "severity": "Severe",
+   "headline": "Tropical Storm Warning issued by NWS MFL",
+   "effective": "2022-09-26T21:04:00Z",
+   "expires": "2022-09-29T06:15:00Z",
+   "fips": [
+    "12011",
+    "12086",
+    "12087",
+    "12099"
+   ]
+  },
+  {
+   "id": "replay:ian-2022:MFL.SS.1009",
+   "event": "Storm Surge Warning",
+   "severity": "Extreme",
+   "headline": "Storm Surge Warning issued by NWS MFL",
+   "effective": "2022-09-26T21:04:00Z",
+   "expires": "2022-09-29T12:09:00Z",
+   "fips": [
+    "12087"
+   ]
+  },
+  {
+   "id": "replay:ian-2022:TBW.HU.1009",
+   "event": "Hurricane Warning",
+   "severity": "Extreme",
+   "headline": "Hurricane Warning issued by NWS TBW",
+   "effective": "2022-09-26T21:10:00Z",
+   "expires": "2022-09-29T09:10:00Z",
+   "fips": [
+    "12015",
+    "12027",
+    "12049",
+    "12055",
+    "12057",
+    "12071",
+    "12081",
+    "12103",
+    "12105",
+    "12115"
+   ]
+  },
+  {
+   "id": "replay:ian-2022:TBW.SS.1009",
+   "event": "Storm Surge Warning",
+   "severity": "Extreme",
+   "headline": "Storm Surge Warning issued by NWS TBW",
+   "effective": "2022-09-26T21:10:00Z",
+   "expires": "2022-09-29T12:25:00Z",
+   "fips": [
+    "12071",
+    "12103"
+   ]
+  },
+  {
+   "id": "replay:ian-2022:TBW.TR.1009",
+   "event": "Tropical Storm Warning",
+   "severity": "Severe",
+   "headline": "Tropical Storm Warning issued by NWS TBW",
+   "effective": "2022-09-27T09:08:00Z",
+   "expires": "2022-09-29T15:30:00Z",
+   "fips": [
+    "12017",
+    "12053",
+    "12075",
+    "12101",
+    "12119"
+   ]
+  },
+  {
+   "id": "replay:ian-2022:MLB.TR.1009",
+   "event": "Tropical Storm Warning",
+   "severity": "Severe",
+   "headline": "Tropical Storm Warning issued by NWS MLB",
+   "effective": "2022-09-27T09:31:00Z",
+   "expires": "2022-09-30T00:08:00Z",
+   "fips": [
+    "12061",
+    "12085",
+    "12111"
+   ]
+  },
+  {
+   "id": "replay:ian-2022:JAX.TR.1009",
+   "event": "Tropical Storm Warning",
+   "severity": "Severe",
+   "headline": "Tropical Storm Warning issued by NWS JAX",
+   "effective": "2022-09-27T15:13:00Z",
+   "expires": "2022-09-29T15:03:00Z",
+   "fips": [
+    "12019",
+    "12031",
+    "12035",
+    "12083",
+    "12089",
+    "12107",
+    "12109"
+   ]
+  },
+  {
+   "id": "replay:ian-2022:JAX.SS.1009",
+   "event": "Storm Surge Warning",
+   "severity": "Extreme",
+   "headline": "Storm Surge Warning issued by NWS JAX",
+   "effective": "2022-09-27T15:13:00Z",
+   "expires": "2022-09-30T15:00:00Z",
+   "fips": [
+    "12109"
+   ]
+  },
+  {
+   "id": "replay:ian-2022:MFL.HU.1009",
+   "event": "Hurricane Warning",
+   "severity": "Extreme",
+   "headline": "Hurricane Warning issued by NWS MFL",
+   "effective": "2022-09-27T20:59:00Z",
+   "expires": "2022-09-29T06:15:00Z",
+   "fips": [
+    "12021",
+    "12043",
+    "12051"
+   ]
+  },
+  {
+   "id": "replay:ian-2022:TAE.TR.1009",
+   "event": "Tropical Storm Warning",
+   "severity": "Severe",
+   "headline": "Tropical Storm Warning issued by NWS TAE",
+   "effective": "2022-09-27T21:04:00Z",
+   "expires": "2022-09-29T15:07:00Z",
+   "fips": [
+    "12029",
+    "12037"
+   ]
+  },
+  {
+   "id": "replay:ian-2022:MLB.HU.1009",
+   "event": "Hurricane Warning",
+   "severity": "Extreme",
+   "headline": "Hurricane Warning issued by NWS MLB",
+   "effective": "2022-09-27T21:17:00Z",
+   "expires": "2022-09-29T09:41:00Z",
+   "fips": [
+    "12009",
+    "12069",
+    "12093",
+    "12095",
+    "12097",
+    "12117",
+    "12127"
+   ]
+  },
+  {
+   "id": "replay:ian-2022:TBW.EW.3",
+   "event": "Extreme Wind Warning",
+   "severity": "Extreme",
+   "headline": "Extreme Wind Warning issued by NWS TBW",
+   "effective": "2022-09-28T19:03:00Z",
+   "expires": "2022-09-28T22:00:00Z",
+   "fips": [
+    "12015",
+    "12027",
+    "12071",
+    "12081",
+    "12115"
+   ]
+  },
+  {
+   "id": "replay:ian-2022:TBW.FF.5",
+   "event": "Flash Flood Warning",
+   "severity": "Severe",
+   "headline": "Flash Flood Warning issued by NWS TBW",
+   "effective": "2022-09-28T19:15:00Z",
+   "expires": "2022-09-28T23:15:00Z",
+   "fips": [
+    "12015",
+    "12081",
+    "12115"
+   ]
+  }
+ ]
+}

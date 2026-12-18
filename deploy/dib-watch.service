@@ -1,0 +1,12 @@
+[Unit]
+Description=DIB-Watch prototype (API, alert poller, dashboard)
+After=network-online.target
+
+[Service]
+WorkingDirectory=%h/Documents/dib-watch
+ExecStart=%h/Documents/dib-watch/.venv/bin/uvicorn dibwatch.app:app --host 0.0.0.0 --port 8600
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target
