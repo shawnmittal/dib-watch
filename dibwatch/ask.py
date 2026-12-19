@@ -413,7 +413,8 @@ def answer(question, history=()):
             for i, (c, (text, src, secs, failed)) in enumerate(zip(order, results)):
                 msgs.append({"role": "tool", "tool_call_id": c["id"], "content": text})
                 sources += [s for s in src if s not in sources]
-                yield {"t": "step_done", "i": steps + i, "secs": secs, "failed": failed}
+                # the page turns a web link in the answer into a real link only if a lookup returned that address, so text the model was fed cannot plant one
+                yield {"t": "step_done", "i": steps + i, "secs": secs, "failed": failed, "links": sorted(set(re.findall(r"https://[^\s\"'<>)\\]+", text)))[:60]}
             steps += len(order)
         yield {"t": "done", "secs": round(time.time() - t0, 1), "steps": steps, "sources": sources, "model": llm_settings()[1]}
     finally:

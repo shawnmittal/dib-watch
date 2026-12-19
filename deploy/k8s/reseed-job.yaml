@@ -34,7 +34,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: seed
-          image: ghcr.io/shawnmittal/dib-watch:0.2.1
+          image: ghcr.io/shawnmittal/dib-watch:0.2.2
           imagePullPolicy: IfNotPresent
           # every step except "replay", whose files ship with the image
           command: ["python", "-m", "dibwatch.seed", "shapes", "spend", "suppliers", "dc", "fema", "scores"]

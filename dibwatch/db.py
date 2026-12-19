@@ -1,5 +1,5 @@
 """One DuckDB file holds the seeded tables and the runtime tables. The app is the only writer while it runs."""
-import re, threading
+import re, threading, time
 import duckdb
 from .config import DB_PATH, DATA
 
@@ -43,31 +43,56 @@ def lockdown():
     global LOCKED
     con = connect()
     con.execute(helpers())
-    for stmt in ("SET memory_limit='1GB'", "SET threads=2", "SET enable_external_access=false", "SET lock_configuration=true"): con.execute(stmt)
+    for stmt in ("SET memory_limit='1GB'", "SET threads=2", "SET max_temp_directory_size='512MB'", "SET enable_external_access=false", "SET lock_configuration=true"): con.execute(stmt)
     LOCKED = True
 
 # PRAGMA parses as a SELECT even behind a comment, and the engine's own catalog functions and settings give away the
 # path of the database file, so a model-written query may not name any of them.
-# query() and query_table() run SQL held in a string, which would let a query spell those names in pieces.
-INTERNALS = re.compile(r"\b(pragma|pragma_\w+|duckdb_\w+|current_setting)\b|\b(query|query_table|which_secret|sql_auto_complete)\s*\(", re.I)
+# query() and query_table() run SQL held in a string, which would let a query spell those names in pieces, and the
+# Postgres-style catalog (pg_settings and the rest of pg_catalog) is a second door to the same settings.
+INTERNALS = re.compile(r"\b(pragma|pragma_\w+|duckdb_\w+|pg_\w+|current_setting)\b|\b(query|query_table|which_secret|sql_auto_complete)\s*\(", re.I)
+
+# The engine's memory limit does not cover what one expression builds: a query that repeats a string a million times
+# per row, or gathers a huge list, can take gigabytes in a second and get the whole process killed. Three things stand
+# in the way: the functions that do this are refused by name, the engine is asked for no more rows than will be
+# returned, and a watch on the process's memory stops a query that is growing it fast.
+BUILDERS = re.compile(r"\b(repeat|lpad|rpad|printf|format|bar|string_agg|group_concat|listagg|list|array_agg|list_resize|array_resize|bitstring|range|generate_series)\s*\(|\brecursive\b", re.I)
+GROWTH_MB = 500
+
+def rss_mb():
+    try:
+        with open("/proc/self/statm") as f: return int(f.read().split()[1]) * 4096 // (1 << 20)
+    except (OSError, ValueError, IndexError): return 0
 
 def select(sql, max_rows=100, timeout=6):
-    """Run one model-written statement. Guards: locked engine, a single SELECT-type statement that names no engine internals, a read-only transaction, a time limit and a row cap."""
+    """Run one model-written statement. Guards: locked engine, a single SELECT-type statement that names no engine internals
+    and no function that builds huge values, a read-only transaction, a row cap applied inside the engine, a time limit and a memory watch."""
     if not LOCKED: raise RuntimeError("Database is not locked down; refusing to run a model-written query.")
     cur = connect().cursor()
     stmts = cur.extract_statements(sql)
     if len(stmts) != 1 or stmts[0].type != duckdb.StatementType.SELECT or INTERNALS.search(sql):
         raise ValueError("Only one read-only SELECT statement over the DIB-Watch tables is allowed.")
-    timer = threading.Timer(timeout, cur.interrupt); timer.start()
+    if BUILDERS.search(sql):
+        raise ValueError("Functions that build long strings or lists (repeat, lpad, rpad, printf, format, string_agg, list, array_agg, range, generate_series) and recursive queries are not allowed. Return plain rows instead.")
+    text = re.sub(r";\s*(--[^\n]*\s*)*$", "", stmts[0].query.strip())   # the closing semicolon, and any comment after it
+    if not re.match(r"(?is)\s*(describe|show|summarize)\b", text):
+        text = f"SELECT * FROM (\n{text}\n) LIMIT {max_rows + 1}"   # on its own lines, so a trailing comment in the query cannot swallow the limit
+    why = []; done = threading.Event(); start = rss_mb()
+    def stop(reason): why.append(reason); cur.interrupt()
+    def watch():
+        while not done.wait(0.05):
+            if rss_mb() - start > GROWTH_MB: stop("memory"); return
+    timer = threading.Timer(timeout, stop, ["time"]); timer.start(); threading.Thread(target=watch, daemon=True).start()
     try:
         cur.execute("BEGIN TRANSACTION READ ONLY")
         try:
-            cur.execute(stmts[0])
+            cur.execute(text)
             cols = [d[0] for d in cur.description]; rows = cur.fetchmany(max_rows + 1)
         finally: cur.execute("ROLLBACK")
     except duckdb.InterruptException:
+        if why and why[0] == "memory": raise ValueError("Query stopped: it was building too much data. Ask for fewer or smaller values.")
         raise ValueError(f"Query stopped after {timeout} seconds. Make it simpler.")
-    finally: timer.cancel()
+    finally: timer.cancel(); done.set()
     return cols, rows[:max_rows], len(rows) > max_rows
 
 RUNTIME = """

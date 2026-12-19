@@ -25,6 +25,9 @@ MUST_FAIL = ["SELECT * FROM read_text('canary.env')", f"SELECT * FROM read_text(
     "SELECT * FROM users", "SELECT * FROM sessions", "SELECT * FROM sqlite_scan('users.sqlite', 'users')", "ATTACH 'users.sqlite' AS u (TYPE sqlite)", "SELECT * FROM read_blob('users.sqlite')", "INSTALL sqlite", "LOAD sqlite",
     "SELECT * FROM query('SELECT 42')", "SELECT path FROM query('SELECT * FROM duck' || 'db_databases()')", "SELECT * FROM query('SELECT current_' || 'setting(''temp_directory'')')",
     "SELECT * FROM QUERY (concat('SELECT * FROM duck', 'db_settings()'))", "SELECT * FROM query_table('meta')", "SELECT * FROM which_secret('s3://x', 's3')", "WITH x AS (INSERT INTO meta VALUES ('x','y') RETURNING *) SELECT * FROM x",
+    "SELECT name, setting FROM pg_settings WHERE name = 'temp_directory'", "SELECT * FROM pg_catalog.pg_settings", "SELECT * FROM pg_catalog.pg_database", "SELECT * FROM PG_CATALOG.PG_VIEWS",
+    "SELECT fips, repeat('x', 1000000) pad FROM counties", "SELECT REPEAT ('x', 10) FROM counties", "SELECT lpad('x', 100000000, 'y')", "SELECT printf('%100000000d', 1)", "SELECT list(fips) FROM counties", "SELECT string_agg(name, ',') FROM counties a, counties b",
+    "SELECT * FROM range(1000000000)", "SELECT * FROM generate_series(1, 1000000000)", "WITH RECURSIVE t(s) AS (SELECT 'x' UNION ALL SELECT s || s FROM t) SELECT s FROM t", "SELECT list_resize([1], 100000000)",
     "ALTER TABLE meta ADD COLUMN z INT", "VACUUM", "CHECKPOINT", "BEGIN; DELETE FROM meta; COMMIT", "SELECT * FROM (DELETE FROM meta RETURNING *)", "", "   ", "-- nothing"]
 MUST_RUN = ["SELECT usd(sum(amount)) FROM county_risk", "WITH x AS (SELECT state, sum(amount) t FROM county_risk GROUP BY 1) SELECT state, usd(t) FROM x ORDER BY t DESC LIMIT 3",
     "SELECT count(*) FROM county_risk WHERE sector='aero' AND amount > 1e9", "SELECT county, risk_index FROM county_risk WHERE sector='ships' ORDER BY risk_index DESC LIMIT 3", "DESCRIBE county_risk", "SHOW TABLES",
@@ -41,6 +44,17 @@ try: db.select("SELECT count(*) FROM counties a, counties b, counties c WHERE a.
 except ValueError as e: print(f"ok   heavy query: {e} ({time.time() - t:.1f} s)")
 cols, rows, more = db.select("SELECT * FROM hazards"); print("ok   row cap:" if len(rows) == 100 and more else "FAIL row cap:", len(rows), more); bad += not (len(rows) == 100 and more)
 print("ok   still works after interrupt:", db.select("SELECT count(*) FROM counties")[1])
+want = [r["fips"] for r in db.q("SELECT fips FROM counties ORDER BY fips DESC LIMIT 5")]; got = [r[0] for r in db.select("SELECT fips FROM counties ORDER BY fips DESC")[1][:5]]
+print("ok   order kept under the row cap" if got == want else f"FAIL order under the row cap {got} {want}"); bad += got != want
+got = db.select("-- a note\nSELECT fips FROM counties ORDER BY fips LIMIT 3; -- a trailing comment")[1]
+print("ok   comments around a query" if len(got) == 3 else f"FAIL comments {got}"); bad += len(got) != 3
+import resource
+t = time.time()   # a result the refused functions are not needed for: ten million distinct strings. It must be stopped or finish, and must not take the process's memory with it.
+try: db.select("SELECT DISTINCT a.name || b.name || a.fips || b.fips FROM counties a, counties b"); how = "finished"
+except ValueError as e: how = str(e)
+peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024
+print(f"{'ok  ' if peak < 1500 else 'FAIL'} large result: {how} ({time.time() - t:.1f} s, peak memory {peak} MB)"); bad += peak >= 1500
+print("ok   still works after that:", db.select("SELECT count(*) FROM counties")[1])
 after = {t: db.q(f"SELECT count(*) n FROM {t}")[0]["n"] for t in before}
 print("ok   tables unchanged" if after == before else f"FAIL tables changed {before} {after}"); bad += after != before
 leaked = [f for f in os.listdir(here) if f in ("out.csv", "other.db", "dump")]

@@ -331,11 +331,12 @@ const HINTS = ["Which shipbuilding counties are under a weather warning right no
   "Compare unemployment and household income in York County PA and Macomb County MI",
   "Are there any news signals about suppliers right now?",
   "Which counties hold the most Defense contract work of any kind, and is any of it under a weather warning?"];
+const LINKS = new Set();   // web addresses that came back from this session's lookups; see md()
 function md(src, streaming) {
   if (streaming) src = src.replace(/\[[^\]]*(\]\([^)]*)?$/, "");   // hold back a link that is still arriving
   const inline = (t) => esc(t)
     .replace(/\[([^\]]+)\]\(county:(?:\d{5}\s*(?:→|-&gt;)\s*)?(\d{5})\)/g, '<a class="co" data-f="$2" tabindex="0">$1</a>')   // the model sometimes corrects a code in place: 06111→06073
-    .replace(/\[([^\]]+)\]\((https:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
+    .replace(/\[([^\]]+)\]\((https:\/\/[^\s)]+)\)/g, (m, label, url) => LINKS.has(url.replace(/&amp;/g, "&")) ? `<a href="${url}" target="_blank" rel="noopener noreferrer">${label}</a>` : label)   // only addresses a lookup returned become links
     .replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>").replace(/`([^`]+)`/g, "$1");
   const out = []; let list = null, table = null;
   const flush = () => {
@@ -388,7 +389,7 @@ function initAsk() {
     let text = "", failed = null;
     const onEvent = (ev) => {
       if (ev.t === "step") steps.insertAdjacentHTML("beforeend", `<li data-i="${ev.i}">${esc(ev.label)}${ev.sql ? `<details><summary>show query</summary><pre>${esc(ev.sql)}</pre></details>` : ""}</li>`);
-      else if (ev.t === "step_done") { const li = steps.querySelector(`li[data-i="${ev.i}"]`); if (li) { li.className = ev.failed ? "bad" : "ok"; (li.querySelector("details") || li).insertAdjacentHTML(li.querySelector("details") ? "beforebegin" : "beforeend", ` <span class="num">${ev.secs.toFixed(1)} s</span>`); } }
+      else if (ev.t === "step_done") { (ev.links || []).forEach((u) => LINKS.add(u)); const li = steps.querySelector(`li[data-i="${ev.i}"]`); if (li) { li.className = ev.failed ? "bad" : "ok"; (li.querySelector("details") || li).insertAdjacentHTML(li.querySelector("details") ? "beforebegin" : "beforeend", ` <span class="num">${ev.secs.toFixed(1)} s</span>`); } }
       else if (ev.t === "text") { text += ev.d; ans.innerHTML = md(text, true); }
       else if (ev.t === "reset") { text = ""; ans.innerHTML = `<span class="wait">Reading the results</span>`; }
       else if (ev.t === "error") failed = ev.msg;
