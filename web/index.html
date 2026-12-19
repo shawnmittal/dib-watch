@@ -33,7 +33,7 @@
     <section>
       <div class="sechead"><h2>Risk index weights</h2><button id="resetW" class="link">reset</button></div>
       <div id="weights"></div>
-      <p class="fine">The index is a weighted mix of three sub-scores, each 0 to 100. Weather warnings and news signals are shown separately and do not change it.</p>
+      <p class="fine" id="wNote"></p>
     </section>
   </aside>
   <div id="mapwrap">
@@ -53,7 +53,7 @@
     <div class="sechead"><h2>News signals <span class="unv">unverified</span></h2></div>
     <div id="newsSummary" class="fine"></div>
     <div id="news"></div>
-    <div class="sechead second"><h2>Weather warnings over monitored counties</h2></div>
+    <div class="sechead second"><h2 id="wxTitle">Weather warnings over monitored counties</h2></div>
     <div id="alertSummary" class="fine"></div>
     <div id="alerts"></div>
   </aside>

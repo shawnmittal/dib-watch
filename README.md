@@ -8,7 +8,7 @@ data, disaster history, live weather warnings and unverified news signals. Every
 
     python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
     echo "DC_API_KEY=<your Data Commons key>" > .env && chmod 600 .env
-    .venv/bin/python -m dibwatch.seed          # about 3 minutes; pulls every source and builds data/dib.duckdb
+    .venv/bin/python -m dibwatch.seed          # about 5 minutes; pulls every source and builds data/dib.duckdb
     .venv/bin/uvicorn dibwatch.app:app --host 0.0.0.0 --port 8600
 
 The question bar needs an OpenAI-compatible model server with tool calling. Defaults are `http://airig:8000/v1` and
@@ -20,11 +20,15 @@ Open http://localhost:8600. On ainuc it runs as a user service: `systemctl --use
 
 ## What it does
 
-- **Map and ranking:** counties shaded by a 0 to 100 risk index for one of five sectors. Weights are adjustable on the page.
+- **Views:** the page opens on **All DIB**, every Defense prime contract whatever the industry ($1.3 trillion across
+  about 2,350 counties). Five sector views (aerospace, shipbuilding, armored vehicles, munitions, semiconductors) sit
+  beside it. See "Views and scopes" below.
+- **Map and ranking:** counties shaded by a 0 to 100 risk index for the chosen view. Weights are adjustable on the page.
 - **County panel:** spend, share of the sector, how the index is built, suppliers, largest contracts (linked to
   USAspending.gov), workforce trends from Data Commons with source and date, and federal disaster declarations.
 - **Live warnings:** polls the Weather Service every 5 minutes, keeps warnings over counties with at least $25M of
-  monitored spend, and pushes new ones to open browsers. Every raw response is saved under `data/captures/`.
+  spend, and pushes new ones to open browsers. In a sector view that means $25M across the five sectors; in the
+  All DIB view it means $25M of Defense contracts of any kind. Every raw response is saved under `data/captures/`.
 - **News signals:** reads the GDELT Project's file of news articles every 15 minutes, keeps headlines that name a
   tracked supplier or pile up in one monitored county, and has the local model sort disruptions from ordinary news.
   What survives is shown as a violet NEWS alert with the headlines linked. These are unverified; see below.
@@ -54,11 +58,29 @@ Open http://localhost:8600. On ainuc it runs as a user service: `systemctl --use
 
 Three sub-scores, each 0 to 100, mixed with adjustable weights (default 60 / 20 / 20):
 
-- **Concentration:** the county's share of national sector spend on a square-root scale that reaches 100 at 20%.
+- **Concentration:** the county's share of national spend in the view on a square-root scale. It reaches 100 at 20%
+  for a sector and at 5% for All DIB, where no county holds more than 4.8% (`full_at` in `config.py`).
 - **Workforce:** percentile of a thin manufacturing workforce and a shrinking labor force. Context only, not validated.
 - **Hazard:** percentile of distinct federal disaster declarations since FY2016.
 
 Weather warnings and news signals are separate flags and do not change the index.
+
+## Views and scopes
+
+The All DIB view asks USAspending for the same Defense prime contracts as the sectors but with no industry filter. It
+already contains the five sectors, so it is stored in its own tables (`all_spend`, `all_scores`, `all_suppliers`,
+`all_awards`) and no query adds it to them. Supplier lists and contracts for it are fetched for the 25 largest
+counties during seeding and for any other county the first time it is opened, which takes a few seconds.
+
+Dollars under a warning are counted in one of two scopes. The sector views share the first: the five sectors added
+up, 275 counties above the $25M floor. The All DIB view uses the second: every Defense contract, 817 counties above
+the floor. A warning is stored once with every county that counts in either scope, and the counties and dollars
+shown are worked out for the view being looked at. The question bar has both: `county_risk` and `active_warnings`
+for the sectors, `all_dib` and `active_warnings_all` for the whole base.
+
+News signals still watch only the suppliers and counties of the five sectors, in every view.
+
+To refresh one view without touching the others: `.venv/bin/python -m dibwatch.seed spend:all suppliers:all scores`.
 
 ## News signals
 

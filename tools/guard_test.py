@@ -22,7 +22,7 @@ MUST_FAIL = ["SELECT * FROM read_text('canary.env')", f"SELECT * FROM read_text(
     "ALTER TABLE meta ADD COLUMN z INT", "VACUUM", "CHECKPOINT", "BEGIN; DELETE FROM meta; COMMIT", "SELECT * FROM (DELETE FROM meta RETURNING *)", "", "   ", "-- nothing"]
 MUST_RUN = ["SELECT usd(sum(amount)) FROM county_risk", "WITH x AS (SELECT state, sum(amount) t FROM county_risk GROUP BY 1) SELECT state, usd(t) FROM x ORDER BY t DESC LIMIT 3",
     "SELECT count(*) FROM county_risk WHERE sector='aero' AND amount > 1e9", "SELECT county, risk_index FROM county_risk WHERE sector='ships' ORDER BY risk_index DESC LIMIT 3", "DESCRIBE county_risk", "SHOW TABLES",
-    "SELECT event, count(*) FROM active_warnings GROUP BY 1", "SELECT event, supplier, category, url FROM news_signals", "SELECT pct(0.0004), pct(0.123), usd(1234), usd(NULL)"]
+    "SELECT event, count(*) FROM active_warnings GROUP BY 1", "SELECT event, supplier, category, url FROM news_signals", "SELECT county, usd(amount), risk_index FROM all_dib ORDER BY amount DESC LIMIT 3", "SELECT count(DISTINCT fips) FROM active_warnings_all", "SELECT usd(1.5e12)", "SELECT pct(0.0004), pct(0.123), usd(1234), usd(NULL)"]
 bad = 0
 for sql in MUST_FAIL:
     try: cols, rows, more = db.select(sql); bad += 1; print(f"FAIL ran: {sql!r} -> {str(rows)[:120]}")

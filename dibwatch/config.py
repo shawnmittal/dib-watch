@@ -17,11 +17,16 @@ SECTORS = [
     {"id": "munitions", "naics": ["332992", "332993", "332994"], "label": "Ammunition and ordnance", "short": "Munitions"},
     {"id": "semis", "naics": ["3344"], "label": "Semiconductors and electronic components", "short": "Semiconductors"},
 ]
+# The whole base: every DoD prime contract whatever the industry. It already contains the five sectors, so it is held
+# in its own tables (all_spend, all_scores, all_suppliers, all_awards) and is never added to them.
+ALL = {"id": "all", "naics": [], "label": "All Defense prime contracts, every industry", "short": "All DIB", "full_at": 0.05}
+VIEWS = [ALL] + SECTORS
+FULL_AT = 0.20                  # the concentration score reaches 100 when a county holds this share of a view's national spend; a view can set its own
 WINDOW = ("2023-10-01", "2026-09-30")
 WINDOW_LABEL = "FY2024 to FY2026"
-TOP_N = 25                      # counties per sector whose suppliers are fetched during seeding
+TOP_N = 25                      # counties per view whose suppliers are fetched during seeding
 WEIGHTS = {"concentration": 0.60, "workforce": 0.20, "hazard": 0.20}
-SPEND_FLOOR = 25_000_000        # a county needs this much monitored spend before an alert counts
+SPEND_FLOOR = 25_000_000        # a county needs this much spend (the five sectors added up, or all contracts in the All DIB view) before a warning counts
 POLL_SECONDS = 300
 UA = "(dib-watch-prototype, no-contact)"
 

@@ -1,12 +1,13 @@
 """Seed job: pulls the public data, keys it by county FIPS, scores it and writes the DuckDB file.
 
-Run with the app stopped:   .venv/bin/python -m dibwatch.seed            (every step)
-                            .venv/bin/python -m dibwatch.seed spend dc    (chosen steps)
+Run with the app stopped:   .venv/bin/python -m dibwatch.seed                      (every step)
+                            .venv/bin/python -m dibwatch.seed spend dc              (chosen steps)
+                            .venv/bin/python -m dibwatch.seed spend:all suppliers:all scores   (refresh one view and leave the others as they are)
 """
 import collections, datetime, json, math, sys, time
 from concurrent.futures import ThreadPoolExecutor
 from . import config as C, sources as S, geo
-from .db import connect, q, w, bulk, set_meta
+from .db import connect, q, w, bulk, set_meta, tables
 
 def log(*a): print(time.strftime("%H:%M:%S"), *a, flush=True)
 def replace(table, ddl, rows):
@@ -28,37 +29,44 @@ def shapes():
     (C.WEB / "data" / "states.geojson").write_text(json.dumps({"type": "FeatureCollection", "features": states}, separators=(",", ":")))
     replace("counties", "fips VARCHAR, name VARCHAR, state VARCHAR, lon DOUBLE, lat DOUBLE", rows)
 
-def spend():
-    rows = []
-    for s in C.SECTORS:
+SPEND_DDL = "sector VARCHAR, fips VARCHAR, usa_name VARCHAR, amount DOUBLE, share DOUBLE, rank INTEGER"
+def spend(only=None):
+    """County totals for every view, or only the views named. The All DIB view goes to its own table."""
+    out = {"county_spend": [], "all_spend": []}
+    for s in C.VIEWS:
+        if only and s["id"] not in only: continue
         res = [(f, n, a) for f, n, a in S.county_totals(s["naics"]) if len(f) == 5 and a]
         total = sum(a for _, _, a in res if a > 0)
         res.sort(key=lambda r: -r[2])
         for i, (f, n, a) in enumerate(res):
-            rows.append((s["id"], f, n, a, a / total if a > 0 else None, i + 1 if a > 0 else None))
+            out[tables(s["id"])["spend"]].append((s["id"], f, n, a, a / total if a > 0 else None, i + 1 if a > 0 else None))
         log(f"  {s['id']}: {len(res)} counties, ${total/1e9:.1f}B, top {res[0][1]} {100*res[0][2]/total:.1f}%")
-    replace("county_spend", "sector VARCHAR, fips VARCHAR, usa_name VARCHAR, amount DOUBLE, share DOUBLE, rank INTEGER", rows)
+    for table, rows in out.items():
+        if not only: replace(table, SPEND_DDL, rows)
+        elif rows:
+            w(f"DELETE FROM {table} WHERE sector IN (SELECT unnest(?))", [list(only)]); bulk(table, rows); log(f"  {table}: {len(rows)} rows replaced")
 
-def fetch_suppliers(sector_id, fips):
-    """Fetch and store suppliers and top awards for one county and sector. Also used by the app on first click."""
-    s = next(x for x in C.SECTORS if x["id"] == sector_id)
+def fetch_suppliers(view_id, fips):
+    """Fetch and store suppliers and top awards for one county and view. Also used by the app on first click."""
+    s = next(x for x in C.VIEWS if x["id"] == view_id); t = tables(view_id)
     st, county = C.STATE_FIPS[fips[:2]], fips[2:]
-    tot = (q("SELECT amount FROM county_spend WHERE sector=? AND fips=?", [sector_id, fips]) or [{"amount": None}])[0]["amount"]
+    tot = (q(f"SELECT amount FROM {t['spend']} WHERE sector=? AND fips=?", [view_id, fips]) or [{"amount": None}])[0]["amount"]
     rec = S.recipients(s["naics"], st, county); aw = S.awards(s["naics"], st, county)
-    w("DELETE FROM suppliers WHERE sector=? AND fips=?", [sector_id, fips]); w("DELETE FROM awards WHERE sector=? AND fips=?", [sector_id, fips])
-    if rec: w("INSERT INTO suppliers VALUES (?,?,?,?,?,?)", [(sector_id, fips, n, u, a, a / tot if tot and tot > 0 else None) for n, u, a in rec], many=True)
-    if aw: w("INSERT INTO awards VALUES (?,?,?,?,?,?,?,?,?)", [(sector_id, fips) + r for r in aw], many=True)
-    w("DELETE FROM fetched WHERE sector=? AND fips=? AND kind='suppliers'", [sector_id, fips])
-    w("INSERT INTO fetched VALUES (?,?,'suppliers',now())", [sector_id, fips])
+    w(f"DELETE FROM {t['suppliers']} WHERE sector=? AND fips=?", [view_id, fips]); w(f"DELETE FROM {t['awards']} WHERE sector=? AND fips=?", [view_id, fips])
+    if rec: w(f"INSERT INTO {t['suppliers']} VALUES (?,?,?,?,?,?)", [(view_id, fips, n, u, a, a / tot if tot and tot > 0 else None) for n, u, a in rec], many=True)
+    if aw: w(f"INSERT INTO {t['awards']} VALUES (?,?,?,?,?,?,?,?,?)", [(view_id, fips) + r for r in aw], many=True)
+    w("DELETE FROM fetched WHERE sector=? AND fips=? AND kind='suppliers'", [view_id, fips])
+    w("INSERT INTO fetched VALUES (?,?,'suppliers',now())", [view_id, fips])
 
-def suppliers():
-    jobs = [(s["id"], r["fips"]) for s in C.SECTORS for r in q("SELECT fips FROM county_spend WHERE sector=? AND rank<=? ORDER BY rank", [s["id"], C.TOP_N])]
+def suppliers(only=None):
+    jobs = [(s["id"], r["fips"]) for s in C.VIEWS if not only or s["id"] in only
+            for r in q(f"SELECT fips FROM {tables(s['id'])['spend']} WHERE sector=? AND rank<=? ORDER BY rank", [s["id"], C.TOP_N])]
     done = 0
     with ThreadPoolExecutor(2) as ex:
         for _ in ex.map(lambda j: fetch_suppliers(*j), jobs):
             done += 1
             if done % 25 == 0: log(f"  suppliers {done}/{len(jobs)}")
-    log(f"  suppliers: {q('SELECT count(*) n FROM suppliers')[0]['n']} rows, awards: {q('SELECT count(*) n FROM awards')[0]['n']} rows")
+    for v in ("", "all"): log(f"  {tables(v)['suppliers']}: {q(f'SELECT count(*) n FROM ' + tables(v)['suppliers'])[0]['n']} rows, {tables(v)['awards']}: {q('SELECT count(*) n FROM ' + tables(v)['awards'])[0]['n']} rows")
 
 STATS = ["UnemploymentRate_Person", "Count_Person_InLaborForce", "Count_Worker_NAICSManufacturing", "Count_Person", "Median_Income_Household"]
 SERIES = ["UnemploymentRate_Person", "Count_Person_InLaborForce"]
@@ -81,7 +89,7 @@ def dc():
     before = [(f, v + "@prior", d, val, s, u) for f, v, d, val, s, u in S.dc_observations(["Count_Person_InLaborForce"], date=prior)]
     replace("county_stats", "fips VARCHAR, variable VARCHAR, date VARCHAR, value DOUBLE, source VARCHAR, source_url VARCHAR", latest + before)
     log(f"  labor force dates: latest {lf_date}, prior {prior}")
-    top = [r["fips"] for r in q("SELECT DISTINCT fips FROM county_spend WHERE rank<=?", [C.TOP_N])]
+    top = [r["fips"] for r in q("SELECT fips FROM county_spend WHERE rank<=? UNION SELECT fips FROM all_spend WHERE rank<=?", [C.TOP_N, C.TOP_N])]
     fetch_series(top)
     log(f"  county_series: {q('SELECT count(*) n FROM county_series')[0]['n']} rows for {len(top)} counties")
 
@@ -104,29 +112,34 @@ def pct_rank(values):
     import bisect
     return {v: 100 * (bisect.bisect_left(s, v) + bisect.bisect_right(s, v)) / (2 * n) for v in set(values)}
 
+SCORE_DDL = "sector VARCHAR, fips VARCHAR, concentration DOUBLE, workforce DOUBLE, hazard DOUBLE, mfg_share DOUBLE, lf_change DOUBLE, n_disasters INTEGER"
 def scores():
     stat = collections.defaultdict(dict)
     for r in q("SELECT fips, variable, value FROM county_stats"): stat[r["fips"]][r["variable"]] = r["value"]
     ndis = {r["fips"]: r["n"] for r in q("SELECT fips, count(*) n FROM hazards GROUP BY fips")}
     all_fips = [r["fips"] for r in q("SELECT fips FROM counties")]
     hz = pct_rank([ndis.get(f, 0) for f in all_fips])
-    monitored = [r["fips"] for r in q("SELECT DISTINCT fips FROM county_spend WHERE amount > 0")]
-    mfg, lfc = {}, {}
-    for f in monitored:
-        s = stat.get(f, {}); lf, lf0, m = s.get("Count_Person_InLaborForce"), s.get("Count_Person_InLaborForce@prior"), s.get("Count_Worker_NAICSManufacturing")
-        if lf and m is not None: mfg[f] = m / lf
-        if lf and lf0: lfc[f] = lf / lf0 - 1
-    pm, pl = pct_rank(list(mfg.values())), pct_rank(list(lfc.values()))
-    rows = []
-    for r in q("SELECT sector, fips, share FROM county_spend WHERE amount > 0"):
-        f = r["fips"]
-        # Concentration: square-root scale that reaches 100 at 20% of national sector spend.
-        conc = min(100.0, 100 * math.sqrt(r["share"] / 0.20)) if r["share"] else 0.0
-        parts = [100 - pm[mfg[f]]] if f in mfg else []
-        if f in lfc: parts.append(100 - pl[lfc[f]])
-        work = sum(parts) / len(parts) if parts else None
-        rows.append((r["sector"], f, round(conc, 1), None if work is None else round(work, 1), round(hz[ndis.get(f, 0)], 1), mfg.get(f), lfc.get(f), ndis.get(f, 0)))
-    replace("county_scores", "sector VARCHAR, fips VARCHAR, concentration DOUBLE, workforce DOUBLE, hazard DOUBLE, mfg_share DOUBLE, lf_change DOUBLE, n_disasters INTEGER", rows)
+    full = {v["id"]: v.get("full_at", C.FULL_AT) for v in C.VIEWS}
+    for view in ("all", ""):   # the workforce score ranks a county against the others in the same table: all contracts, or the five sectors
+        t = tables(view)
+        monitored = [r["fips"] for r in q(f"SELECT DISTINCT fips FROM {t['spend']} WHERE amount > 0")]
+        if not monitored: continue
+        mfg, lfc = {}, {}
+        for f in monitored:
+            s = stat.get(f, {}); lf, lf0, m = s.get("Count_Person_InLaborForce"), s.get("Count_Person_InLaborForce@prior"), s.get("Count_Worker_NAICSManufacturing")
+            if lf and m is not None: mfg[f] = m / lf
+            if lf and lf0: lfc[f] = lf / lf0 - 1
+        pm, pl = pct_rank(list(mfg.values())), pct_rank(list(lfc.values()))
+        rows = []
+        for r in q(f"SELECT sector, fips, share FROM {t['spend']} WHERE amount > 0"):
+            f = r["fips"]
+            # Concentration: square-root scale that reaches 100 at the view's full_at share of national spend (20% for a sector, 5% for all contracts).
+            conc = min(100.0, 100 * math.sqrt(r["share"] / full[r["sector"]])) if r["share"] else 0.0
+            parts = [100 - pm[mfg[f]]] if f in mfg else []
+            if f in lfc: parts.append(100 - pl[lfc[f]])
+            work = sum(parts) / len(parts) if parts else None
+            rows.append((r["sector"], f, round(conc, 1), None if work is None else round(work, 1), round(hz[ndis.get(f, 0)], 1), mfg.get(f), lfc.get(f), ndis.get(f, 0)))
+        replace(t["scores"], SCORE_DDL, rows)
 
 PHEN = {"TO": "Extreme", "HU": "Extreme", "EW": "Extreme", "SS": "Extreme", "BZ": "Extreme", "HI": "Extreme", "IS": "Severe", "WS": "Severe", "TR": "Severe",
         "TI": "Severe", "FF": "Severe", "SV": "Severe", "HW": "Severe", "WC": "Severe", "EH": "Severe"}
@@ -158,8 +171,9 @@ def replay():
 STEPS = {"shapes": shapes, "spend": spend, "suppliers": suppliers, "dc": dc, "fema": fema, "scores": scores, "replay": replay}
 def main(argv):
     C.load_env(); connect()
-    for name in (argv or list(STEPS)):
-        log(name); STEPS[name]()
+    for arg in (argv or list(STEPS)):   # "spend:all" runs a step for the named views only
+        name, _, only = arg.partition(":")
+        log(arg); STEPS[name](only.split(",")) if only else STEPS[name]()
     set_meta("seeded_at", datetime.datetime.utcnow().strftime("%Y-%m-%d %H:%M UTC"))
     log("done")
 

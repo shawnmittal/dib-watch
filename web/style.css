@@ -14,7 +14,7 @@ button.link { background: none; border: 0; color: var(--muted); padding: 0; text
 header { display: flex; align-items: center; gap: 14px; padding: 8px 14px; background: var(--panel); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
 .brand b { font-size: 17px; letter-spacing: .02em; } .brand span { margin-left: 8px; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .1em; }
 #sectors { display: flex; gap: 4px; flex-wrap: wrap; }
-#sectors button { padding: 5px 9px; } #sectors button.on { background: var(--accent); color: #06231f; border-color: var(--accent); font-weight: 600; }
+#sectors button { padding: 5px 9px; } #sectors button[data-id=all] { margin-right: 10px; } #sectors button.on { background: var(--accent); color: #06231f; border-color: var(--accent); font-weight: 600; }
 .search { position: relative; flex: 1; min-width: 200px; max-width: 340px; } .search input { width: 100%; }
 #results { position: absolute; top: 36px; left: 0; right: 0; z-index: 30; background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; max-height: 60vh; overflow: auto; box-shadow: 0 10px 30px #000a; }
 #results h3 { margin: 0; padding: 8px 10px 2px; font-size: 10.5px; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); }

@@ -8,7 +8,7 @@ from fastapi import Body, FastAPI, HTTPException, Query
 from fastapi.responses import HTMLResponse, PlainTextResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from . import alerts as A, ask as Q, config as C, news as N, seed, sources as S
-from .db import connect, lockdown, q, w
+from .db import connect, lockdown, q, tables, w
 
 C.load_env()
 app = FastAPI(title="DIB-Watch prototype")
@@ -47,38 +47,49 @@ async def startup():
     lockdown()
     asyncio.create_task(poller()); asyncio.create_task(news_poller())
 
+def scope_of(view): return "all" if view == "all" else "focus"
+
+def view_totals():
+    """Per view: national total, counties with spend, and counties above the warning floor."""
+    return {r["sector"]: r for t in ("all_spend", "county_spend") for r in
+            q(f"SELECT sector, sum(amount) FILTER (WHERE amount>0) total, count(*) FILTER (WHERE amount>0) n, count(*) FILTER (WHERE amount>=?) tracked FROM {t} GROUP BY 1", [C.SPEND_FLOOR])}
+
 def meta_dict():
     m = {r["key"]: r["value"] for r in q("SELECT * FROM meta")}
-    tot = {r["sector"]: r for r in q("SELECT sector, sum(amount) FILTER (WHERE amount>0) total, count(*) FILTER (WHERE amount>0) n FROM county_spend GROUP BY 1")}
+    tot = view_totals()
     replays = []
     for ev in C.REPLAY_EVENTS:
         p = C.REPLAY / f"{ev['id']}.json"
         if p.exists(): replays.append({"id": ev["id"], "label": ev["label"], "valid": ev["valid"], "kind": ev.get("kind", "weather")})
-    return {"sectors": [dict(s, total=tot.get(s["id"], {}).get("total"), counties=tot.get(s["id"], {}).get("n")) for s in C.SECTORS],
+    # "sectors" lists every view that has data, the All DIB view first
+    return {"sectors": [dict(s, total=tot[s["id"]]["total"], counties=tot[s["id"]]["n"], tracked=tot[s["id"]]["tracked"], full_at=s.get("full_at", C.FULL_AT)) for s in C.VIEWS if s["id"] in tot],
             "window": C.WINDOW_LABEL, "weights": C.WEIGHTS, "spend_floor": C.SPEND_FLOOR, "seeded_at": m.get("seeded_at"), "fema_note": m.get("fema_note"),
             "replays": replays, "poll": poll, "poll_seconds": C.POLL_SECONDS,
             "suppliers_tracked": q("SELECT count(DISTINCT recipient) n FROM suppliers")[0]["n"],
-            "monitored_total": q("SELECT sum(amount) t FROM county_spend WHERE amount>0")[0]["t"]}
+            "monitored_total": q("SELECT sum(amount) t FROM county_spend WHERE amount>0")[0]["t"],
+            "focus_tracked": len(A.monitored())}
 
 @app.get("/api/meta")
 def meta(): return meta_dict()
 
 @app.get("/api/sector/{sid}")
 def sector(sid: str):
-    return q("""SELECT p.fips, coalesce(c.name, p.usa_name) AS name, c.state, c.lon, c.lat, p.amount, p.share, p.rank, k.concentration, k.workforce, k.hazard, k.n_disasters,
+    t = tables(sid)
+    return q(f"""SELECT p.fips, coalesce(c.name, p.usa_name) AS name, c.state, c.lon, c.lat, p.amount, p.share, p.rank, k.concentration, k.workforce, k.hazard, k.n_disasters,
                        s.recipient AS top_supplier, s.share_of_county AS top_supplier_share
-                FROM county_spend p JOIN county_scores k USING (sector, fips) JOIN counties c USING (fips)
-                LEFT JOIN (SELECT sector, fips, arg_max(recipient, amount) recipient, max(share_of_county) share_of_county FROM suppliers GROUP BY 1, 2) s USING (sector, fips)
+                FROM {t['spend']} p JOIN {t['scores']} k USING (sector, fips) JOIN counties c USING (fips)
+                LEFT JOIN (SELECT sector, fips, arg_max(recipient, amount) recipient, max(share_of_county) share_of_county FROM {t['suppliers']} GROUP BY 1, 2) s USING (sector, fips)
                 WHERE p.sector = ? AND p.amount > 0 ORDER BY p.rank""", [sid])
 
 @app.get("/api/county/{fips}")
 def county(fips: str, sector: str = ""):
     co = q("SELECT * FROM counties WHERE fips=?", [fips])
     if not co: raise HTTPException(404, "Unknown county")
-    spend = q("""SELECT p.sector, p.amount, p.share, p.rank, k.concentration, k.workforce, k.hazard, k.mfg_share, k.lf_change, k.n_disasters
-                 FROM county_spend p LEFT JOIN county_scores k USING (sector, fips) WHERE p.fips=? AND p.amount>0 ORDER BY p.amount DESC""", [fips])
+    part = lambda t: f"""SELECT p.sector, p.amount, p.share, p.rank, k.concentration, k.workforce, k.hazard, k.mfg_share, k.lf_change, k.n_disasters
+                         FROM {t['spend']} p LEFT JOIN {t['scores']} k USING (sector, fips) WHERE p.fips=? AND p.amount>0"""
+    spend = q(f"{part(tables('all'))} UNION ALL {part(tables(''))} ORDER BY amount DESC", [fips, fips])   # the All DIB row, then the sectors
     sid = sector if any(s["sector"] == sector for s in spend) else (spend[0]["sector"] if spend else "")
-    notes, jobs = [], []
+    t = tables(sid); notes, jobs = [], []
     if sid and not q("SELECT 1 FROM fetched WHERE sector=? AND fips=? AND kind='suppliers'", [sid, fips]):
         jobs.append(("Supplier lookup", lambda: seed.fetch_suppliers(sid, fips)))
     if not q("SELECT 1 FROM fetched WHERE fips=? AND kind='series'", [fips]):
@@ -93,21 +104,21 @@ def county(fips: str, sector: str = ""):
         s = series.setdefault(r["variable"], {"source": r["source"], "url": r["source_url"], "points": []}); s["points"].append([r["date"], r["value"]])
     return {"county": co[0], "sector": sid, "spend": spend, "notes": notes, "series": series,
             "stats": {r["variable"]: r for r in q("SELECT variable, date, value, source, source_url FROM county_stats WHERE fips=?", [fips])},
-            "suppliers": q("SELECT recipient, uei, amount, share_of_county FROM suppliers WHERE sector=? AND fips=? ORDER BY amount DESC", [sid, fips]),
-            "awards": q("SELECT award_id, recipient, amount, description, start_date, end_date, internal_id FROM awards WHERE sector=? AND fips=? ORDER BY amount DESC", [sid, fips]),
+            "suppliers": q(f"SELECT recipient, uei, amount, share_of_county FROM {t['suppliers']} WHERE sector=? AND fips=? ORDER BY amount DESC", [sid, fips]),
+            "awards": q(f"SELECT award_id, recipient, amount, description, start_date, end_date, internal_id FROM {t['awards']} WHERE sector=? AND fips=? ORDER BY amount DESC", [sid, fips]),
             "hazards": q("SELECT disaster_number, incident_type, declaration_type, fy, title, declared FROM hazards WHERE fips=? ORDER BY declared DESC", [fips]),
-            "alerts": [a for a in A.current() if any(c["fips"] == fips for c in a["counties"])]}
+            "alerts": [a for a in A.current(scope_of(sector)) if any(c["fips"] == fips for c in a["counties"])]}
 
 @app.get("/api/search")
-def search(term: str = Query("", alias="q")):
+def search(term: str = Query("", alias="q"), view: str = ""):
     term = term.strip()
     if len(term) < 2: return {"counties": [], "suppliers": [], "awards": []}
-    like = f"%{term}%"
-    return {"counties": q("""SELECT c.fips, c.name, c.state, sum(p.amount) total, arg_max(p.sector, p.amount) sector FROM counties c JOIN county_spend p USING (fips)
+    like = f"%{term}%"; t = tables(scope_of(view))   # the All DIB view searches its own tables; every other view searches the five sectors
+    return {"counties": q(f"""SELECT c.fips, c.name, c.state, sum(p.amount) total, arg_max(p.sector, p.amount) sector FROM counties c JOIN {t['spend']} p USING (fips)
                              WHERE p.amount>0 AND (c.name ILIKE ? OR c.fips = ? OR (c.name || ', ' || c.state) ILIKE ?) GROUP BY 1,2,3 ORDER BY total DESC LIMIT 6""", [like, term, like]),
-            "suppliers": q("""SELECT s.recipient, s.fips, c.name, c.state, s.sector, s.amount FROM suppliers s JOIN counties c USING (fips)
+            "suppliers": q(f"""SELECT s.recipient, s.fips, c.name, c.state, s.sector, s.amount FROM {t['suppliers']} s JOIN counties c USING (fips)
                               WHERE s.recipient ILIKE ? ORDER BY s.amount DESC LIMIT 8""", [like]),
-            "awards": q("""SELECT a.award_id, a.recipient, a.description, a.fips, c.name, c.state, a.sector, a.amount FROM awards a JOIN counties c USING (fips)
+            "awards": q(f"""SELECT a.award_id, a.recipient, a.description, a.fips, c.name, c.state, a.sector, a.amount FROM {t['awards']} a JOIN counties c USING (fips)
                            WHERE a.description ILIKE ? OR a.award_id ILIKE ? ORDER BY a.amount DESC LIMIT 6""", [like, like])}
 
 @app.get("/api/ask/status")
@@ -123,15 +134,15 @@ def ask(body: dict = Body(...)):
     return StreamingResponse(gen(), media_type="application/x-ndjson", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 @app.get("/api/alerts")
-def alerts(): return {"alerts": A.current(), "poll": poll, "news": N.status()}
+def alerts(scope: str = "focus"): return {"alerts": A.current(scope_of(scope)), "scope": scope_of(scope), "poll": poll, "news": N.status()}
 
 @app.post("/api/alerts/{alert_id:path}/ack")
 def ack(alert_id: str):
     w("UPDATE alerts SET status='ACK' WHERE alert_id=?", [alert_id]); broadcast({"type": "refresh", "new": []}); return {"ok": True}
 
 @app.get("/api/brief/{alert_id:path}", response_class=PlainTextResponse)
-def brief(alert_id: str):
-    b = A.brief(alert_id)
+def brief(alert_id: str, scope: str = "focus"):
+    b = A.brief(alert_id, scope_of(scope))
     if b is None: raise HTTPException(404, "Unknown alert")
     return b
 

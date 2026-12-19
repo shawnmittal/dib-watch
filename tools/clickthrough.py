@@ -1,4 +1,4 @@
-"""Drive the dashboard in headless Chromium and save screenshots. Usage: clickthrough.py <outdir> [main county replay news search ask]
+"""Drive the dashboard in headless Chromium and save screenshots. Usage: clickthrough.py <outdir> [main all county replay news search ask]
 Set DIB_URL to test a server other than http://127.0.0.1:8600."""
 import os, sys, json
 from playwright.sync_api import sync_playwright
@@ -12,6 +12,12 @@ with sync_playwright() as p:
     pg.on("pageerror", lambda e: logs.append(f"pageerror: {str(e)[:300]}"))
     pg.goto(B + "/", wait_until="load"); pg.wait_for_timeout(6000)
     if "main" in steps: pg.screenshot(path=f"{out}/1-main.png")
+    if "all" in steps:   # the All DIB view: every Defense contract, with its own count of warnings
+        pg.click("#sectors button[data-id=all]"); pg.wait_for_timeout(2500); pg.screenshot(path=f"{out}/a1-all.png")
+        pg.click("#rank li:first-child"); pg.wait_for_timeout(3500); pg.screenshot(path=f"{out}/a2-all-county.png")
+        pg.evaluate("document.querySelector('#drawer').scrollTo(0, 900)"); pg.wait_for_timeout(300); pg.screenshot(path=f"{out}/a3-all-county-lower.png")
+        pg.click("#drawer a[data-v=aero]"); pg.wait_for_timeout(3500); pg.screenshot(path=f"{out}/a4-sector-from-county.png")
+        pg.click("#drawer .close")
     if "county" in steps:
         pg.click("#rank li:first-child"); pg.wait_for_timeout(3500); pg.screenshot(path=f"{out}/2-county.png")
         pg.evaluate("document.querySelector('#drawer').scrollTo(0, 700)"); pg.wait_for_timeout(300); pg.screenshot(path=f"{out}/2b-county-lower.png")

@@ -7,21 +7,31 @@ LOCK = threading.Lock()
 _con = None
 LOCKED = False
 
+def tables(view):
+    """Table names for one view. The All DIB view has its own set so that no query can add it to the sectors it already contains."""
+    if view == "all": return {"spend": "all_spend", "scores": "all_scores", "suppliers": "all_suppliers", "awards": "all_awards"}
+    return {"spend": "county_spend", "scores": "county_scores", "suppliers": "suppliers", "awards": "awards"}
+
 def helpers():
-    """Formatting macros and two views that give model-written queries a simple shape to work with."""
-    from .config import WEIGHTS as W
+    """Formatting macros and the views that give model-written queries a simple shape to work with."""
+    from .config import WEIGHTS as W, SPEND_FLOOR as FLOOR
+    index = lambda k: f"""round(({W['concentration']} * {k}.concentration + {W['hazard']} * {k}.hazard + CASE WHEN {k}.workforce IS NULL THEN 0 ELSE {W['workforce']} * {k}.workforce END)
+        / ({W['concentration']} + {W['hazard']} + CASE WHEN {k}.workforce IS NULL THEN 0 ELSE {W['workforce']} END))"""
     return f"""
-CREATE OR REPLACE MACRO usd(v) AS CASE WHEN v IS NULL THEN NULL WHEN abs(v) >= 1e9 THEN printf('$%.2fB', v / 1e9) WHEN abs(v) >= 1e6 THEN printf('$%.1fM', v / 1e6) ELSE printf('$%.0fK', v / 1e3) END;
+CREATE OR REPLACE MACRO usd(v) AS CASE WHEN v IS NULL THEN NULL WHEN abs(v) >= 1e12 THEN printf('$%.2fT', v / 1e12) WHEN abs(v) >= 1e9 THEN printf('$%.2fB', v / 1e9) WHEN abs(v) >= 1e6 THEN printf('$%.1fM', v / 1e6) ELSE printf('$%.0fK', v / 1e3) END;
 CREATE OR REPLACE MACRO pct(v) AS CASE WHEN v IS NULL THEN NULL WHEN abs(v) < 0.01 AND v <> 0 THEN printf('%.2f%%', 100 * v) WHEN v >= 0.9995 AND v < 1 THEN '>99.9%' ELSE printf('%.1f%%', 100 * v) END;
 CREATE OR REPLACE MACRO county_label(name, state, fips) AS CASE WHEN state = 'LA' THEN name || ' Parish, LA' WHEN state IN ('AK', 'DC') OR lower(name) LIKE '%city' OR lower(name) LIKE '%county' THEN name || ', ' || state
   WHEN state = 'PR' THEN name || ' Municipio, PR' WHEN substr(fips, 3) >= '500' AND state IN ('VA', 'MD', 'MO', 'NV') THEN name || ' (independent city), ' || state ELSE name || ' County, ' || state END;
 CREATE OR REPLACE VIEW county_risk AS SELECT p.sector, p.fips, coalesce(county_label(c.name, c.state, p.fips), p.usa_name) AS county, c.state, p.amount, p.share, p.rank AS spend_rank,
-  round(({W['concentration']} * k.concentration + {W['hazard']} * k.hazard + CASE WHEN k.workforce IS NULL THEN 0 ELSE {W['workforce']} * k.workforce END)
-        / ({W['concentration']} + {W['hazard']} + CASE WHEN k.workforce IS NULL THEN 0 ELSE {W['workforce']} END)) AS risk_index,
-  k.concentration, k.workforce, k.hazard, k.n_disasters, k.mfg_share, k.lf_change
+  {index('k')} AS risk_index, k.concentration, k.workforce, k.hazard, k.n_disasters, k.mfg_share, k.lf_change
   FROM county_spend p JOIN county_scores k USING (sector, fips) LEFT JOIN counties c USING (fips) WHERE p.amount > 0;
+CREATE OR REPLACE VIEW all_dib AS SELECT p.fips, coalesce(county_label(c.name, c.state, p.fips), p.usa_name) AS county, c.state, p.amount, p.share, p.rank AS spend_rank,
+  {index('k')} AS risk_index, k.concentration, k.workforce, k.hazard, k.n_disasters, k.mfg_share, k.lf_change
+  FROM all_spend p JOIN all_scores k USING (sector, fips) LEFT JOIN counties c USING (fips) WHERE p.amount > 0;
 CREATE OR REPLACE VIEW active_warnings AS SELECT a.alert_id, a.event, a.is_replay, a.status, a.expires, ac.fips FROM alerts a JOIN alert_counties ac USING (alert_id)
-  WHERE a.status IN ('OPEN', 'ACK') AND a.kind = 'weather';
+  JOIN (SELECT fips FROM county_spend WHERE amount > 0 GROUP BY fips HAVING sum(amount) >= {FLOOR}) m USING (fips) WHERE a.status IN ('OPEN', 'ACK') AND a.kind = 'weather';
+CREATE OR REPLACE VIEW active_warnings_all AS SELECT a.alert_id, a.event, a.is_replay, a.status, a.expires, ac.fips FROM alerts a JOIN alert_counties ac USING (alert_id)
+  JOIN (SELECT fips FROM all_spend WHERE amount >= {FLOOR}) m USING (fips) WHERE a.status IN ('OPEN', 'ACK') AND a.kind = 'weather';
 CREATE OR REPLACE VIEW news_signals AS SELECT a.alert_id, a.event, a.detail->>'$.supplier' AS supplier, a.detail->>'$.category' AS category, a.headline, a.detail->>'$.articles[0].url' AS url,
   CAST(a.detail->>'$.n_articles' AS INTEGER) AS articles, a.is_replay, a.status, a.effective AS first_article, a.expires AS clears, ac.fips, ac.amount AS supplier_spend
   FROM alerts a LEFT JOIN alert_counties ac USING (alert_id) WHERE a.status IN ('OPEN', 'ACK') AND a.kind = 'news';
@@ -68,6 +78,10 @@ CREATE TABLE IF NOT EXISTS news_articles (url VARCHAR, supplier VARCHAR, seen TI
 CREATE TABLE IF NOT EXISTS news_hits (url VARCHAR, fips VARCHAR, seen TIMESTAMP, source VARCHAR, title VARCHAR, title_key VARCHAR, is_replay BOOLEAN, PRIMARY KEY (url, fips));
 CREATE TABLE IF NOT EXISTS suppliers (sector VARCHAR, fips VARCHAR, recipient VARCHAR, uei VARCHAR, amount DOUBLE, share_of_county DOUBLE);
 CREATE TABLE IF NOT EXISTS awards (sector VARCHAR, fips VARCHAR, award_id VARCHAR, recipient VARCHAR, amount DOUBLE, description VARCHAR, start_date VARCHAR, end_date VARCHAR, internal_id VARCHAR);
+CREATE TABLE IF NOT EXISTS all_spend (sector VARCHAR, fips VARCHAR, usa_name VARCHAR, amount DOUBLE, share DOUBLE, rank INTEGER);
+CREATE TABLE IF NOT EXISTS all_scores (sector VARCHAR, fips VARCHAR, concentration DOUBLE, workforce DOUBLE, hazard DOUBLE, mfg_share DOUBLE, lf_change DOUBLE, n_disasters INTEGER);
+CREATE TABLE IF NOT EXISTS all_suppliers (sector VARCHAR, fips VARCHAR, recipient VARCHAR, uei VARCHAR, amount DOUBLE, share_of_county DOUBLE);
+CREATE TABLE IF NOT EXISTS all_awards (sector VARCHAR, fips VARCHAR, award_id VARCHAR, recipient VARCHAR, amount DOUBLE, description VARCHAR, start_date VARCHAR, end_date VARCHAR, internal_id VARCHAR);
 CREATE TABLE IF NOT EXISTS fetched (sector VARCHAR, fips VARCHAR, kind VARCHAR, fetched_at TIMESTAMP);
 CREATE TABLE IF NOT EXISTS county_series (fips VARCHAR, variable VARCHAR, date VARCHAR, value DOUBLE, source VARCHAR, source_url VARCHAR);
 CREATE TABLE IF NOT EXISTS meta (key VARCHAR PRIMARY KEY, value VARCHAR);

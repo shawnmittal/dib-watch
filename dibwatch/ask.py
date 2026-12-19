@@ -9,7 +9,7 @@ import datetime, json, os, re, threading, time, urllib.error, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from . import alerts as A, config as C, seed
 from . import db
-from .db import q
+from .db import q, tables
 
 MAX_ROUNDS = 6            # model turns per question; the last one must answer without tools
 MAX_RESULT_CHARS = 12000  # a tool result longer than this is cut before the model sees it
@@ -22,7 +22,7 @@ def llm_settings():
 # ---------- formatting helpers: the model gets ready-made strings so it never has to convert units ----------
 def usd(v):
     if v is None: return None
-    return f"${v/1e9:.2f}B" if abs(v) >= 1e9 else f"${v/1e6:.1f}M" if abs(v) >= 1e6 else f"${v/1e3:.0f}K"
+    return f"${v/1e12:.2f}T" if abs(v) >= 1e12 else f"${v/1e9:.2f}B" if abs(v) >= 1e9 else f"${v/1e6:.1f}M" if abs(v) >= 1e6 else f"${v/1e3:.0f}K"
 def pc(v, d=1): return None if v is None else f"{100*v:.{2 if 0 < abs(v) < 0.01 and d else d}f}%"
 def risk(r):
     parts = [(C.WEIGHTS[k], r.get(k)) for k in C.WEIGHTS if r.get(k) is not None]
@@ -35,12 +35,14 @@ def label(name, state, fips):
     if state == "PR": return f"{name} Municipio, PR"
     if fips[2:] >= "500" and state in ("VA", "MD", "MO", "NV"): return f"{name} (independent city), {state}"
     return f"{name} County, {state}"
-SECTOR_IDS = [s["id"] for s in C.SECTORS]
-def sector_name(sid): return next((s["short"] for s in C.SECTORS if s["id"] == sid), sid)
-def warned(weather_only=False):
+SECTOR_IDS = [s["id"] for s in C.VIEWS]   # the five sectors and "all", the whole base
+ALL_NOTE = "all = every Defense prime contract whatever the industry. It already contains the five sectors, so never add it to them."
+def sector_name(sid): return "All Defense contracts" if sid == "all" else next((s["short"] for s in C.SECTORS if s["id"] == sid), sid)
+def scope_of(sector): return "all" if sector == "all" else "focus"
+def warned(weather_only=False, scope="focus"):
     """County FIPS -> names of the weather warnings and news signals in effect there."""
     out = {}
-    for a in A.current():
+    for a in A.current(scope):
         if weather_only and a["kind"] != "weather": continue
         name = ("Unverified news signal: " if a["kind"] == "news" else "") + a["event"] + (" (replay of a past event)" if a["is_replay"] else "")
         for c in a["counties"]:
@@ -60,23 +62,30 @@ def find_county(name, state=None):
         o = out.setdefault(r["fips"], {"fips": r["fips"], "county": label(r["name"], r["state"], r["fips"]), "monitored_spend": []})
         if r["sector"]: o["monitored_spend"].append({"sector": r["sector"], "spend": usd(r["amount"]), "share_of_sector": pc(r["share"]), "rank": r["rank"]})
     res = list(out.values())[:8]
-    return {"matches": res, "note": None if res else "No county by that name. Try a shorter name or add the state."}, ["USAspending.gov"]
+    whole = {r["fips"]: r for r in q("SELECT fips, amount, share, rank FROM all_spend WHERE amount > 0 AND fips IN (SELECT unnest(?))", [[o["fips"] for o in res]])}
+    for o in res:
+        a = whole.get(o["fips"])
+        o["all_defense_contracts"] = {"spend": usd(a["amount"]), "share_of_national": pc(a["share"]), "rank": a["rank"]} if a else None
+    return {"matches": res, "note": "monitored_spend lists the five sectors; all_defense_contracts is the county's whole Defense contract spend and already contains them." if res
+            else "No county by that name. Try a shorter name or add the state."}, ["USAspending.gov"]
 
 def rank_counties(sector, order_by="risk", state=None, only_under_warning=False, limit=10):
     if sector not in SECTOR_IDS: return {"error": f"sector must be one of {SECTOR_IDS}"}, []
-    rows = q("""SELECT p.fips, c.name, c.state, p.amount, p.share, p.rank, k.concentration, k.workforce, k.hazard, k.n_disasters, k.lf_change, s.recipient
-                FROM county_spend p JOIN county_scores k USING (sector, fips) JOIN counties c USING (fips)
-                LEFT JOIN (SELECT sector, fips, arg_max(recipient, amount) recipient FROM suppliers GROUP BY 1, 2) s USING (sector, fips)
+    t = tables(sector); sc = scope_of(sector)
+    rows = q(f"""SELECT p.fips, c.name, c.state, p.amount, p.share, p.rank, k.concentration, k.workforce, k.hazard, k.n_disasters, k.lf_change, s.recipient
+                FROM {t['spend']} p JOIN {t['scores']} k USING (sector, fips) JOIN counties c USING (fips)
+                LEFT JOIN (SELECT sector, fips, arg_max(recipient, amount) recipient FROM {t['suppliers']} GROUP BY 1, 2) s USING (sector, fips)
                 WHERE p.sector = ? AND p.amount > 0 AND (? IS NULL OR c.state = ?)""", [sector, state, state])
-    wn = warned()
+    wn = warned(scope=sc)
     for r in rows: r["risk"] = risk(r)
-    if only_under_warning: under = warned(weather_only=True); rows = [r for r in rows if r["fips"] in under]
+    if only_under_warning: under = warned(weather_only=True, scope=sc); rows = [r for r in rows if r["fips"] in under]
     key = {"risk": lambda r: -(r["risk"] or 0), "spend": lambda r: -r["amount"], "hazard": lambda r: -(r["hazard"] or 0),
            "workforce": lambda r: -(r["workforce"] or 0)}.get(order_by, lambda r: -(r["risk"] or 0))
     rows.sort(key=key)
     limit = max(1, min(int(limit or 10), 25))
     return {"sector": sector_name(sector), "ordered_by": order_by, "counties_matching": len(rows), "window": C.WINDOW_LABEL,
-            "note": f"Spend shown is this sector only. A county is tracked for warnings when its monitored spend across all five sectors is at least {usd(C.SPEND_FLOOR)}.",
+            "note": f"Spend shown is every Defense prime contract in the county. A county is tracked for warnings when that is at least {usd(C.SPEND_FLOOR)}. The largest supplier is known only for counties whose list has been fetched." if sector == "all"
+                    else f"Spend shown is this sector only. A county is tracked for warnings when its monitored spend across all five sectors is at least {usd(C.SPEND_FLOOR)}.",
             "rows": [{"fips": r["fips"], "county": label(r["name"], r["state"], r["fips"]), "spend": usd(r["amount"]), "share_of_sector": pc(r["share"]), "spend_rank": r["rank"],
                       "risk_index": r["risk"], "concentration": r["concentration"], "workforce": r["workforce"], "hazard": r["hazard"],
                       "disaster_declarations_since_fy2016": r["n_disasters"], "labor_force_change_12mo": pc(r["lf_change"]), "largest_supplier": r["recipient"],
@@ -85,43 +94,52 @@ def rank_counties(sector, order_by="risk", state=None, only_under_warning=False,
 def county_profile(fips, sector=None):
     co = q("SELECT * FROM counties WHERE fips=?", [fips])
     if not co: return {"error": "Unknown county FIPS. Use find_county first."}, []
-    spend = q("""SELECT p.sector, p.amount, p.share, p.rank, k.concentration, k.workforce, k.hazard, k.mfg_share, k.lf_change, k.n_disasters
-                 FROM county_spend p LEFT JOIN county_scores k USING (sector, fips) WHERE p.fips=? AND p.amount>0 ORDER BY p.amount DESC""", [fips])
-    sid = sector if any(s["sector"] == sector for s in spend) else (spend[0]["sector"] if spend else None)
-    notes = []
+    part = lambda t: f"""SELECT p.sector, p.amount, p.share, p.rank, k.concentration, k.workforce, k.hazard, k.mfg_share, k.lf_change, k.n_disasters
+                         FROM {t['spend']} p LEFT JOIN {t['scores']} k USING (sector, fips) WHERE p.fips=? AND p.amount>0 ORDER BY p.amount DESC"""
+    spend = q(part(tables("")), [fips]); whole = q(part(tables("all")), [fips])
+    have = spend + whole   # suppliers come from the sector asked for, else the county's largest sector, else all contracts
+    sid = sector if any(s["sector"] == sector for s in have) else (have[0]["sector"] if have else None)
+    t = tables(sid); notes = []
     if sid and not q("SELECT 1 FROM fetched WHERE sector=? AND fips=? AND kind='suppliers'", [sid, fips]):
         try: seed.fetch_suppliers(sid, fips)
         except Exception as e: notes.append(f"Supplier lookup failed: {str(e)[:100]}")
     stats = {r["variable"]: r for r in q("SELECT variable, date, value, source FROM county_stats WHERE fips=?", [fips])}
     def stat(var, fmt): return None if var not in stats else {"value": fmt(stats[var]["value"]), "date": stats[var]["date"], "source": stats[var]["source"]}
     haz = q("SELECT incident_type, count(*) n, max(declared) latest FROM hazards WHERE fips=? GROUP BY 1 ORDER BY 2 DESC", [fips])
+    row = lambda s: {"sector": s["sector"], "name": sector_name(s["sector"]), "spend": usd(s["amount"]), "share_of_national" if s["sector"] == "all" else "share_of_sector": pc(s["share"]), "spend_rank": s["rank"], "risk_index": risk(s),
+                     "concentration": s["concentration"], "workforce": s["workforce"], "hazard": s["hazard"]}
     return {"fips": fips, "county": label(co[0]["name"], co[0]["state"], fips), "window": C.WINDOW_LABEL, "notes": notes or None,
-            "sectors": [{"sector": s["sector"], "name": sector_name(s["sector"]), "spend": usd(s["amount"]), "share_of_sector": pc(s["share"]), "spend_rank": s["rank"], "risk_index": risk(s),
-                         "concentration": s["concentration"], "workforce": s["workforce"], "hazard": s["hazard"]} for s in spend],
+            "all_defense_contracts": dict(row(whole[0]), note="Every Defense prime contract in the county. It already contains the sectors below.") if whole else None,
+            "sectors": [row(s) for s in spend],
             "suppliers_in": sid, "suppliers": [{"name": r["recipient"], "spend": usd(r["amount"]), "share_of_county": pc(r["share_of_county"], 0)} for r in
-                          q("SELECT recipient, amount, share_of_county FROM suppliers WHERE sector=? AND fips=? ORDER BY amount DESC LIMIT 6", [sid, fips])],
+                          q(f"SELECT recipient, amount, share_of_county FROM {t['suppliers']} WHERE sector=? AND fips=? ORDER BY amount DESC LIMIT 6", [sid, fips])],
             "largest_contracts": [{"award": r["award_id"], "recipient": r["recipient"], "lifetime_value": usd(r["amount"]), "what": (r["description"] or "")[:90], "ends": r["end_date"]} for r in
-                                  q("SELECT award_id, recipient, amount, description, end_date FROM awards WHERE sector=? AND fips=? ORDER BY amount DESC LIMIT 4", [sid, fips])],
+                                  q(f"SELECT award_id, recipient, amount, description, end_date FROM {t['awards']} WHERE sector=? AND fips=? ORDER BY amount DESC LIMIT 4", [sid, fips])],
             "workforce_context": {"unemployment_rate": stat("UnemploymentRate_Person", lambda v: f"{v:.1f}%"), "labor_force": stat("Count_Person_InLaborForce", lambda v: f"{v:,.0f}"),
-                                  "labor_force_change_12mo": pc(spend[0]["lf_change"]) if spend else None, "manufacturing_workers": stat("Count_Worker_NAICSManufacturing", lambda v: f"{v:,.0f}"),
+                                  "labor_force_change_12mo": pc(have[0]["lf_change"]) if have else None, "manufacturing_workers": stat("Count_Worker_NAICSManufacturing", lambda v: f"{v:,.0f}"),
                                   "population": stat("Count_Person", lambda v: f"{v:,.0f}"), "median_household_income": stat("Median_Income_Household", lambda v: f"${v:,.0f}")},
             "disaster_declarations_since_fy2016": {"total": sum(h["n"] for h in haz), "by_type": [{"type": h["incident_type"], "count": h["n"], "latest": h["latest"]} for h in haz[:6]]},
             "active_warnings": [{"kind": "unverified news signal" if a["kind"] == "news" else "weather warning", "event": a["event"], "replay_of_past_event": a["is_replay"], "until": a["expires"],
-                                 "headline": (a["headline"] or "")[:160]} for a in A.current() if any(c["fips"] == fips for c in a["counties"])]}, ["USAspending.gov", "FEMA OpenFEMA", "Data Commons (BLS, Census)", "National Weather Service"]
+                                 "headline": (a["headline"] or "")[:160]} for a in A.current("all") if any(c["fips"] == fips for c in a["counties"])]}, ["USAspending.gov", "FEMA OpenFEMA", "Data Commons (BLS, Census)", "National Weather Service"]
 
 def find_supplier(name):
     rows = q("""SELECT s.recipient, s.fips, c.name, c.state, s.sector, s.amount, s.share_of_county FROM suppliers s JOIN counties c USING (fips)
                 WHERE s.recipient ILIKE ? ORDER BY s.amount DESC LIMIT 15""", [f"%{name.strip()}%"])
     tot = q("SELECT count(DISTINCT fips) n, sum(amount) t FROM suppliers WHERE recipient ILIKE ?", [f"%{name.strip()}%"])[0]
-    wn = warned()
+    whole = q("""SELECT s.recipient, s.fips, c.name, c.state, s.amount, s.share_of_county FROM all_suppliers s JOIN counties c USING (fips)
+                 WHERE s.recipient ILIKE ? ORDER BY s.amount DESC LIMIT 8""", [f"%{name.strip()}%"])
+    wn = warned(scope="all")
     return {"matches": [{"supplier": r["recipient"], "fips": r["fips"], "county": label(r["name"], r["state"], r["fips"]), "sector": sector_name(r["sector"]), "spend": usd(r["amount"]),
                          "share_of_county_sector_spend": pc(r["share_of_county"], 0), "active_warnings": wn.get(r["fips"])} for r in rows],
             "total_spend_matched": usd(tot["t"]), "counties_matched": tot["n"],
-            "coverage_note": "Prime contractors only, by place of performance. Supplier lists are held for the top 25 counties per sector plus any county opened since."}, ["USAspending.gov"]
+            "all_contract_matches": [{"supplier": r["recipient"], "fips": r["fips"], "county": label(r["name"], r["state"], r["fips"]), "spend_all_defense_contracts": usd(r["amount"]),
+                                      "share_of_county_defense_spend": pc(r["share_of_county"], 0), "active_warnings": wn.get(r["fips"])} for r in whole],
+            "coverage_note": "Prime contractors only, by place of performance. matches and the totals cover the five sectors, held for the top 25 counties per sector plus any county opened since. "
+                             "all_contract_matches is the supplier's whole Defense contract spend in a county, held for the 25 largest counties plus any opened in the All DIB view; it already contains the sector figures, so never add the two."}, ["USAspending.gov"]
 
 def weather_warnings(sector=None):
-    cur = [a for a in A.current() if a["kind"] == "weather"]
-    sec = {r["fips"]: r["amount"] for r in q("SELECT fips, amount FROM county_spend WHERE sector=? AND amount>0", [sector])} if sector in SECTOR_IDS else None
+    cur = [a for a in A.current(scope_of(sector)) if a["kind"] == "weather"]
+    sec = {r["fips"]: r["amount"] for r in q("SELECT fips, amount FROM county_spend WHERE sector=? AND amount>0", [sector])} if sector in SECTOR_IDS and sector != "all" else None
     out = []
     for a in cur:
         cos = [c for c in a["counties"] if sec is None or c["fips"] in sec]
@@ -130,8 +148,8 @@ def weather_warnings(sector=None):
         out.append({"event": a["event"], "replay_of_past_event": a["is_replay"], "status": a["status"], "until": a["expires"],
                     "monitored_spend_under_warning": usd(sum(sec[c["fips"]] for c in cos) if sec else a["dollars_at_risk"]), "county_count": len(cos),
                     "counties": [{"fips": c["fips"], "county": label(c["name"], c["state"], c["fips"]), "spend": usd(sec[c["fips"]] if sec else c["total"])} for c in cos[:8]]})
-    return {"scope": sector_name(sector) if sec is not None else "all five sectors", "warnings": out[:15], "warning_count": len(out),
-            "note": f"Only counties holding at least {usd(C.SPEND_FLOOR)} of monitored spend are tracked. Dollars are {C.WINDOW_LABEL} obligations in the county, not a damage estimate."}, ["National Weather Service", "USAspending.gov"]
+    return {"scope": "all Defense contracts, every industry" if sector == "all" else sector_name(sector) if sec is not None else "the five sectors added up", "warnings": out[:15], "warning_count": len(out),
+            "note": f"Only counties holding at least {usd(C.SPEND_FLOOR)} " + ("of Defense contracts" if sector == "all" else "across the five sectors") + f" are tracked. Dollars are {C.WINDOW_LABEL} obligations in the county, not a damage estimate."}, ["National Weather Service", "USAspending.gov"]
 
 def news_signals():
     out = []
@@ -155,11 +173,14 @@ suppliers(sector, fips, recipient, uei, amount, share_of_county): prime contract
 awards(sector, fips, award_id, recipient, amount, description, start_date, end_date): largest contracts in those same counties. amount is lifetime contract value, not spend in the window.
 hazards(fips, disaster_number, incident_type, declaration_type, fy, title, declared): FEMA declarations since FY2016, COVID-19 left out, one row per county and disaster.
 county_stats(fips, variable, date, value, source): latest Data Commons value for every US county; variable is one of UnemploymentRate_Person (percent), Count_Person_InLaborForce, Count_Worker_NAICSManufacturing, Count_Person, Median_Income_Household.
-active_warnings(alert_id, event, is_replay, status, expires, fips): weather warnings in effect now, one row per warning and monitored county.
+active_warnings(alert_id, event, is_replay, status, expires, fips): weather warnings in effect now, one row per warning and county holding at least $25M across the five sectors.
+all_dib(fips, county, state, amount, share, spend_rank, risk_index, concentration, workforce, hazard, n_disasters, mfg_share, lf_change): the whole base, one row per county: every DoD prime contract whatever the industry. Same columns as county_risk without sector. It ALREADY CONTAINS the five sectors: never add all_dib amounts to county_risk amounts. Use it for questions about all Defense spending or the whole industrial base; use county_risk for a named sector.
+all_suppliers(fips, recipient, uei, amount, share_of_county) and all_awards(fips, award_id, recipient, amount, description, start_date, end_date): the same as suppliers and awards but across every industry, held only for the 25 largest counties plus counties opened since. Never add them to suppliers or awards.
+active_warnings_all(alert_id, event, is_replay, status, expires, fips): the same warnings over every county holding at least $25M of Defense contracts of any kind. Join it to all_dib.
 news_signals(alert_id, event, supplier, category, headline, url, articles, is_replay, status, first_article, clears, fips, supplier_spend): unverified news signals open now, one row per signal and county (fips is NULL when the coverage names no tracked site). supplier_spend is NULL for a signal raised on a county rather than a supplier.
 counties(fips, name, state, lon, lat): all 3,220 counties.
-sector is one of: aero, ships, vehicles, munitions, semis.
-Helpers: usd(x) formats dollars as '$1.23B'; pct(x) formats a 0-to-1 fraction as '12.3%'. Return money through usd() and fractions through pct(), and ORDER BY the raw column."""
+sector is one of: aero, ships, vehicles, munitions, semis. The tables with a sector column hold only those five.
+Helpers: usd(x) formats dollars as '$1.23B'; pct(x) formats a 0-to-1 fraction as '12.3%'. Return money through usd() and fractions through pct(), and ORDER BY the raw column.""".replace("$25M", f"${C.SPEND_FLOOR/1e6:.0f}M")
 
 def query_database(sql, purpose=None):
     cols, rows, more = db.select(sql)
@@ -167,7 +188,7 @@ def query_database(sql, purpose=None):
         if isinstance(v, float): return round(v) if abs(v) >= 1000 else round(v, 4)
         return v if isinstance(v, (int, str, bool, type(None))) else str(v)
     low = sql.lower()
-    src = [name for name, keys in (("USAspending.gov", ("county_risk", "county_spend", "suppliers", "awards")), ("FEMA OpenFEMA", ("hazards", "n_disasters", "hazard")),
+    src = [name for name, keys in (("USAspending.gov", ("county_risk", "county_spend", "suppliers", "awards", "all_dib", "all_spend")), ("FEMA OpenFEMA", ("hazards", "n_disasters", "hazard")),
                                     ("Data Commons (BLS, Census)", ("county_stats", "county_series", "workforce", "lf_change", "mfg_share")), ("National Weather Service", ("active_warnings", "alerts")), ("GDELT Project news (unverified)", ("news_signals",)))
            if any(k in low for k in keys)]
     return {"columns": cols, "rows": [[tidy(v) for v in r] for r in rows], "row_count": len(rows),
@@ -244,17 +265,17 @@ P = lambda **props: {"type": "object", "properties": props, "additionalPropertie
 SECTOR_P = {"type": "string", "enum": SECTOR_IDS}
 PLACES_P = {"type": "array", "items": {"type": "string"}, "description": "Places: 5-digit county FIPS, 2-letter state code, or USA. Up to 20."}
 TOOLS = [
-    (find_county, "Look up US counties by name to get the 5-digit FIPS code and their monitored Defense spend per sector.",
+    (find_county, "Look up US counties by name to get the 5-digit FIPS code, their Defense spend per sector and their whole Defense contract spend.",
      dict(P(name={"type": "string", "description": "County name, e.g. Tarrant"}, state={"type": "string", "description": "Optional 2-letter state code"}), required=["name"]), "Looking up county"),
-    (rank_counties, "Rank counties within one sector by risk index, spend, hazard or workforce score. Each row has spend, share of the sector, the risk index and its parts, the largest supplier and any active weather warning.",
+    (rank_counties, "Rank counties within one sector, or across all Defense contracts with sector 'all', by risk index, spend, hazard or workforce score. Each row has spend, share of the sector, the risk index and its parts, the largest supplier and any active weather warning.",
      dict(P(sector=SECTOR_P, order_by={"type": "string", "enum": ["risk", "spend", "hazard", "workforce"]}, state={"type": "string", "description": "Optional 2-letter state code"},
             only_under_warning={"type": "boolean", "description": "Keep only counties with an active weather warning"}, limit={"type": "integer", "description": "1 to 25, default 10"}), required=["sector"]), "Ranking counties"),
-    (county_profile, "Everything held on one county: spend and risk index per sector, top suppliers and contracts, workforce figures with dates, disaster history and active warnings.",
-     dict(P(fips={"type": "string", "description": "5-digit county FIPS"}, sector=dict(SECTOR_P, description="Sector for the supplier list; defaults to the county's largest")), required=["fips"]), "Reading county profile"),
-    (find_supplier, "Find a prime contractor by name and list the counties and sectors where it performs monitored work.",
+    (county_profile, "Everything held on one county: its whole Defense contract spend, spend and risk index per sector, top suppliers and contracts, workforce figures with dates, disaster history and active warnings.",
+     dict(P(fips={"type": "string", "description": "5-digit county FIPS"}, sector=dict(SECTOR_P, description="Sector for the supplier list; defaults to the county's largest sector. Use all for its largest Defense contractors of any kind")), required=["fips"]), "Reading county profile"),
+    (find_supplier, "Find a prime contractor by name and list the counties and sectors where it performs monitored work, plus its whole Defense contract spend in the largest counties.",
      dict(P(name={"type": "string", "description": "Part of the company name, e.g. Huntington Ingalls"}), required=["name"]), "Searching suppliers"),
-    (weather_warnings, "Weather warnings now in effect over monitored counties, with the monitored spend under each. Includes replayed past events when a replay is running.",
-     P(sector=dict(SECTOR_P, description="Optional: count only this sector's spend")), "Checking weather warnings"),
+    (weather_warnings, "Weather warnings now in effect over monitored counties, with the spend under each. With no sector it counts the five sectors added up; with sector 'all' it counts every Defense contract and covers many more counties. Includes replayed past events when a replay is running.",
+     P(sector=dict(SECTOR_P, description="Optional: count only this sector's spend, or all for every Defense contract")), "Checking weather warnings"),
     (news_signals, "Unverified news signals open now: headlines that name a tracked supplier and report a disruption (explosion, fire, strike, layoffs, closure, cyberattack), or a burst of incident headlines located in one monitored county. Each has the top headline with its link, the counties and the spend involved.",
      P(), "Checking news signals"),
     (query_database, "Run one read-only SQL SELECT (DuckDB dialect) over the DIB-Watch database. Use it for counts, totals, group-bys, filters and comparisons across many counties that the other tools cannot do. At most 100 rows come back, so aggregate or LIMIT. Include fips and county when listing counties.\n" + SCHEMA,
@@ -269,17 +290,18 @@ FUNCS = {fn.__name__: (fn, label) for fn, _, _, label in TOOLS}
 SPECS = [{"type": "function", "function": {"name": fn.__name__, "description": desc, "parameters": params}} for fn, desc, params, _ in TOOLS]
 
 def system_prompt():
-    tot = {r["sector"]: r for r in q("SELECT sector, sum(amount) FILTER (WHERE amount>0) total, count(*) FILTER (WHERE amount>0) n FROM county_spend GROUP BY 1")}
+    tot = {r["sector"]: r for t in ("county_spend", "all_spend") for r in q(f"SELECT sector, sum(amount) FILTER (WHERE amount>0) total, count(*) FILTER (WHERE amount>0) n FROM {t} GROUP BY 1")}
+    whole = f"\n- The whole base as well, under the sector id all: every DoD prime contract whatever the industry, {usd(tot['all']['total'])} across {tot['all']['n']} counties. It already contains the five sectors, so never add it to them. Use it when a question is about all Defense spending, the whole industrial base, or a county's Defense work in general; use a sector when the question names one." if "all" in tot else ""
     sectors = "\n".join(f"- {s['id']}: {s['label']} (NAICS {', '.join(s['naics'])}), {usd(tot[s['id']]['total'])} across {tot[s['id']]['n']} counties" for s in C.SECTORS if s["id"] in tot)
     wt = C.WEIGHTS
     return f"""You are the question bar of DIB-Watch, a prototype that maps US Defense industrial base spending by county and flags weather warnings and news signals over the counties that matter. Today is {datetime.date.today().isoformat()}.
 
 What the system holds:
 - Department of Defense prime contract obligations by county of performance for {C.WINDOW_LABEL} (USAspending.gov), in five sectors:
-{sectors}
-- A risk index from 0 to 100 per county and sector: {wt['concentration']:.0%} concentration (reaches 100 when a county holds 20% of the sector's national spend), {wt['workforce']:.0%} workforce (context only, not validated), {wt['hazard']:.0%} hazard (federal disaster declarations since FY2016, COVID-19 left out).
-- Live National Weather Service warnings, counted only over counties with at least {usd(C.SPEND_FLOOR)} of monitored spend. A replay of a past storm may be running; those warnings are marked as replays and are applied to today's spending.
-- News signals: headlines collected by the GDELT Project that name a tracked supplier or cluster in a monitored county, sorted by a language model. They are unverified. When you report one, call it an unverified news signal and give its top headline as a link.
+{sectors}{whole}
+- A risk index from 0 to 100 per county and sector: {wt['concentration']:.0%} concentration (reaches 100 when a county holds {C.FULL_AT:.0%} of the sector's national spend, or {C.ALL['full_at']:.0%} of all Defense contracts in the whole-base view), {wt['workforce']:.0%} workforce (context only, not validated), {wt['hazard']:.0%} hazard (federal disaster declarations since FY2016, COVID-19 left out).
+- Live National Weather Service warnings, counted only over counties with at least {usd(C.SPEND_FLOOR)} of spend (across the five sectors, or of all Defense contracts in the whole-base view). A replay of a past storm may be running; those warnings are marked as replays and are applied to today's spending.
+- News signals: headlines collected by the GDELT Project that name a supplier tracked in the five sectors or cluster in one of their counties, sorted by a language model. They are unverified. When you report one, call it an unverified news signal and give its top headline as a link.
 - Data Commons for any other public statistic about a place.
 
 Rules:

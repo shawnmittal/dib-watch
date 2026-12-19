@@ -24,8 +24,9 @@ def _usa(path, body):
     # USAspending sits behind a filter that refuses bursts; a plain client name and retries get through.
     return _call(USA + path, body, {"User-Agent": "dib-watch-prototype/0.1"})
 def _filters(naics, state=None, county=None):
-    f = {"agencies": [{"type": "awarding", "tier": "toptier", "name": "Department of Defense"}], "naics_codes": {"require": naics},
+    f = {"agencies": [{"type": "awarding", "tier": "toptier", "name": "Department of Defense"}],
          "award_type_codes": ["A", "B", "C", "D"], "time_period": [{"start_date": WINDOW[0], "end_date": WINDOW[1]}]}
+    if naics: f["naics_codes"] = {"require": naics}   # no codes: every industry
     if state: f["place_of_performance_locations"] = [{"country": "USA", "state": state, "county": county}]
     return f
 def county_totals(naics):

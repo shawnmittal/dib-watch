@@ -1,12 +1,17 @@
 /* DIB-Watch prototype dashboard. Plain JavaScript, no build step. */
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-const money = (v) => v == null ? "n/a" : Math.abs(v) >= 1e9 ? `$${(v / 1e9).toFixed(v >= 1e10 ? 1 : 2)}B` : Math.abs(v) >= 1e6 ? `$${(v / 1e6).toFixed(0)}M` : Math.abs(v) >= 1e3 ? `$${Math.round(v / 1e3)}K` : `$${Math.round(v)}`;
-const pct = (v, d = 1) => v == null ? "n/a" : `${(100 * v).toFixed(d)}%`;
+const money = (v) => v == null ? "n/a" : Math.abs(v) >= 1e12 ? `$${(v / 1e12).toFixed(2)}T` : Math.abs(v) >= 1e9 ? `$${(v / 1e9).toFixed(v >= 1e10 ? 1 : 2)}B` : Math.abs(v) >= 1e6 ? `$${(v / 1e6).toFixed(0)}M` : Math.abs(v) >= 1e3 ? `$${Math.round(v / 1e3)}K` : `$${Math.round(v)}`;
+const pct = (v, d = 1) => v == null ? "n/a" : d === 1 && v > 0 && v < 0.0005 ? "<0.1%" : `${(100 * v).toFixed(d)}%`;
 const api = (p, opt) => fetch(p, opt).then((r) => { if (!r.ok) throw new Error(`${p}: ${r.status}`); return r.json(); });
 const LABEL = { concentration: "Concentration", workforce: "Workforce", hazard: "Hazard" };
 
 const S = { meta: null, sector: null, rows: [], byFips: new Map(), weights: {}, alerts: [], alertFips: new Set(), newsFips: new Set(), news: null, selected: null, rankBy: "score", mapReady: false, scored: new Set() };
+
+/* The All DIB view counts every Defense contract; the sector views share one scope, the five sectors added up. */
+const isAll = () => S.sector === "all";
+const scope = () => isAll() ? "all" : "focus";
+const view = (id = S.sector) => S.meta.sectors.find((x) => x.id === id);
 
 function total(r) {
   let sum = 0, wsum = 0;
@@ -17,7 +22,7 @@ function total(r) {
 async function init() {
   S.meta = await api("/api/meta");
   S.weights = { ...S.meta.weights };
-  $("#sectors").innerHTML = S.meta.sectors.map((s) => `<button data-id="${s.id}" title="${esc(s.label)} (NAICS ${s.naics.join(", ")})">${esc(s.short)}</button>`).join("");
+  $("#sectors").innerHTML = S.meta.sectors.map((s) => `<button data-id="${s.id}" title="${esc(s.label)}${s.naics.length ? ` (NAICS ${s.naics.join(", ")})` : ""}">${esc(s.short)}</button>`).join("");
   $("#sectors").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) setSector(b.dataset.id); });
   $("#replaySel").innerHTML = S.meta.replays.map((r) => `<option value="${r.id}">${esc(r.label)} (${r.valid.slice(0, 10)})${r.kind === "news" ? " · news" : ""}</option>`).join("");
   $("#replayBtn").onclick = async () => {   // a news replay waits on the local model for a few seconds
@@ -45,12 +50,12 @@ async function init() {
 /* ---------- map ---------- */
 async function initMap() {
   $("#legend").innerHTML = `<div>Risk index</div><div class="ramp"></div><div class="ends"><span>0</span><span>50</span><span>100</span></div>
-    <div class="key"><span class="ring"></span>ring size: spend in sector</div><div class="key"><span class="al"></span>active weather warning</div><div class="key"><span class="nw"></span>news signal, unverified</div>`;
+    <div class="key"><span class="ring"></span>ring size: spend in this view</div><div class="key"><span class="al"></span>active weather warning</div><div class="key"><span class="nw"></span>news signal, unverified</div>`;
   await MapView.init($("#map"), {
     hover(p, x, y) {
       const tip = $("#tip"); if (!p) { tip.hidden = true; return; }
       const r = S.byFips.get(p.fips), al = (S.alertFips.has(p.fips) ? `<br><span style="color:#ff8a84">Active weather warning</span>` : "") + (S.newsFips.has(p.fips) ? `<br><span style="color:#c9b1ff">News signal, unverified</span>` : "");
-      tip.innerHTML = `<b>${esc(p.name)}, ${p.state}</b>` + (r ? `${money(r.amount)} · ${pct(r.share)} of sector<br>Risk index ${total(r).toFixed(0)}` : "No spend in this sector") + al;
+      tip.innerHTML = `<b>${esc(p.name)}, ${p.state}</b>` + (r ? `${money(r.amount)} · ${pct(r.share)} of ${isAll() ? "all Defense contracts" : "sector"}<br>Risk index ${total(r).toFixed(0)}` : isAll() ? "No Defense contracts on record" : "No spend in this sector") + al;
       const w = $("#mapwrap").clientWidth; tip.style.left = Math.min(x + 14, w - 250) + "px"; tip.style.top = y + 14 + "px"; tip.hidden = false;
     },
     click(p) { openCounty(p.fips); },
@@ -71,23 +76,29 @@ function paintAlerts() {
 
 /* ---------- left panel ---------- */
 async function setSector(id) {
+  const was = S.sector ? scope() : null;
   S.sector = id;
   for (const b of $("#sectors").children) b.classList.toggle("on", b.dataset.id === id);
   S.rows = await api(`/api/sector/${id}`);
   S.byFips = new Map(S.rows.map((r) => [r.fips, r]));
+  const v = view();
+  $("#wNote").textContent = `The index is a weighted mix of three sub-scores, each 0 to 100. Concentration reaches 100 when a county holds ${pct(v.full_at, 0)} of ${isAll() ? "all Defense contract spend" : "the sector's national spend"}. Weather warnings and news signals are shown separately and do not change it.`;
+  if (was && was !== scope()) await loadAlerts();   // the right-hand panel counts dollars in the view's scope
   rescore();
   if (S.selected) openCounty(S.selected);
 }
 function rescore() { renderRank(); renderKpis(); paintMap(); }
 function renderKpis() {
-  const m = S.meta, s = m.sectors.find((x) => x.id === S.sector);
+  const m = S.meta, s = view();
   const high = S.rows.filter((r) => total(r) >= 70).length;
   const open = S.alerts.filter((a) => a.status === "OPEN" && a.kind === "weather"), nw = S.alerts.filter((a) => a.status === "OPEN" && a.kind === "news").length;
   const atRisk = new Map(); open.forEach((a) => a.counties.forEach((c) => atRisk.set(c.fips, c.total)));
   const sum = [...atRisk.values()].reduce((a, b) => a + (b || 0), 0);
   $("#kpis").innerHTML = `
-    <div class="kpi"><b class="num">${money(m.monitored_total)}</b><span>monitored DoD obligations, ${esc(m.window)}</span></div>
-    <div class="kpi"><b class="num">${money(s.total)}</b><span>in this sector, ${s.counties} counties</span></div>
+    ${isAll() ? `<div class="kpi"><b class="num">${money(s.total)}</b><span>all DoD prime contract obligations, ${esc(m.window)}</span></div>
+    <div class="kpi"><b class="num">${s.tracked.toLocaleString()}</b><span>counties hold ${money(m.spend_floor)} or more, of ${s.counties.toLocaleString()} with Defense work</span></div>`
+    : `<div class="kpi"><b class="num">${money(m.monitored_total)}</b><span>monitored DoD obligations, ${esc(m.window)}</span></div>
+    <div class="kpi"><b class="num">${money(s.total)}</b><span>in this sector, ${s.counties} counties</span></div>`}
     <div class="kpi"><b class="num">${high}</b><span>counties at risk index 70 or more</span></div>
     <div class="kpi ${open.length ? "hot" : ""}"><b class="num">${open.length ? money(sum) : "none"}</b><span>${open.length ? `under ${open.length} active weather warning${open.length > 1 ? "s" : ""}` : "active weather warnings"}</span></div>
     ${nw ? `<div class="kpi nw wide"><b class="num">${nw}</b><span>open news signal${nw > 1 ? "s" : ""}, unverified</span></div>` : ""}`;
@@ -95,7 +106,7 @@ function renderKpis() {
 function renderRank() {
   $("#byScore").classList.toggle("on", S.rankBy === "score"); $("#byShare").classList.toggle("on", S.rankBy === "share");
   const rows = [...S.rows].sort((a, b) => S.rankBy === "score" ? total(b) - total(a) : b.share - a.share).slice(0, 14);
-  $("#rankTitle").textContent = S.rankBy === "score" ? "Highest risk index" : "Largest share of sector";
+  $("#rankTitle").textContent = S.rankBy === "score" ? "Highest risk index" : isAll() ? "Largest share of all Defense contracts" : "Largest share of sector";
   $("#rank").innerHTML = rows.map((r, i) => `<li tabindex="0" data-f="${r.fips}" class="${r.fips === S.selected ? "sel" : ""}"><span class="n num">${i + 1}</span>
     <span class="nm">${esc(r.name)}, ${r.state}${S.alertFips.has(r.fips) ? "<i title='Active weather warning'>!</i>" : ""}${S.newsFips.has(r.fips) ? "<i class='nw' title='News signal, unverified'>N</i>" : ""}</span><span class="sh num">${pct(r.share)}</span><span class="sc num">${total(r).toFixed(0)}</span></li>`).join("");
   $("#rank").onclick = (e) => { const li = e.target.closest("li"); if (li) openCounty(li.dataset.f, true); };
@@ -111,7 +122,8 @@ function renderWeights() {
 
 /* ---------- alerts ---------- */
 async function loadAlerts(fresh = []) {
-  const d = await api("/api/alerts");
+  const asked = scope(), d = await api(`/api/alerts?scope=${asked}`);
+  if (asked !== scope()) return;   // the view changed while this was loading; the newer request will paint
   S.alerts = d.alerts.sort((a, b) => (b.is_replay - a.is_replay) || (b.dollars_at_risk - a.dollars_at_risk)); S.meta.poll = d.poll; S.news = d.news;
   const live = $("#live"), p = d.poll;
   live.className = "live " + (p.error ? "err" : p.last ? "ok" : "");
@@ -132,7 +144,7 @@ const link = (url, text) => /^https?:\/\//i.test(url || "") ? `<a href="${esc(ur
 const utc = (t) => esc((t || "").slice(0, 16).replace("T", " ")) + " UTC";
 function newsWhy(a) {
   const n = a.news;
-  if (n.basis === "county") return `${n.n_titles} incident headlines were located in this county within ${n.hours} hours; the usual number is ${Math.round(n.usual)}. Dollars are the county's monitored spend.`;
+  if (n.basis === "county") return `${n.n_titles} incident headlines were located in this county within ${n.hours} hours; the usual number is ${Math.round(n.usual)}. Dollars are the county's ${isAll() ? "Defense contract spend of every kind" : "monitored spend"}.`;
   return a.counties.length ? `The headline names a tracked supplier. Dollars are ${esc(n.supplier)}'s own obligations in the counties shown.`
     : `The headline names a tracked supplier but no tracked site. ${esc(n.supplier)} has work in ${n.sites} ${n.sites > 1 ? "counties" : "county"} (${money(n.sites_total)}).`;
 }
@@ -146,22 +158,23 @@ function newsCard(a) {
     <div class="cos">${n.n_articles} article${n.n_articles > 1 ? "s" : ""}, ${n.n_titles} distinct headline${n.n_titles > 1 ? "s" : ""} · first ${utc(n.first)} · ${a.is_replay ? `last ${utc(n.last)}` : `clears ${utc(a.expires)}`}</div>
     <div class="cos why">Not verified. ${newsWhy(a)}</div>
     <div class="act">${a.status === "OPEN" ? `<button data-ack="${esc(a.alert_id)}">Acknowledge</button>` : "<span class='cos'>Acknowledged</span>"}
-      <a href="/api/brief/${encodeURIComponent(a.alert_id)}" target="_blank" rel="noopener">Brief</a></div></div>`;
+      <a href="/api/brief/${encodeURIComponent(a.alert_id)}?scope=${scope()}" target="_blank" rel="noopener">Brief</a></div></div>`;
 }
 function renderAlerts() {
   const wx = S.alerts.filter((a) => a.kind === "weather"), nw = S.alerts.filter((a) => a.kind === "news"), nd = S.news || {};
   const open = wx.filter((a) => a.status === "OPEN").length;
-  $("#alertSummary").textContent = `Counted only where a county holds ${money(S.meta.spend_floor)} or more of monitored spend. ${open} open, ${wx.length - open} acknowledged.`;
+  $("#wxTitle").textContent = isAll() ? "Weather warnings over counties with Defense work" : "Weather warnings over monitored counties";
+  $("#alertSummary").textContent = `Counted only where a county holds ${money(S.meta.spend_floor)} or more of ${isAll() ? "Defense contracts of any kind" : "monitored spend"}. ${open} open, ${wx.length - open} acknowledged.`;
   $("#alerts").innerHTML = wx.length ? wx.map((a) => `<div class="alert ${a.is_replay ? "is-replay" : ""} ${a.status === "ACK" ? "ack" : ""}">
       <div class="top"><b>${a.is_replay ? '<span class="tag">REPLAY</span>' : '<span class="tag live">LIVE</span>'}${esc(a.event)}</b><span class="risk num">${money(a.dollars_at_risk)}</span></div>
       <div class="cos">${a.counties.slice(0, 4).map((c) => `<a data-f="${c.fips}">${esc(c.name)}, ${c.state}</a> ${money(c.total)}`).join(" · ")}${a.counties.length > 4 ? ` · and ${a.counties.length - 4} more` : ""}</div>
-      <div class="cos">${a.county_count} monitored ${a.county_count > 1 ? "counties" : "county"} · ${a.supplier_count} known suppliers · until ${esc((a.expires || "").slice(0, 16).replace("T", " "))}</div>
+      <div class="cos">${a.county_count} ${isAll() ? "" : "monitored "}${a.county_count > 1 ? "counties" : "county"}${isAll() && !a.supplier_count ? "" : ` · ${a.supplier_count} known suppliers`} · until ${esc((a.expires || "").slice(0, 16).replace("T", " "))}</div>
       <div class="act">${a.status === "OPEN" ? `<button data-ack="${esc(a.alert_id)}">Acknowledge</button>` : "<span class='cos'>Acknowledged</span>"}
-        <a href="/api/brief/${encodeURIComponent(a.alert_id)}" target="_blank" rel="noopener">Brief</a></div></div>`).join("")
-    : `<div class="empty">No active warnings over monitored counties. Use <b>Replay real event</b> to run a past storm through the same pipeline.</div>`;
+        <a href="/api/brief/${encodeURIComponent(a.alert_id)}?scope=${scope()}" target="_blank" rel="noopener">Brief</a></div></div>`).join("")
+    : `<div class="empty">No active warnings over ${isAll() ? "counties with Defense work" : "monitored counties"}. Use <b>Replay real event</b> to run a past storm through the same pipeline.</div>`;
   const feed = nd.error ? esc(nd.error) : nd.behind ? `Catching up: ${nd.behind} files still to read.`
     : nd.last ? `Read to ${nd.last.slice(11)} · ${nd.read_24h.toLocaleString()} articles in the last 24 hours${nd.waiting ? ` · ${nd.waiting} headlines waiting for the model` : ""}.` : "Waiting for the first file.";
-  $("#newsSummary").innerHTML = `Headlines that name a tracked supplier, or pile up in one monitored county, sorted by the local model. ${feed}
+  $("#newsSummary").innerHTML = `Headlines that name a tracked supplier, or pile up in one monitored county, sorted by the local model.${isAll() ? " News watches the suppliers and counties of the five sectors only." : ""} ${feed}
     News data: <a href="https://www.gdeltproject.org/" target="_blank" rel="noopener noreferrer">the GDELT Project</a>.`;
   $("#news").innerHTML = nw.length ? nw.map(newsCard).join("")
     : `<div class="empty">No open news signals. A signal clears ${nd.ttl_hours || 36} hours after its last article. To see one, pick the replay marked news.</div>`;
@@ -207,12 +220,13 @@ async function openCounty(fips, fly = false) {
   let d;
   try { d = await api(`/api/county/${fips}?sector=${S.sector}`); } catch (e) { dr.innerHTML = `<header><div><h1>Could not load county</h1><small>${esc(e.message)}</small></div><button class="close">Close</button></header>`; dr.querySelector(".close").onclick = closeDrawer; return; }
   if (S.selected !== fips) return;
-  const c = d.county, sec = d.spend.find((s) => s.sector === d.sector), lab = (id) => S.meta.sectors.find((s) => s.id === id)?.label || id;
+  const c = d.county, sec = d.spend.find((s) => s.sector === d.sector), lab = (id) => view(id)?.label || id, allv = d.sector === "all";
+  if (sec && d.sector !== S.sector) d.notes.unshift(`No ${view().short} spend in this county. Showing ${lab(d.sector).toLowerCase()} instead.`);
   if (fly && S.mapReady) MapView.focus(fips);
   const st = d.stats, un = d.series.UnemploymentRate_Person, lf = d.series.Count_Person_InLaborForce;
   const top = d.suppliers[0];
   const subs = sec ? [
-    ["concentration", sec.concentration, `${pct(sec.share)} of national spend in the sector, rank ${sec.rank}.` + (top && top.share_of_county != null ? ` Largest supplier holds ${pct(top.share_of_county, 0)} of the county's total.` : "")],
+    ["concentration", sec.concentration, (allv ? `${pct(sec.share)} of all Defense contract spend nationwide, rank ${sec.rank}.` : `${pct(sec.share)} of national spend in the sector, rank ${sec.rank}.`) + (top && top.share_of_county != null ? ` Largest supplier holds ${pct(top.share_of_county, 0)} of the county's total.` : "")],
     ["workforce", sec.workforce, sec.workforce == null ? "No workforce data for this county." : `Manufacturing workers are ${pct(sec.mfg_share)} of the labor force. Labor force changed ${sec.lf_change >= 0 ? "+" : ""}${pct(sec.lf_change)} in 12 months. Context only, not validated.`],
     ["hazard", sec.hazard, `${sec.n_disasters} federal disaster declarations since FY2016, COVID-19 left out.`]] : [];
   const tot = sec ? total(sec) : null;
@@ -224,13 +238,13 @@ async function openCounty(fips, fly = false) {
     ${d.notes.map((n) => `<div class="empty">${esc(n)}</div>`).join("")}
     ${sec ? `<section><div class="sechead"><h2>${esc(lab(d.sector))}</h2></div>
       <div class="big"><div class="kpi"><b class="num">${money(sec.amount)}</b><span>obligated, ${esc(S.meta.window)}</span></div>
-      <div class="kpi"><b class="num">${pct(sec.share)}</b><span>of national sector spend</span></div>
+      <div class="kpi"><b class="num">${pct(sec.share)}</b><span>${allv ? "of all Defense contract spend" : "of national sector spend"}</span></div>
       <div class="kpi"><b class="num">${tot.toFixed(0)}</b><span>risk index</span></div></div></section>
     <section><div class="sechead"><h2>How the index is built</h2></div><div class="subs">${subs.map(([k, v, txt]) => `<div class="sub"><div class="row"><span>${LABEL[k]}</span>
-      <div class="track"><div class="fill" style="width:${v ?? 0}%"></div></div><span class="num">${v == null ? "n/a" : v.toFixed(0)}</span></div><p>${esc(txt)}</p></div>`).join("")}</div></section>` : `<div class="empty">No Defense spending in the monitored sectors for this county.</div>`}
-    ${d.suppliers.length ? `<section><div class="sechead"><h2>Suppliers in this county and sector</h2></div><table><tr><th>Recipient</th><th class="r">Obligated</th><th class="r">Of county</th></tr>
+      <div class="track"><div class="fill" style="width:${v ?? 0}%"></div></div><span class="num">${v == null ? "n/a" : v.toFixed(0)}</span></div><p>${esc(txt)}</p></div>`).join("")}</div></section>` : `<div class="empty">No Defense contract spending on record for this county.</div>`}
+    ${d.suppliers.length ? `<section><div class="sechead"><h2>${allv ? "Largest Defense contractors in this county" : "Suppliers in this county and sector"}</h2></div><table><tr><th>Recipient</th><th class="r">Obligated</th><th class="r">Of county</th></tr>
       ${d.suppliers.slice(0, 8).map((s) => `<tr><td>${esc(s.recipient)}</td><td class="r num">${money(s.amount)}</td><td class="r num">${s.share_of_county != null && s.share_of_county < 0.005 ? "&lt;1%" : pct(s.share_of_county, 0)}</td></tr>`).join("")}</table>
-      <p class="fine">Source: USAspending.gov, prime contracts by place of performance. Lower-tier suppliers are not shown.</p></section>` : ""}
+      <p class="fine">Source: USAspending.gov, prime contracts ${allv ? "of every industry " : ""}by place of performance. Lower-tier suppliers are not shown.</p></section>` : ""}
     ${d.awards.length ? `<section><div class="sechead"><h2>Largest contracts active in the window</h2></div><table><tr><th>Award</th><th class="r">Lifetime value</th></tr>
       ${d.awards.map((a) => `<tr><td><a href="https://www.usaspending.gov/award/${encodeURIComponent(a.internal_id)}" target="_blank" rel="noopener">${esc(a.award_id)}</a> ${esc(a.recipient)}<small>${esc((a.description || "").slice(0, 110))} · ends ${esc(a.end_date || "n/a")}</small></td><td class="r num">${money(a.amount)}</td></tr>`).join("")}</table></section>` : ""}
     <section><div class="sechead"><h2>Workforce context from Data Commons</h2></div><div class="sparks">
@@ -239,13 +253,15 @@ async function openCounty(fips, fly = false) {
       <div class="spark"><span>Manufacturing workers</span><br><b class="num">${st.Count_Worker_NAICSManufacturing ? Math.round(st.Count_Worker_NAICSManufacturing.value).toLocaleString() : "n/a"}</b><br>${srcLink(st.Count_Worker_NAICSManufacturing, st.Count_Worker_NAICSManufacturing?.date)}</div>
       <div class="spark"><span>Median household income</span><br><b class="num">${st.Median_Income_Household ? "$" + Math.round(st.Median_Income_Household.value).toLocaleString() : "n/a"}</b><br>${srcLink(st.Median_Income_Household, st.Median_Income_Household?.date)}</div></div>
       ${un ? `<p class="fine">Trend lines run from ${un.points[0][0]} to ${un.points[un.points.length - 1][0]}.</p>` : ""}</section>
-    ${d.spend.length > 1 ? `<section><div class="sechead"><h2>All monitored sectors here</h2></div><table><tr><th>Sector</th><th class="r">Obligated</th><th class="r">Share</th><th class="r">Rank</th></tr>
-      ${d.spend.map((s) => `<tr><td>${esc(lab(s.sector))}</td><td class="r num">${money(s.amount)}</td><td class="r num">${pct(s.share)}</td><td class="r num">${s.rank}</td></tr>`).join("")}</table></section>` : ""}
+    ${d.spend.length > 1 ? `<section><div class="sechead"><h2>Defense spend in this county</h2></div><table><tr><th>View</th><th class="r">Obligated</th><th class="r">Share</th><th class="r">Rank</th></tr>
+      ${d.spend.map((s) => `<tr><td><a data-v="${s.sector}" tabindex="0">${esc(lab(s.sector))}</a></td><td class="r num">${money(s.amount)}</td><td class="r num">${pct(s.share)}</td><td class="r num">${s.rank}</td></tr>`).join("")}</table>
+      <p class="fine">Share and rank are within each view.${d.spend.some((s) => s.sector === "all") ? " The all-contracts row already contains the sector rows." : ""}</p></section>` : ""}
     <section><div class="sechead"><h2>Federal disaster declarations since FY2016</h2></div>${d.hazards.length ? `<table><tr><th>Declared</th><th>Type</th><th>Title</th></tr>
       ${d.hazards.slice(0, 8).map((h) => `<tr><td class="num">${esc(h.declared)}</td><td>${esc(h.incident_type)}</td><td>${esc(h.title)}</td></tr>`).join("")}</table>
       ${d.hazards.length > 8 ? `<p class="fine">${d.hazards.length - 8} earlier declarations not shown.</p>` : ""}` : `<div class="empty">None on record.</div>`}
       <p class="fine">Source: FEMA, OpenFEMA Disaster Declarations Summaries. This product uses the FEMA OpenFEMA API, but is not endorsed by FEMA.</p></section>`;
   dr.querySelector(".close").onclick = closeDrawer;
+  dr.querySelectorAll("a[data-v]").forEach((a) => { a.onclick = () => { if (a.dataset.v !== S.sector) setSector(a.dataset.v); }; });
 }
 function closeDrawer() {
   S.selected = null; if (S.mapReady) MapView.setSelected(null); $("#drawer").hidden = true; renderRank();
@@ -260,9 +276,9 @@ function initSearch() {
   async function run() {
     const term = inp.value.trim();
     if (term.length < 2) { box.hidden = true; return; }
-    const d = await api(`/api/search?q=${encodeURIComponent(term)}`);
+    const d = await api(`/api/search?q=${encodeURIComponent(term)}&view=${S.sector}`);
     const part = (title, rows, fn) => rows.length ? `<h3>${title}</h3>` + rows.map(fn).join("") : "";
-    box.innerHTML = part("Counties", d.counties, (r) => `<button data-f="${r.fips}" data-s="${r.sector}">${esc(r.name)}, ${r.state}<small>${money(r.total)} monitored</small></button>`)
+    box.innerHTML = part("Counties", d.counties, (r) => `<button data-f="${r.fips}" data-s="${r.sector}">${esc(r.name)}, ${r.state}<small>${money(r.total)} ${isAll() ? "of Defense contracts" : "monitored"}</small></button>`)
       + part("Suppliers", d.suppliers, (r) => `<button data-f="${r.fips}" data-s="${r.sector}">${esc(r.recipient)}<small>${esc(r.name)}, ${r.state} · ${money(r.amount)}</small></button>`)
       + part("Contracts", d.awards, (r) => `<button data-f="${r.fips}" data-s="${r.sector}">${esc(r.award_id)} · ${esc(r.recipient)}<small>${esc((r.description || "").slice(0, 80))} · ${esc(r.name)}, ${r.state}</small></button>`)
       || `<h3>No matches</h3>`;
@@ -281,7 +297,8 @@ const HINTS = ["Which shipbuilding counties are under a weather warning right no
   "Where does Huntington Ingalls do its work, and is any of it under a warning?",
   "Which munitions county is the biggest single point of failure, and who is the supplier?",
   "Compare unemployment and household income in York County PA and Macomb County MI",
-  "Are there any news signals about suppliers right now?"];
+  "Are there any news signals about suppliers right now?",
+  "Which counties hold the most Defense contract work of any kind, and is any of it under a weather warning?"];
 function md(src, streaming) {
   if (streaming) src = src.replace(/\[[^\]]*(\]\([^)]*)?$/, "");   // hold back a link that is still arriving
   const inline = (t) => esc(t)
