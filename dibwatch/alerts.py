@@ -24,8 +24,9 @@ COLS = "alert_id, event, severity, headline, effective, expires, source, is_repl
 
 def monitored(scope="focus"):
     """County -> Defense contract dollars in the scope, for counties above the floor."""
-    if scope == "all": return {r["fips"]: r["amount"] for r in q("SELECT fips, amount FROM all_spend WHERE amount >= ?", [C.SPEND_FLOOR])}
-    return {r["fips"]: r["total"] for r in q("SELECT fips, sum(amount) total FROM county_spend WHERE amount > 0 GROUP BY fips HAVING sum(amount) >= ?", [C.SPEND_FLOOR])}
+    # only counties the map knows: spending is also reported for a few places (territories, renamed Alaska areas) that have no shape or name here
+    if scope == "all": return {r["fips"]: r["amount"] for r in q("SELECT fips, amount FROM all_spend JOIN counties USING (fips) WHERE amount >= ?", [C.SPEND_FLOOR])}
+    return {r["fips"]: r["total"] for r in q("SELECT fips, sum(amount) total FROM county_spend JOIN counties USING (fips) WHERE amount > 0 GROUP BY fips HAVING sum(amount) >= ?", [C.SPEND_FLOOR])}
 
 def ingest(alerts, source, is_replay=False):
     """Store alerts that touch a county counted in either scope. Returns the ones not seen before."""
@@ -38,11 +39,11 @@ def ingest(alerts, source, is_replay=False):
             w("UPDATE alerts SET expires=?, status=CASE WHEN status='ENDED' THEN 'OPEN' ELSE status END WHERE alert_id=?", [a["expires"], a["id"]])
         else:   # the three stored figures are the five-sector ones; current() works out the figures for the scope being read
             focus = [f for f in hit if f in spend]
-            nsup = q("SELECT count(DISTINCT recipient) n FROM suppliers WHERE fips IN (SELECT unnest(?))", [focus])[0]["n"]
+            nsup = q("SELECT count(DISTINCT recipient) n FROM suppliers WHERE fips IN (SELECT unnest(?::VARCHAR[]))", [focus])[0]["n"]
             w(f"INSERT INTO alerts ({COLS}) VALUES (?,?,?,?,?,?,?,?,?,now(),?,?,?,'weather',NULL)",
               [a["id"], a["event"], a["severity"], a["headline"], a["effective"], a["expires"], source, is_replay, "OPEN", sum(spend[f] for f in focus), nsup, len(focus)])
-            new.append(a["id"])
-        w("INSERT INTO alert_counties (alert_id, fips) SELECT ?, f FROM (SELECT unnest(?) AS f) WHERE f NOT IN (SELECT fips FROM alert_counties WHERE alert_id = ?)", [a["id"], hit, a["id"]])
+            new.append(a["id"]); known.add(a["id"])
+        w("INSERT INTO alert_counties (alert_id, fips) SELECT ?, f FROM (SELECT unnest(?::VARCHAR[]) AS f) WHERE f NOT IN (SELECT fips FROM alert_counties WHERE alert_id = ?)", [a["id"], hit, a["id"]])
     return new
 
 def ingest_live(payload):
@@ -60,6 +61,7 @@ def save_capture(payload):
     for old in files[:-3000]: old.unlink()
 
 def start_replay(event_id):
+    if event_id not in {ev["id"] for ev in C.REPLAY_EVENTS}: return None   # only the events listed in config, never a path from the request
     path = C.REPLAY / f"{event_id}.json"
     if not path.exists(): return None
     ev = json.loads(path.read_text())
@@ -87,7 +89,7 @@ def current(scope="focus"):
         total = spend[r["fips"]] if r["kind"] == "weather" else r["amount"] if r["amount"] is not None else base.get(r["fips"])
         cos.setdefault(r["alert_id"], []).append({"fips": r["fips"], "name": r["name"], "state": r["state"], "total": total})
     nsup = {r["alert_id"]: r["n"] for r in q(f"""SELECT ac.alert_id, count(DISTINCT s.recipient) n FROM alert_counties ac JOIN {tables(scope)['suppliers']} s USING (fips)
-                                                 WHERE ac.fips IN (SELECT unnest(?)) GROUP BY 1""", [list(spend)])}
+                                                 WHERE ac.fips IN (SELECT unnest(?::VARCHAR[])) GROUP BY 1""", [list(spend)])}
     out = []
     for r in q("SELECT * FROM alerts WHERE status IN ('OPEN','ACK')"):
         r["counties"] = sorted(cos.get(r["alert_id"], []), key=lambda c: -(c["total"] or 0)); r["first_seen"] = str(r["first_seen"])
@@ -111,13 +113,13 @@ def brief(alert_id, scope="focus"):
              f"- {what} in affected counties ({C.WINDOW_LABEL}): {_usd(a['dollars_at_risk'])}",
              f"- Counties above the ${C.SPEND_FLOOR/1e6:.0f}M floor: {a['county_count']}", f"- Known suppliers in those counties: {a['supplier_count']}", "", "## Counties", ""]
     lines += [f"- {c['name']}, {c['state']} ({c['fips']}): {_usd(c['total'])}" for c in a["counties"]]
-    sup = q(f"""SELECT recipient, sum(amount) amt, string_agg(DISTINCT sector, ', ') sectors FROM {tables(scope)['suppliers']} WHERE fips IN (SELECT unnest(?))
+    sup = q(f"""SELECT recipient, sum(amount) amt, string_agg(DISTINCT sector, ', ') sectors FROM {tables(scope)['suppliers']} WHERE fips IN (SELECT unnest(?::VARCHAR[]))
                 GROUP BY 1 ORDER BY 2 DESC LIMIT 10""", [[c["fips"] for c in a["counties"]]])
     if sup: lines += ["", "## Largest suppliers in the affected counties", ""] + [f"- {s['recipient']}: {_usd(s['amt'])}" + ("" if scope == "all" else f" ({s['sectors']})") for s in sup]
     if sup and scope == "all": lines += ["", "Supplier lists are held for the 25 largest counties and any county opened since, so this list is partial."]
     return "\n".join(lines) + "\n"
 
-def _usd(v): return f"${v/1e12:.2f}T" if abs(v) >= 1e12 else f"${v/1e9:.2f}B" if abs(v) >= 1e9 else f"${v/1e6:.1f}M"
+def _usd(v): return "n/a" if v is None else f"${v/1e12:.2f}T" if abs(v) >= 1e12 else f"${v/1e9:.2f}B" if abs(v) >= 1e9 else f"${v/1e6:.1f}M"
 
 def news_brief(a, replay):
     n = a["news"]; by_supplier = n["basis"] == "supplier"

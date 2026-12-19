@@ -40,7 +40,10 @@ REPLAY_EVENTS = [
 ]
 
 # News signals: the GDELT Project publishes a file of the news articles it has read every 15 minutes. See dibwatch/news.py.
-NEWS_URL = "http://data.gdeltproject.org/gdeltv2/"
+# The files live in a public Google Cloud Storage bucket. Reading the bucket directly is used here because GDELT's own
+# host name (data.gdeltproject.org) can go on answering "not found" for a file for an hour after it has been published.
+NEWS_URL = "https://storage.googleapis.com/data.gdeltproject.org/gdeltv2/"
+NEWS_MAX_BYTES = 60_000_000      # a 15-minute file is about 5 MB zipped and 25 MB unzipped; anything far larger is refused
 NEWS_NAMES = ROOT / "dibwatch" / "news_names.json"
 NEWS_POLL_SECONDS = 300
 NEWS_BACKFILL_HOURS = int(os.environ.get("DIB_NEWS_BACKFILL_HOURS", 24))   # how far back to read after a start or an outage

@@ -25,6 +25,7 @@ async function init() {
   $("#sectors").innerHTML = S.meta.sectors.map((s) => `<button data-id="${s.id}" title="${esc(s.label)}${s.naics.length ? ` (NAICS ${s.naics.join(", ")})` : ""}">${esc(s.short)}</button>`).join("");
   $("#sectors").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) setSector(b.dataset.id); });
   $("#replaySel").innerHTML = S.meta.replays.map((r) => `<option value="${r.id}">${esc(r.label)} (${r.valid.slice(0, 10)})${r.kind === "news" ? " · news" : ""}</option>`).join("");
+  if (!S.meta.replays.length) $("#replayBtn").disabled = true;   // no replay files on this install
   $("#replayBtn").onclick = async () => {   // a news replay waits on the local model for a few seconds
     const b = $("#replayBtn"); b.disabled = true; b.textContent = "Loading replay";
     try {
@@ -42,9 +43,9 @@ async function init() {
   const link = new URLSearchParams(location.hash.slice(1));   // deep link: #sector=ships&county=28059
   await setSector(S.meta.sectors.some((s) => s.id === link.get("sector")) ? link.get("sector") : S.meta.sectors[0].id);
   await loadAlerts();
-  if (link.get("county")) openCounty(link.get("county"), true);
+  if (/^\d{5}$/.test(link.get("county") || "")) openCounty(link.get("county"), true);
   const es = new EventSource("/api/stream");
-  es.onmessage = (e) => { const m = JSON.parse(e.data); loadAlerts(m.new || []); };
+  es.onmessage = (e) => { const m = JSON.parse(e.data); if (m.replay) showReplay(m.replay); loadAlerts(m.new || []); };   // a replay started in another window shows here too
 }
 
 /* ---------- map ---------- */
@@ -116,7 +117,10 @@ function renderWeights() {
   $("#weights").innerHTML = Object.keys(LABEL).map((k) => `<div class="wrow"><label for="w_${k}">${LABEL[k]}</label>
     <input id="w_${k}" type="range" min="0" max="100" value="${Math.round(S.weights[k] * 100)}"><span class="num" id="wv_${k}"></span></div>`).join("");
   const show = () => { const t = Object.values(S.weights).reduce((a, b) => a + b, 0) || 1; for (const k of Object.keys(LABEL)) $(`#wv_${k}`).textContent = `${Math.round(100 * S.weights[k] / t)}%`; };
-  for (const k of Object.keys(LABEL)) $(`#w_${k}`).oninput = (e) => { S.weights[k] = e.target.value / 100; show(); rescore(); if (S.selected) openCounty(S.selected); };
+  for (const k of Object.keys(LABEL)) {
+    $(`#w_${k}`).oninput = (e) => { S.weights[k] = e.target.value / 100; show(); rescore(); };
+    $(`#w_${k}`).onchange = () => { if (S.selected) openCounty(S.selected); };   // refresh the open county once, when the slider is let go
+  }
   show();
 }
 
@@ -141,7 +145,7 @@ async function loadAlerts(fresh = []) {
   if (all.length && all[0].is_replay && S.mapReady) MapView.fitTo([...new Set(all.flatMap((a) => a.counties.map((c) => c.fips)))]);
 }
 const link = (url, text) => /^https?:\/\//i.test(url || "") ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${text}</a>` : text;
-const utc = (t) => esc((t || "").slice(0, 16).replace("T", " ")) + " UTC";
+const utc = (t) => { const d = new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(t || "") ? t : (t || "") + "Z"); return isNaN(d) ? esc((t || "").slice(0, 16).replace("T", " ")) : d.toISOString().slice(0, 16).replace("T", " ") + " UTC"; };   // weather times arrive in local time with an offset
 function newsWhy(a) {
   const n = a.news;
   if (n.basis === "county") return `${n.n_titles} incident headlines were located in this county within ${n.hours} hours; the usual number is ${Math.round(n.usual)}. Dollars are the county's ${isAll() ? "Defense contract spend of every kind" : "monitored spend"}.`;
@@ -168,7 +172,7 @@ function renderAlerts() {
   $("#alerts").innerHTML = wx.length ? wx.map((a) => `<div class="alert ${a.is_replay ? "is-replay" : ""} ${a.status === "ACK" ? "ack" : ""}">
       <div class="top"><b>${a.is_replay ? '<span class="tag">REPLAY</span>' : '<span class="tag live">LIVE</span>'}${esc(a.event)}</b><span class="risk num">${money(a.dollars_at_risk)}</span></div>
       <div class="cos">${a.counties.slice(0, 4).map((c) => `<a data-f="${c.fips}">${esc(c.name)}, ${c.state}</a> ${money(c.total)}`).join(" · ")}${a.counties.length > 4 ? ` · and ${a.counties.length - 4} more` : ""}</div>
-      <div class="cos">${a.county_count} ${isAll() ? "" : "monitored "}${a.county_count > 1 ? "counties" : "county"}${isAll() && !a.supplier_count ? "" : ` · ${a.supplier_count} known suppliers`} · until ${esc((a.expires || "").slice(0, 16).replace("T", " "))}</div>
+      <div class="cos">${a.county_count} ${isAll() ? "" : "monitored "}${a.county_count > 1 ? "counties" : "county"}${isAll() && !a.supplier_count ? "" : ` · ${a.supplier_count} known suppliers`} · until ${utc(a.expires)}</div>
       <div class="act">${a.status === "OPEN" ? `<button data-ack="${esc(a.alert_id)}">Acknowledge</button>` : "<span class='cos'>Acknowledged</span>"}
         <a href="/api/brief/${encodeURIComponent(a.alert_id)}?scope=${scope()}" target="_blank" rel="noopener">Brief</a></div></div>`).join("")
     : `<div class="empty">No active warnings over ${isAll() ? "counties with Defense work" : "monitored counties"}. Use <b>Replay real event</b> to run a past storm through the same pipeline.</div>`;
@@ -205,10 +209,10 @@ function spark(points, color = "#4fd1c5") {
   const v = points.map((p) => p[1]), lo = Math.min(...v), hi = Math.max(...v), W = 220, H = 44, span = hi - lo || 1;
   const xy = points.map((p, i) => `${(i / (points.length - 1) * (W - 6) + 3).toFixed(1)},${(H - 4 - (p[1] - lo) / span * (H - 8)).toFixed(1)}`);
   const last = xy[xy.length - 1].split(",");
-  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Trend from ${points[0][0]} to ${points[points.length - 1][0]}">
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Trend from ${esc(points[0][0])} to ${esc(points[points.length - 1][0])}">
     <polyline points="${xy.join(" ")}" fill="none" stroke="${color}" stroke-width="2" vector-effect="non-scaling-stroke"/><circle cx="${last[0]}" cy="${last[1]}" r="3" fill="${color}"/></svg>`;
 }
-const srcLink = (s, date) => s ? `<span class="src">${s.source_url || s.url ? `<a href="${esc(s.source_url || s.url)}" target="_blank" rel="noopener">${esc(s.source)}</a>` : esc(s.source)}${date ? `, ${esc(date)}` : ""}</span>` : "";
+const srcLink = (s, date) => s ? `<span class="src">${link(s.source_url || s.url, esc(s.source))}${date ? `, ${esc(date)}` : ""}</span>` : "";
 
 async function openCounty(fips, fly = false) {
   S.selected = fips;
@@ -227,11 +231,11 @@ async function openCounty(fips, fly = false) {
   const top = d.suppliers[0];
   const subs = sec ? [
     ["concentration", sec.concentration, (allv ? `${pct(sec.share)} of all Defense contract spend nationwide, rank ${sec.rank}.` : `${pct(sec.share)} of national spend in the sector, rank ${sec.rank}.`) + (top && top.share_of_county != null ? ` Largest supplier holds ${pct(top.share_of_county, 0)} of the county's total.` : "")],
-    ["workforce", sec.workforce, sec.workforce == null ? "No workforce data for this county." : `Manufacturing workers are ${pct(sec.mfg_share)} of the labor force. Labor force changed ${sec.lf_change >= 0 ? "+" : ""}${pct(sec.lf_change)} in 12 months. Context only, not validated.`],
+    ["workforce", sec.workforce, sec.workforce == null ? "No workforce data for this county." : `Manufacturing workers are ${pct(sec.mfg_share)} of the labor force. ${sec.lf_change == null ? "" : `Labor force changed ${sec.lf_change >= 0 ? "+" : ""}${pct(sec.lf_change)} in 12 months. `}Context only, not validated.`],
     ["hazard", sec.hazard, `${sec.n_disasters} federal disaster declarations since FY2016, COVID-19 left out.`]] : [];
   const tot = sec ? total(sec) : null;
   dr.innerHTML = `
-    <header><div><h1>${esc(c.name)}, ${c.state}</h1><small>County FIPS ${c.fips}${st.Count_Person ? ` · population ${Math.round(st.Count_Person.value).toLocaleString()} (${st.Count_Person.date})` : ""}</small></div><button class="close">Close</button></header>
+    <header><div><h1>${esc(c.name)}, ${c.state}</h1><small>County FIPS ${c.fips}${st.Count_Person ? ` · population ${Math.round(st.Count_Person.value).toLocaleString()} (${esc(st.Count_Person.date)})` : ""}</small></div><button class="close">Close</button></header>
     ${d.alerts.map((a) => a.kind === "news"
       ? `<div class="alert news"><div class="top"><b>${a.is_replay ? '<span class="tag">REPLAY</span>' : ""}<span class="tag nw">NEWS</span>${esc(a.event)}</b></div><div class="hl">${link(a.news.articles[0]?.url, esc(a.headline || ""))}</div><div class="cos why">Not verified. ${newsWhy(a)}</div></div>`
       : `<div class="alert ${a.is_replay ? "is-replay" : ""}"><div class="top"><b>${a.is_replay ? '<span class="tag">REPLAY</span>' : '<span class="tag live">LIVE</span>'}${esc(a.event)}</b></div><div class="cos">${esc(a.headline || "")}</div></div>`).join("")}
@@ -246,13 +250,13 @@ async function openCounty(fips, fly = false) {
       ${d.suppliers.slice(0, 8).map((s) => `<tr><td>${esc(s.recipient)}</td><td class="r num">${money(s.amount)}</td><td class="r num">${s.share_of_county != null && s.share_of_county < 0.005 ? "&lt;1%" : pct(s.share_of_county, 0)}</td></tr>`).join("")}</table>
       <p class="fine">Source: USAspending.gov, prime contracts ${allv ? "of every industry " : ""}by place of performance. Lower-tier suppliers are not shown.</p></section>` : ""}
     ${d.awards.length ? `<section><div class="sechead"><h2>Largest contracts active in the window</h2></div><table><tr><th>Award</th><th class="r">Lifetime value</th></tr>
-      ${d.awards.map((a) => `<tr><td><a href="https://www.usaspending.gov/award/${encodeURIComponent(a.internal_id)}" target="_blank" rel="noopener">${esc(a.award_id)}</a> ${esc(a.recipient)}<small>${esc((a.description || "").slice(0, 110))} · ends ${esc(a.end_date || "n/a")}</small></td><td class="r num">${money(a.amount)}</td></tr>`).join("")}</table></section>` : ""}
+      ${d.awards.map((a) => `<tr><td>${a.internal_id ? `<a href="https://www.usaspending.gov/award/${encodeURIComponent(a.internal_id)}" target="_blank" rel="noopener">${esc(a.award_id)}</a>` : esc(a.award_id)} ${esc(a.recipient)}<small>${esc((a.description || "").slice(0, 110))} · ends ${esc(a.end_date || "n/a")}</small></td><td class="r num">${money(a.amount)}</td></tr>`).join("")}</table></section>` : ""}
     <section><div class="sechead"><h2>Workforce context from Data Commons</h2></div><div class="sparks">
       <div class="spark"><span>Unemployment rate</span><br><b class="num">${st.UnemploymentRate_Person ? st.UnemploymentRate_Person.value.toFixed(1) + "%" : "n/a"}</b>${un ? spark(un.points) : ""}${srcLink(st.UnemploymentRate_Person, st.UnemploymentRate_Person?.date)}</div>
       <div class="spark"><span>Labor force</span><br><b class="num">${st.Count_Person_InLaborForce ? Math.round(st.Count_Person_InLaborForce.value).toLocaleString() : "n/a"}</b>${lf ? spark(lf.points) : ""}${srcLink(st.Count_Person_InLaborForce, st.Count_Person_InLaborForce?.date)}</div>
       <div class="spark"><span>Manufacturing workers</span><br><b class="num">${st.Count_Worker_NAICSManufacturing ? Math.round(st.Count_Worker_NAICSManufacturing.value).toLocaleString() : "n/a"}</b><br>${srcLink(st.Count_Worker_NAICSManufacturing, st.Count_Worker_NAICSManufacturing?.date)}</div>
       <div class="spark"><span>Median household income</span><br><b class="num">${st.Median_Income_Household ? "$" + Math.round(st.Median_Income_Household.value).toLocaleString() : "n/a"}</b><br>${srcLink(st.Median_Income_Household, st.Median_Income_Household?.date)}</div></div>
-      ${un ? `<p class="fine">Trend lines run from ${un.points[0][0]} to ${un.points[un.points.length - 1][0]}.</p>` : ""}</section>
+      ${un ? `<p class="fine">Trend lines run from ${esc(un.points[0][0])} to ${esc(un.points[un.points.length - 1][0])}.</p>` : ""}</section>
     ${d.spend.length > 1 ? `<section><div class="sechead"><h2>Defense spend in this county</h2></div><table><tr><th>View</th><th class="r">Obligated</th><th class="r">Share</th><th class="r">Rank</th></tr>
       ${d.spend.map((s) => `<tr><td><a data-v="${s.sector}" tabindex="0">${esc(lab(s.sector))}</a></td><td class="r num">${money(s.amount)}</td><td class="r num">${pct(s.share)}</td><td class="r num">${s.rank}</td></tr>`).join("")}</table>
       <p class="fine">Share and rank are within each view.${d.spend.some((s) => s.sector === "all") ? " The all-contracts row already contains the sector rows." : ""}</p></section>` : ""}

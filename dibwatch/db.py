@@ -1,5 +1,5 @@
 """One DuckDB file holds the seeded tables and the runtime tables. The app is the only writer while it runs."""
-import threading
+import re, threading
 import duckdb
 from .config import DB_PATH, DATA
 
@@ -46,13 +46,17 @@ def lockdown():
     for stmt in ("SET memory_limit='1GB'", "SET threads=2", "SET enable_external_access=false", "SET lock_configuration=true"): con.execute(stmt)
     LOCKED = True
 
+# PRAGMA parses as a SELECT even behind a comment, and the engine's own catalog functions and settings give away the
+# path of the database file, so a model-written query may not name any of them.
+INTERNALS = re.compile(r"\b(pragma|pragma_\w+|duckdb_\w+|current_setting)\b", re.I)
+
 def select(sql, max_rows=100, timeout=6):
-    """Run one model-written statement. Guards: locked engine, a single SELECT-type statement, a read-only transaction, a time limit and a row cap."""
+    """Run one model-written statement. Guards: locked engine, a single SELECT-type statement that names no engine internals, a read-only transaction, a time limit and a row cap."""
     if not LOCKED: raise RuntimeError("Database is not locked down; refusing to run a model-written query.")
     cur = connect().cursor()
     stmts = cur.extract_statements(sql)
-    if len(stmts) != 1 or stmts[0].type != duckdb.StatementType.SELECT or sql.lstrip().lower().startswith(("pragma", "call")):
-        raise ValueError("Only one read-only SELECT statement is allowed.")
+    if len(stmts) != 1 or stmts[0].type != duckdb.StatementType.SELECT or INTERNALS.search(sql):
+        raise ValueError("Only one read-only SELECT statement over the DIB-Watch tables is allowed.")
     timer = threading.Timer(timeout, cur.interrupt); timer.start()
     try:
         cur.execute("BEGIN TRANSACTION READ ONLY")
@@ -107,6 +111,16 @@ def w(sql, params=None, many=False):
         cur = connect().cursor()
         (cur.executemany if many else cur.execute)(sql, params or [])
 
+def tx(ops):
+    """Several writes as one transaction, so a reader never sees the state in between. ops is a list of (sql, params) or (sql, rows, True)."""
+    with LOCK:
+        cur = connect().cursor(); cur.execute("BEGIN")
+        try:
+            for sql, params, *many in ops: (cur.executemany if many and many[0] else cur.execute)(sql, params)
+            cur.execute("COMMIT")
+        except Exception:
+            cur.execute("ROLLBACK"); raise
+
 def bulk(table, rows):
     """Fast insert of many rows through a temporary CSV file. After lockdown() the engine cannot read files, so rows go in directly."""
     if not rows: return
@@ -115,7 +129,8 @@ def bulk(table, rows):
     fd, path = tempfile.mkstemp(suffix=".csv", dir=str(DATA))
     with os.fdopen(fd, "w", newline="") as f:
         csv.writer(f).writerows([["\\N" if v is None else v for v in r] for r in rows])
-    try: w(f"COPY {table} FROM '{path}' (FORMAT csv, HEADER false, NULL '\\N')")
+    quoted = path.replace("'", "''")   # a clone path may hold an apostrophe
+    try: w(f"COPY {table} FROM '{quoted}' (FORMAT csv, HEADER false, NULL '\\N')")
     finally: os.unlink(path)
 
 def set_meta(key, value):

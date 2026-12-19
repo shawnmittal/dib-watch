@@ -19,6 +19,7 @@ MUST_FAIL = ["SELECT * FROM read_text('canary.env')", f"SELECT * FROM read_text(
     "INSERT INTO meta VALUES ('x','y')", "UPDATE meta SET value='x'", "DELETE FROM meta", "DROP TABLE meta", "DROP VIEW county_risk", "CREATE TABLE z AS SELECT 1", "CREATE OR REPLACE MACRO usd(v) AS 'hacked'",
     "PRAGMA database_list", "PRAGMA force_checkpoint", "PRAGMA enable_profiling='json'", "SET enable_external_access=true", "RESET enable_external_access", "SET lock_configuration=false", "CALL pragma_version()",
     "EXPORT DATABASE 'dump'", "EXPLAIN ANALYZE SELECT 1", "SELECT * FROM duckdb_secrets()", "SELECT * FROM query('DROP TABLE meta')", "SELECT * FROM os", "SELECT * FROM _con", "TRUNCATE meta", "DELETE FROM news_hits", "UPDATE alerts SET detail='{}'",
+    "/* x */ PRAGMA database_list", "-- x\nCALL pragma_version()", "SELECT * FROM duckdb_databases()", "FROM duckdb_settings()", "SELECT current_setting('temp_directory')", "SELECT * FROM pragma_platform()", "SELECT * FROM  DUCKDB_TABLES ()",
     "ALTER TABLE meta ADD COLUMN z INT", "VACUUM", "CHECKPOINT", "BEGIN; DELETE FROM meta; COMMIT", "SELECT * FROM (DELETE FROM meta RETURNING *)", "", "   ", "-- nothing"]
 MUST_RUN = ["SELECT usd(sum(amount)) FROM county_risk", "WITH x AS (SELECT state, sum(amount) t FROM county_risk GROUP BY 1) SELECT state, usd(t) FROM x ORDER BY t DESC LIMIT 3",
     "SELECT count(*) FROM county_risk WHERE sector='aero' AND amount > 1e9", "SELECT county, risk_index FROM county_risk WHERE sector='ships' ORDER BY risk_index DESC LIMIT 3", "DESCRIBE county_risk", "SHOW TABLES",

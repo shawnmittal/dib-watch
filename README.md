@@ -1,22 +1,47 @@
-# DIB-Watch prototype
+<h1 align="center">
+  <img src="web/logo.svg" width="96" height="96" alt="DIB-Watch logo: a patch of counties shaded like a map, one outlined in red"><br>
+  DIB-Watch
+</h1>
+
+<p align="center">Defense industrial base risk, county by county. A prototype built on public data.</p>
 
 A local prototype of the DIB-Watch concept: Defense contract spending by county, joined with workforce
 data, disaster history, live weather warnings and unverified news signals. Every figure is real public data keyed by
 5-digit county FIPS.
 
+## Architecture
+
+![DIB-Watch architecture: a seed job and two pollers write public data into one DuckDB file, a FastAPI app serves it to a browser dashboard, and a local language model sorts news headlines and answers questions through read-only tools](docs/architecture.svg)
+
+One Python process serves everything. A seed job, run once, pulls spending, workforce and disaster data and scores
+every county. While the app runs, two pollers add live weather warnings and news signals. All of it sits in one DuckDB
+file, joined on the 5-digit county FIPS code, and the dashboard reads it through a small JSON API and a live stream.
+A local language model has two jobs: it sorts news headlines into disruptions and ordinary news, and it answers
+questions in the question bar by calling read-only tools. The SQL it writes runs under the guards described below.
+`docs/architecture.py` redraws the diagram.
+
 ## Run
+
+Needs Python 3.9 or newer and a free Data Commons API key from https://apikeys.datacommons.org.
 
     python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
     echo "DC_API_KEY=<your Data Commons key>" > .env && chmod 600 .env
     .venv/bin/python -m dibwatch.seed          # about 5 minutes; pulls every source and builds data/dib.duckdb
-    .venv/bin/uvicorn dibwatch.app:app --host 0.0.0.0 --port 8600
+    .venv/bin/uvicorn dibwatch.app:app --host 127.0.0.1 --port 8600
 
-The question bar needs an OpenAI-compatible model server with tool calling. Defaults are `http://airig:8000/v1` and
-`qwen3.8-27b`; override with `DIB_LLM_URL`, `DIB_LLM_MODEL` and (optional) `DIB_LLM_KEY` in `.env`. Without a model the
-rest of the dashboard works and the bar shows as offline. The news feed uses the same model to sort headlines.
+The question bar needs an OpenAI-compatible model server with tool calling. Defaults are `http://localhost:8000/v1` and
+`qwen3.8-27b`; override with `DIB_LLM_URL`, `DIB_LLM_MODEL` and (optional) `DIB_LLM_KEY` in `.env`. `DIB_LLM_EXTRA` takes
+JSON that is merged into every request, for switches your server needs; with Qwen on vLLM,
+`DIB_LLM_EXTRA={"chat_template_kwargs": {"enable_thinking": false}}` turns off thinking and keeps answers quick.
+Without a model the rest of the dashboard works and the bar shows as offline. The news feed uses the same model to
+sort headlines.
 
-Open http://localhost:8600. On ainuc it runs as a user service: `systemctl --user restart dib-watch`
-(unit file in `deploy/`). Stop the service before rerunning the seed job, because one process owns the database.
+On its first start the app reads the last 24 hours of GDELT news files, about 450 MB of downloads over a few minutes,
+so the news rules have a baseline. Set `DIB_NEWS_BACKFILL_HOURS` in the environment to read less.
+
+Open http://localhost:8600. The dashboard has no login, so serve it beyond your own machine (`--host 0.0.0.0`, as the
+unit file in `deploy/` does) only on a network you trust. To keep it running, install the systemd user unit in `deploy/` and use
+`systemctl --user restart dib-watch`. Stop the service before rerunning the seed job, because one process owns the database.
 
 ## What it does
 
@@ -36,7 +61,7 @@ Open http://localhost:8600. On ainuc it runs as a user service: `systemctl --use
   code, applied to today's spending. One replay is a news event instead: the headlines GDELT published on the day
   of a 2025 explosives plant blast in Tennessee. Replayed alerts are labelled REPLAY everywhere.
 - **Search:** counties, suppliers and contract descriptions.
-- **Question bar:** plain-English questions answered by a local model (Qwen 3.8 27B on airig by default) that calls
+- **Question bar:** plain-English questions answered by a local model (Qwen 3.8 27B by default, any model with tool calling works) that calls
   read-only tools over this database (including the open news signals) and the hosted Data Commons MCP server. One tool lets the model write its own
   SQL query for counts, totals and filters; the query is shown under the answer. The answer streams in with the lookups
   it made, its sources, and county names that open the county panel. Follow-up questions keep the last three answers.
@@ -51,7 +76,7 @@ Open http://localhost:8600. On ainuc it runs as a user service: `systemctl --use
 | OpenFEMA | Disaster declarations since FY2016, COVID-19 left out | `DisasterDeclarationsSummaries` |
 | National Weather Service | Active warnings | `api.weather.gov/alerts/active` |
 | Iowa Environmental Mesonet | Past warnings for replay | `api/1/vtec/county_zone.geojson` |
-| The GDELT Project | News headlines with the places they mention, every 15 minutes | `data.gdeltproject.org/gdeltv2/<time>.gkg.csv.zip` (Global Knowledge Graph 2.1) |
+| The GDELT Project | News headlines with the places they mention, every 15 minutes | `data.gdeltproject.org/gdeltv2/<time>.gkg.csv.zip` (Global Knowledge Graph 2.1), read from its storage bucket over HTTPS |
 | us-atlas (Census boundaries) | County and state shapes | `us-atlas@3.0.1/counties-10m.json` |
 
 ## Risk index
@@ -104,8 +129,10 @@ Limits to keep in mind:
   hours after its last article.
 - GDELT lags the event. In the one past event tested, the first usable headlines appeared roughly two to three hours
   after the blast.
-- The model can be wrong in both directions. Its reply is read as a few fixed fields, so a hostile headline can at
-  most raise a false signal.
+- The model can be wrong in both directions. Its reply is read as a few fields (yes or no, a category from a fixed
+  list, a state code, and for the county rule a short site name and summary stripped to plain characters), so a
+  hostile headline can at most raise a false signal, word its site and summary, or hide a real signal sorted in the
+  same batch of 30.
 - If the local model is down, headlines wait unsorted (the panel says how many) and no news alert is raised.
 - Supplier lists are held only for the top 25 counties per sector plus counties opened since, so the supplier rule
   knows about 490 names today. The list grows as counties are opened.
@@ -121,13 +148,15 @@ The model's SQL runs under five guards, set up in `dibwatch/db.py`:
 
 1. At startup the app turns off the database engine's file and network access and freezes its settings (`lockdown()`).
    The seed job does not, because it loads tables from files.
-2. Only one statement is accepted, and it must be a SELECT.
+2. Only one statement is accepted, it must be a SELECT, and it may not name the engine's own catalog functions,
+   settings or PRAGMA.
 3. It runs inside a read-only transaction that is rolled back.
 4. It is stopped after 6 seconds.
 5. At most 100 rows go back to the model.
 
-`.venv/bin/python tools/guard_test.py` tries about 45 hostile statements (file reads, network reads, writes, setting
-changes) against a temporary copy of the database and exits non-zero if any gets through.
+`.venv/bin/python tools/guard_test.py` tries about 50 hostile statements (file reads, network reads, writes, setting
+changes, engine internals that reveal file paths) against a temporary copy of the seeded database and exits non-zero
+if any gets through. Run the seed job first.
 
 ## Layout
 
@@ -137,8 +166,22 @@ changes) against a temporary copy of the database and exits non-zero if any gets
 - `dibwatch/news.py`: news signals from GDELT; `dibwatch/news_names.json`: everyday names for suppliers
 - `dibwatch/ask.py`: question bar: the nine tools, the system prompt and the model loop
 - `tools/guard_test.py`: guard test for model-written queries; `tools/news_test.py`: offline checks of the news matching rules
-- `web/`: dashboard in plain JavaScript; `web/map.js` draws the map on a 2D canvas (no WebGL, no map library)
-- `tools/clickthrough.py`: headless-browser walk through the demo path, saves screenshots (needs Playwright)
+- `web/`: dashboard in plain JavaScript, with the logo (`logo.svg`) and a four-county version for the browser tab (`favicon.svg`); `web/map.js` draws the map on a 2D canvas (no WebGL, no map library)
+- `tools/clickthrough.py`: headless-browser walk through the demo path, saves screenshots. It needs Playwright, which
+  is not in `requirements.txt`: `pip install playwright && playwright install chromium`
+- `docs/`: the architecture diagram and the script that draws it; `demo/`: scripts that build the narrated demo video
+
+## License and data
+
+The code is released under the MIT License (see `LICENSE`). The data is not part of that grant: it is fetched from the
+public sources listed above and stays under their terms. The two that ask for something are shown in the dashboard and
+repeated here. News data comes from [the GDELT Project](https://www.gdeltproject.org/), which asks for a citation and a
+link. This product uses the FEMA OpenFEMA API, but is not endorsed by FEMA. The files in `data/replay/` are small
+extracts from the Iowa Environmental Mesonet archive of National Weather Service warnings and from the GDELT archive,
+kept so the replays work offline.
+
+This is a prototype built on public data. The dollar figures are contract obligations in a county, not damage
+estimates, and a news signal is an unverified headline, not a confirmed event.
 
 ## Known gaps
 
@@ -147,7 +190,12 @@ changes) against a temporary copy of the database and exits non-zero if any gets
   looking right (a bad join or filter), so the query text is shown under each answer for checking.
 - Supplier and contract tables cover the top 25 counties per sector plus any county opened since, so supplier totals
   from a query are partial. County spend totals are complete.
-- The question bar has no login and is limited to two questions at a time.
+- There is no login. Anyone who can reach the port can acknowledge alerts, start a replay and ask questions; the
+  question bar is limited to two questions at a time. Requests that change something are refused when they come from
+  another web site, and that is the only protection.
+- Headlines and contract descriptions are text from outside, and the language model reads them. A crafted headline
+  could raise a false news signal, hide a real one sorted in the same batch, or skew an answer in the question bar,
+  including the links in it. It cannot change data or reach files, because the model has no tool that does.
 - Suppliers are prime contractors by place of performance. Sub-awards are not loaded.
 - Suppliers and trend lines are pre-loaded for the top 25 counties per sector; other counties fetch on first click.
 - FY2026 is incomplete because Defense contract data is published about 90 days late.

@@ -1,5 +1,5 @@
 """Voice audition for the DIB-Watch narration: the same lines in several voice set-ups, so a person can pick by ear.
-Runs in the og-voice higgs pod next to narration.py (see README). Usage: python voice_test.py [takes] [keys]
+Runs on the GPU machine next to narration.py (see README). Usage: python voice_test.py [takes] [keys]
 
 Each variant is (reference voice, direction to the model, temperature). Every take is transcribed and measured:
 words wrong, pace, and how much the pitch and loudness move (a rough stand-in for "lively", since nobody listens

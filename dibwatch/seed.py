@@ -4,10 +4,12 @@ Run with the app stopped:   .venv/bin/python -m dibwatch.seed                   
                             .venv/bin/python -m dibwatch.seed spend dc              (chosen steps)
                             .venv/bin/python -m dibwatch.seed spend:all suppliers:all scores   (refresh one view and leave the others as they are)
 """
-import collections, datetime, json, math, sys, time
+import collections, datetime, json, math, os, sys, threading, time
 from concurrent.futures import ThreadPoolExecutor
 from . import config as C, sources as S, geo
-from .db import connect, q, w, bulk, set_meta, tables
+from .db import connect, q, w, bulk, set_meta, tables, tx
+
+FETCH = threading.Lock()   # two first visits to the same county must not both insert its rows
 
 def log(*a): print(time.strftime("%H:%M:%S"), *a, flush=True)
 def replace(table, ddl, rows):
@@ -37,6 +39,7 @@ def spend(only=None):
         if only and s["id"] not in only: continue
         res = [(f, n, a) for f, n, a in S.county_totals(s["naics"]) if len(f) == 5 and a]
         total = sum(a for _, _, a in res if a > 0)
+        if not total: raise RuntimeError(f"USAspending returned no spending for the view '{s['id']}'. Check the NAICS codes and the window in config.py.")
         res.sort(key=lambda r: -r[2])
         for i, (f, n, a) in enumerate(res):
             out[tables(s["id"])["spend"]].append((s["id"], f, n, a, a / total if a > 0 else None, i + 1 if a > 0 else None))
@@ -49,14 +52,15 @@ def spend(only=None):
 def fetch_suppliers(view_id, fips):
     """Fetch and store suppliers and top awards for one county and view. Also used by the app on first click."""
     s = next(x for x in C.VIEWS if x["id"] == view_id); t = tables(view_id)
+    if fips[:2] not in C.STATE_FIPS: return   # spending is also reported for territories, which this prototype does not map
     st, county = C.STATE_FIPS[fips[:2]], fips[2:]
     tot = (q(f"SELECT amount FROM {t['spend']} WHERE sector=? AND fips=?", [view_id, fips]) or [{"amount": None}])[0]["amount"]
     rec = S.recipients(s["naics"], st, county); aw = S.awards(s["naics"], st, county)
-    w(f"DELETE FROM {t['suppliers']} WHERE sector=? AND fips=?", [view_id, fips]); w(f"DELETE FROM {t['awards']} WHERE sector=? AND fips=?", [view_id, fips])
-    if rec: w(f"INSERT INTO {t['suppliers']} VALUES (?,?,?,?,?,?)", [(view_id, fips, n, u, a, a / tot if tot and tot > 0 else None) for n, u, a in rec], many=True)
-    if aw: w(f"INSERT INTO {t['awards']} VALUES (?,?,?,?,?,?,?,?,?)", [(view_id, fips) + r for r in aw], many=True)
-    w("DELETE FROM fetched WHERE sector=? AND fips=? AND kind='suppliers'", [view_id, fips])
-    w("INSERT INTO fetched VALUES (?,?,'suppliers',now())", [view_id, fips])
+    ops = [(f"DELETE FROM {t['suppliers']} WHERE sector=? AND fips=?", [view_id, fips]), (f"DELETE FROM {t['awards']} WHERE sector=? AND fips=?", [view_id, fips])]
+    if rec: ops.append((f"INSERT INTO {t['suppliers']} VALUES (?,?,?,?,?,?)", [(view_id, fips, n, u, a, a / tot if tot and tot > 0 else None) for n, u, a in rec], True))
+    if aw: ops.append((f"INSERT INTO {t['awards']} VALUES (?,?,?,?,?,?,?,?,?)", [(view_id, fips) + r for r in aw], True))
+    ops += [("DELETE FROM fetched WHERE sector=? AND fips=? AND kind='suppliers'", [view_id, fips]), ("INSERT INTO fetched VALUES (?,?,'suppliers',now())", [view_id, fips])]
+    tx(ops)   # one transaction: a second request for the same county replaces these rows instead of adding to them
 
 def suppliers(only=None):
     jobs = [(s["id"], r["fips"]) for s in C.VIEWS if not only or s["id"] in only
@@ -76,14 +80,16 @@ def fetch_series(fips_list):
     for i in range(0, len(fips_list), 20):
         chunk = fips_list[i:i + 20]
         rows = [r for r in S.dc_observations(SERIES, dcids=["geoId/" + f for f in chunk]) if r[2] >= cutoff]
-        w("DELETE FROM county_series WHERE fips IN (SELECT unnest(?))", [chunk])
-        bulk("county_series", rows)
-        w("DELETE FROM fetched WHERE kind='series' AND fips IN (SELECT unnest(?))", [chunk])
-        w("INSERT INTO fetched VALUES ('', ?, 'series', now())", [(f,) for f in chunk], many=True)
+        with FETCH:
+            w("DELETE FROM county_series WHERE fips IN (SELECT unnest(?::VARCHAR[]))", [chunk])
+            bulk("county_series", rows)
+            w("DELETE FROM fetched WHERE kind='series' AND fips IN (SELECT unnest(?::VARCHAR[]))", [chunk])
+            w("INSERT INTO fetched VALUES ('', ?, 'series', now())", [(f,) for f in chunk], many=True)
 
 def dc():
     latest = S.dc_observations(STATS, date="LATEST")
     lf_dates = collections.Counter(r[2] for r in latest if r[1] == "Count_Person_InLaborForce")
+    if not lf_dates: raise RuntimeError("Data Commons returned no labor force figures. Check DC_API_KEY in .env.")
     lf_date = lf_dates.most_common(1)[0][0]
     prior = f"{int(lf_date[:4]) - 1}{lf_date[4:]}"
     before = [(f, v + "@prior", d, val, s, u) for f, v, d, val, s, u in S.dc_observations(["Count_Person_InLaborForce"], date=prior)]
@@ -171,6 +177,8 @@ def replay():
 STEPS = {"shapes": shapes, "spend": spend, "suppliers": suppliers, "dc": dc, "fema": fema, "scores": scores, "replay": replay}
 def main(argv):
     C.load_env(); connect()
+    if (not argv or "dc" in argv) and not os.environ.get("DC_API_KEY"):   # say so now, not several minutes into the run
+        sys.exit("DC_API_KEY is not set. Get a free key at https://apikeys.datacommons.org and put DC_API_KEY=<key> in .env.")
     for arg in (argv or list(STEPS)):   # "spend:all" runs a step for the named views only
         name, _, only = arg.partition(":")
         log(arg); STEPS[name](only.split(",")) if only else STEPS[name]()

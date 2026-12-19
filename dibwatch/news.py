@@ -8,13 +8,15 @@ them, and turns what survives into alerts marked as unverified news.
                  describe one industrial incident there. This catches suppliers the system does not know by name.
 
 Nothing from a file is stored except those two kinds of headline. News is not confirmation: a signal has no severity
-and no end time, so it clears NEWS_TTL_HOURS after its last article. Headlines are text from the open internet; the
-model's reply is read as a small fixed set of fields, so the most a hostile headline can do is raise a false signal.
+and no end time, so it clears NEWS_TTL_HOURS after its last article. Headlines are text from the open internet. The
+model's reply is read as a few fields: a yes or no, a category from a fixed list, a state code, and for the county rule
+a site name and a one-line summary that are cut short and stripped to plain characters. So the most a hostile headline
+can do is raise a false signal, word that signal's site and summary, or hide a real signal sorted in the same batch.
 """
 import datetime, html, io, json, re, time, urllib.error, urllib.request, zipfile
 from . import alerts as A, config as C
-from .ask import label, llm_settings
-from .db import q, w
+from .ask import label, llm_extra, llm_settings
+from .db import q, tx, w
 
 HOUR = datetime.timedelta(hours=1)
 CATEGORIES = ["explosion", "fire", "accident", "strike", "layoffs", "closure", "cyberattack", "outage", "bankruptcy", "other"]
@@ -111,12 +113,14 @@ def slot_names(end, hours):
 def fetch(name):
     """Lines of one 15-minute file, or None when GDELT does not have it (not published yet, or a gap in the archive)."""
     try:
-        with urllib.request.urlopen(urllib.request.Request(C.NEWS_URL + name, headers={"User-Agent": "dib-watch-prototype/0.1"}), timeout=120) as r: raw = r.read()
+        with urllib.request.urlopen(urllib.request.Request(C.NEWS_URL + name, headers={"User-Agent": "dib-watch-prototype/0.1"}), timeout=120) as r: raw = r.read(C.NEWS_MAX_BYTES + 1)
     except urllib.error.HTTPError as e:
         if e.code == 404: return None
         raise
-    zf = zipfile.ZipFile(io.BytesIO(raw))
-    return io.TextIOWrapper(zf.open(zf.namelist()[0]), encoding="utf-8", errors="replace", newline="\n")
+    if len(raw) > C.NEWS_MAX_BYTES: raise ValueError(f"{name} is larger than {C.NEWS_MAX_BYTES // 1_000_000} MB; not read")
+    zf = zipfile.ZipFile(io.BytesIO(raw)); info = zf.infolist()[0]
+    if info.file_size > 10 * C.NEWS_MAX_BYTES: raise ValueError(f"{name} unpacks to {info.file_size // 1_000_000} MB; not read")
+    return io.TextIOWrapper(zf.open(info), encoding="utf-8", errors="replace", newline="\n")
 
 def store(arts, hits, is_replay=False):
     if arts: w("INSERT OR IGNORE INTO news_articles (url, supplier, seen, source, title, title_key, fips, states, is_replay) VALUES (?,?,?,?,?,?,?,?,?)",
@@ -127,8 +131,7 @@ def store(arts, hits, is_replay=False):
 # ---------- the local model sorts headlines ----------
 def model_json(system, user, max_tokens):
     url, model, key = llm_settings()
-    body = {"model": model, "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}], "temperature": 0, "max_tokens": max_tokens,
-            "chat_template_kwargs": {"enable_thinking": False}}
+    body = {"model": model, "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}], "temperature": 0, "max_tokens": max_tokens, **llm_extra()}
     h = {"Content-Type": "application/json"}
     if key: h["Authorization"] = "Bearer " + key
     with urllib.request.urlopen(urllib.request.Request(url + "/chat/completions", json.dumps(body).encode(), h), timeout=180) as r:
@@ -163,6 +166,7 @@ def sort_pending(is_replay=False):
         ask = "\n".join(f"{k + 1}. [{r['supplier']}" + (f": {sup[r['supplier']]['note']}" if sup.get(r["supplier"], {}).get("note") else "") + f"] {r['title']}" for k, r in enumerate(batch))
         reply = model_json(SORT_PROMPT, ask, 40 * len(batch) + 200)
         if isinstance(reply, dict): reply = [reply]
+        reply = [v for part in reply for v in (part if isinstance(part, list) else [part])]   # an array that arrived after a stray object
         got = {int(v["i"]): v for v in reply if isinstance(v, dict) and str(v.get("i", "")).isdigit()}
         for k, r in enumerate(batch):
             if k + 1 not in got: continue   # left out of the reply: stays unsorted and is asked again on the next pass
@@ -182,10 +186,11 @@ Reply with only one JSON object: {{"incident": true or false, "category": one of
 def save(aid, is_new, event, headline, first, last, counties, dollars, nsup, detail, is_replay):
     """Create or refresh one news alert. counties maps county to the dollars at risk there, or None for the county's whole monitored spend."""
     expires = iso(last + C.NEWS_TTL_HOURS * HOUR); body = json.dumps(detail)
-    if is_new: w(f"INSERT OR REPLACE INTO alerts ({A.COLS}) VALUES (?,?,NULL,?,?,?,'GDELT news, unverified',?,'OPEN',now(),?,?,?,'news',?)", [aid, event, headline, iso(first), expires, is_replay, dollars, nsup, len(counties), body])
-    else: w("UPDATE alerts SET expires = ?, dollars_at_risk = ?, county_count = ?, detail = ? WHERE alert_id = ?", [expires, dollars, len(counties), body, aid])
-    w("DELETE FROM alert_counties WHERE alert_id = ?", [aid])
-    if counties: w("INSERT INTO alert_counties (alert_id, fips, amount) VALUES (?,?,?)", [(aid, f, amt) for f, amt in counties.items()], many=True)
+    ops = [(f"INSERT OR REPLACE INTO alerts ({A.COLS}) VALUES (?,?,NULL,?,?,?,'GDELT news, unverified',?,'OPEN',now(),?,?,?,'news',?)", [aid, event, headline, iso(first), expires, is_replay, dollars, nsup, len(counties), body])
+           if is_new else ("UPDATE alerts SET expires = ?, dollars_at_risk = ?, county_count = ?, detail = ? WHERE alert_id = ?", [expires, dollars, len(counties), body, aid]),
+           ("DELETE FROM alert_counties WHERE alert_id = ?", [aid])]
+    if counties: ops.append(("INSERT INTO alert_counties (alert_id, fips, amount) VALUES (?,?,?)", [(aid, f, amt) for f, amt in counties.items()], True))
+    tx(ops)   # one transaction, so a reader never sees the signal without its counties
 
 def place(a, s):
     """The supplier's counties that one article points to: the state named in the headline first, then the places in its text."""
@@ -222,7 +227,7 @@ def supplier_signals(now, is_replay=False):
         w("UPDATE news_articles SET alert_id = ? WHERE supplier = ? AND category = ? AND verdict = 'yes' AND alert_id IS NULL AND is_replay = ?", [aid, name, cat, is_replay])
     return new
 
-_asked = {}
+_asked = {}   # (county, is_replay) -> (headline count, when) for a burst the model turned down
 def county_signals(now, is_replay=False):
     """Counties where incident headlines have jumped. The model looks at the headlines before anything is raised."""
     since, new, spend = now - C.NEWS_SPIKE_HOURS * HOUR, [], A.monitored()
@@ -242,15 +247,17 @@ def county_signals(now, is_replay=False):
                 d.update(n_titles=max(d["n_titles"], r["n"]), n_articles=max(d["n_articles"], r["docs"]), last=iso(r["t1"]))
                 save(cur["alert_id"], False, None, None, None, r["t1"], {fips: None}, spend[fips], None, d, is_replay)
             continue
-        if _asked.get((fips, is_replay), 0) * 2 > r["n"]: continue   # the model said no; ask again only if the count doubles
+        n0, t0 = _asked.get((fips, is_replay), (0, 0))   # the model said no to this burst: ask again only if the count doubles, or once the burst is over
+        if n0 * 2 > r["n"] and time.time() - t0 < 2 * C.NEWS_SPIKE_HOURS * 3600: continue
         top = q("""SELECT arg_min(title, seen) AS title, arg_min(url, seen) AS url, arg_min(source, seen) AS src, min(seen) AS t0, count(*) AS k FROM news_hits
                    WHERE fips = ? AND seen > ? AND seen <= ? AND is_replay = ? GROUP BY title_key ORDER BY k DESC, t0 LIMIT 25""", [fips, since, now, is_replay])
         co = q("SELECT name, state, fips FROM counties WHERE fips = ?", [fips])[0]; where = label(**co)
         v = model_json(COUNTY_PROMPT, f"County: {where}\n" + "\n".join(f"- {t['title']}" for t in top), 300)
         if isinstance(v, list): v = next((x for x in v if isinstance(x, dict)), {})
-        if v.get("incident") is not True: _asked[(fips, is_replay)] = r["n"]; continue
-        cat = v.get("category") if v.get("category") in CATEGORIES else "other"; site = str(v["site"])[:60] if v.get("site") else None
-        d = {"basis": "county", "category": cat, "site": site, "summary": str(v.get("summary") or "")[:200], "hours": C.NEWS_SPIKE_HOURS, "usual": usual, "n_titles": r["n"], "n_articles": r["docs"],
+        if v.get("incident") is not True: _asked[(fips, is_replay)] = (r["n"], time.time()); continue
+        plain = lambda text, n: re.sub(r"[^\w .,&'()/-]", "", str(text))[:n].strip()   # free text from the model, shaped by headlines: keep it short and plain
+        cat = v.get("category") if v.get("category") in CATEGORIES else "other"; site = plain(v["site"], 60) or None if v.get("site") else None
+        d = {"basis": "county", "category": cat, "site": site, "summary": plain(v.get("summary") or "", 200), "hours": C.NEWS_SPIKE_HOURS, "usual": usual, "n_titles": r["n"], "n_articles": r["docs"],
              "first": iso(r["t0"]), "last": iso(r["t1"]), "articles": [{"title": t["title"], "url": t["url"], "source": t["src"], "seen": iso(t["t0"])} for t in top[:8]]}
         aid = ("replay:" if is_replay else "") + f"news:county:{fips}:{now.strftime('%Y%m%d%H%M')}"
         nsup = q("SELECT count(DISTINCT recipient) n FROM suppliers WHERE fips = ?", [fips])[0]["n"]
@@ -306,5 +313,6 @@ def replay(ev):
     """Run the stored headlines of a past event through the same sorting and matching, as replay alerts."""
     fix = lambda rows: [dict(r, seen=when(r["seen"]), title_key=" ".join(words(r["title"]))) for r in rows]
     store(fix(ev["articles"]), fix(ev["hits"]), is_replay=True)
-    _asked.clear(); sort_pending(True); now = when(ev["valid"])
+    for k in [k for k in _asked if k[1]]: del _asked[k]   # forget earlier replay answers, keep the live ones
+    sort_pending(True); now = when(ev["valid"])
     return supplier_signals(now, True) + county_signals(now, True)

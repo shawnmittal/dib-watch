@@ -1,5 +1,5 @@
-"""Narration for the DIB-Watch demo video with Higgs Audio v2 (local voice model). Runs in the og-voice higgs pod on
-airig, which has the GPU.  Copy this file, script.json and higgs_client.py to /cache/dib/ in the pod, then:
+"""Narration for the DIB-Watch demo video with Higgs Audio v2 (local voice model). Runs on a machine
+with a GPU and the Higgs Audio code (see higgs_client.py).  Copy this file, script.json and higgs_client.py there, then:
 
   python narration.py list                 # stock reference voices available
   python narration.py audition a,b,c       # first two lines in each voice, scored
@@ -14,7 +14,7 @@ os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 OUT = f"{HERE}/out"
-PROMPTS = "/cache/higgs-audio/examples/voice_prompts"
+PROMPTS = os.environ.get("HIGGS_HOME", "/cache/higgs-audio") + "/examples/voice_prompts"
 CALM = ("Audio is recorded in a quiet studio, close to the microphone. A calm, clear narrator presents a product "
         "demonstration at an even, unhurried pace.")
 LIVELY = ("Audio is recorded in a professional studio, close to the microphone. An engaging, confident narrator presents a "

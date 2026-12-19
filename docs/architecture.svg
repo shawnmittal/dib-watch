@@ -1,0 +1,103 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 640" width="1160" height="640" role="img" aria-label="DIB-Watch architecture: a seed job and two pollers write public data into one DuckDB file; a FastAPI app serves it to a browser dashboard; a local language model sorts news headlines and answers questions through read-only tools." font-family="Segoe UI, Helvetica Neue, Arial, system-ui, sans-serif">
+<defs><marker id="ha" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#4fd1c5"/></marker><marker id="sa" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" fill="#4fd1c5"/></marker><marker id="hr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#ff5a52"/></marker><marker id="sr" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" fill="#ff5a52"/></marker><marker id="hn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#b99cff"/></marker><marker id="sn" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" fill="#b99cff"/></marker><marker id="hw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#f0a44b"/></marker><marker id="sw" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" fill="#f0a44b"/></marker><marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#8a9bb0"/></marker><marker id="sm" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" fill="#8a9bb0"/></marker></defs>
+<rect width="1160" height="640" rx="12" fill="#0a0f16"/>
+<text x="24" y="34" font-size="11" fill="#8a9bb0" font-weight="600" text-anchor="start" letter-spacing="1.2">PUBLIC DATA</text>
+<text x="330" y="34" font-size="11" fill="#8a9bb0" font-weight="600" text-anchor="start" letter-spacing="1.2">PYTHON (FASTAPI APP + SEED JOB)</text>
+<text x="640" y="34" font-size="11" fill="#8a9bb0" font-weight="600" text-anchor="start" letter-spacing="1.2">ONE DATABASE FILE</text>
+<text x="910" y="34" font-size="11" fill="#8a9bb0" font-weight="600" text-anchor="start" letter-spacing="1.2">BROWSER</text>
+<rect x="24" y="52" width="236" height="120" rx="8" fill="#101823" stroke="#2a3b52" stroke-width="1.5"/>
+<text x="38" y="75" font-size="14" fill="#e4ebf3" font-weight="600" text-anchor="start" >Seeded once</text>
+<text x="38" y="95" font-size="12" fill="#8a9bb0" font-weight="400" text-anchor="start" >USAspending.gov: DoD contracts</text>
+<text x="38" y="112" font-size="12" fill="#8a9bb0" font-weight="400" text-anchor="start" >Data Commons: workforce, income</text>
+<text x="38" y="129" font-size="12" fill="#8a9bb0" font-weight="400" text-anchor="start" >OpenFEMA: disaster declarations</text>
+<text x="38" y="146" font-size="12" fill="#8a9bb0" font-weight="400" text-anchor="start" >us-atlas: county shapes</text>
+<rect x="24" y="204" width="236" height="68" rx="8" fill="#101823" stroke="#ff5a52" stroke-width="1.5"/>
+<text x="38" y="227" font-size="14" fill="#e4ebf3" font-weight="600" text-anchor="start" >National Weather Service</text>
+<text x="38" y="247" font-size="12" fill="#8a9bb0" font-weight="400" text-anchor="start" >active warnings, every 5 minutes</text>
+<rect x="24" y="296" width="236" height="68" rx="8" fill="#101823" stroke="#b99cff" stroke-width="1.5"/>
+<text x="38" y="319" font-size="14" fill="#e4ebf3" font-weight="600" text-anchor="start" >GDELT Project</text>
+<text x="38" y="339" font-size="12" fill="#8a9bb0" font-weight="400" text-anchor="start" >news headlines, every 15 minutes</text>
+<rect x="24" y="512" width="236" height="68" rx="8" fill="#101823" stroke="#2a3b52" stroke-width="1.5"/>
+<text x="38" y="535" font-size="14" fill="#e4ebf3" font-weight="600" text-anchor="start" >Data Commons MCP server</text>
+<text x="38" y="555" font-size="12" fill="#8a9bb0" font-weight="400" text-anchor="start" >any other statistic about a place</text>
+<rect x="330" y="86" width="232" height="60" rx="8" fill="#101823" stroke="#2a3b52" stroke-width="1.5"/>
+<text x="344" y="109" font-size="14" fill="#e4ebf3" font-weight="600" text-anchor="start" >Seed job</text>
+<text x="550" y="109" font-size="11" fill="#8a9bb0" font-weight="400" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">seed.py</text>
+<text x="344" y="129" font-size="12" fill="#8a9bb0" font-weight="400" text-anchor="start" >totals, suppliers, risk scores</text>
+<rect x="330" y="204" width="232" height="68" rx="8" fill="#101823" stroke="#ff5a52" stroke-width="1.5"/>
+<text x="344" y="227" font-size="14" fill="#e4ebf3" font-weight="600" text-anchor="start" >Weather poller</text>
+<text x="550" y="227" font-size="11" fill="#8a9bb0" font-weight="400" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">alerts.py</text>
+<text x="344" y="247" font-size="12" fill="#8a9bb0" font-weight="400" text-anchor="start" >warning to counties to dollars</text>
+<rect x="330" y="296" width="232" height="68" rx="8" fill="#101823" stroke="#b99cff" stroke-width="1.5"/>
+<text x="344" y="319" font-size="14" fill="#e4ebf3" font-weight="600" text-anchor="start" >News poller</text>
+<text x="550" y="319" font-size="11" fill="#8a9bb0" font-weight="400" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">news.py</text>
+<text x="344" y="339" font-size="12" fill="#8a9bb0" font-weight="400" text-anchor="start" >two rules pick out headlines</text>
+<rect x="330" y="404" width="232" height="68" rx="8" fill="#152030" stroke="#f0a44b" stroke-width="1.5"/>
+<text x="344" y="427" font-size="14" fill="#ffd08a" font-weight="600" text-anchor="start" >Local language model</text>
+<text x="344" y="447" font-size="12" fill="#8a9bb0" font-weight="400" text-anchor="start" >any OpenAI-compatible server</text>
+<rect x="330" y="512" width="232" height="68" rx="8" fill="#101823" stroke="#2a3b52" stroke-width="1.5"/>
+<text x="344" y="535" font-size="14" fill="#e4ebf3" font-weight="600" text-anchor="start" >Question bar</text>
+<text x="550" y="535" font-size="11" fill="#8a9bb0" font-weight="400" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">ask.py</text>
+<text x="344" y="555" font-size="12" fill="#8a9bb0" font-weight="400" text-anchor="start" >nine read-only tools</text>
+<rect x="640" y="52" width="200" height="404" rx="8" fill="#101823" stroke="#2a3b52" stroke-width="1.5"/>
+<text x="654" y="75" font-size="14" fill="#e4ebf3" font-weight="600" text-anchor="start" >DuckDB</text>
+<text x="828" y="75" font-size="11" fill="#8a9bb0" font-weight="400" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">data/dib.duckdb</text>
+<rect x="652" y="92" width="176" height="58" rx="6" fill="#152030" stroke="#4fd1c5" stroke-opacity="0.55"/>
+<text x="664" y="116" font-size="12.5" fill="#e4ebf3" font-weight="600" text-anchor="start" >Spend and risk scores</text>
+<text x="664" y="134" font-size="11" fill="#8a9bb0" font-weight="400" text-anchor="start" >per county: five sectors, All DIB</text>
+<rect x="652" y="162" width="176" height="58" rx="6" fill="#152030" stroke="#4fd1c5" stroke-opacity="0.55"/>
+<text x="664" y="186" font-size="12.5" fill="#e4ebf3" font-weight="600" text-anchor="start" >Suppliers and contracts</text>
+<text x="664" y="204" font-size="11" fill="#8a9bb0" font-weight="400" text-anchor="start" >top counties, more on first click</text>
+<rect x="652" y="232" width="176" height="58" rx="6" fill="#152030" stroke="#4fd1c5" stroke-opacity="0.55"/>
+<text x="664" y="256" font-size="12.5" fill="#e4ebf3" font-weight="600" text-anchor="start" >Workforce and hazards</text>
+<text x="664" y="274" font-size="11" fill="#8a9bb0" font-weight="400" text-anchor="start" >latest values and history</text>
+<rect x="652" y="302" width="176" height="58" rx="6" fill="#152030" stroke="#ff5a52" stroke-opacity="0.55"/>
+<text x="664" y="326" font-size="12.5" fill="#e4ebf3" font-weight="600" text-anchor="start" >Weather warnings</text>
+<text x="664" y="344" font-size="11" fill="#8a9bb0" font-weight="400" text-anchor="start" >with the counties they cover</text>
+<rect x="652" y="372" width="176" height="58" rx="6" fill="#152030" stroke="#b99cff" stroke-opacity="0.55"/>
+<text x="664" y="396" font-size="12.5" fill="#e4ebf3" font-weight="600" text-anchor="start" >News signals</text>
+<text x="664" y="414" font-size="11" fill="#8a9bb0" font-weight="400" text-anchor="start" >headlines, marked unverified</text>
+<rect x="910" y="52" width="226" height="528" rx="8" fill="#101823" stroke="#2a3b52" stroke-width="1.5"/>
+<text x="924" y="75" font-size="14" fill="#e4ebf3" font-weight="600" text-anchor="start" >Dashboard</text>
+<text x="1124" y="75" font-size="11" fill="#8a9bb0" font-weight="400" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">web/</text>
+<rect x="922" y="92" width="202" height="58" rx="6" fill="#152030" stroke="#2a3b52"/>
+<text x="934" y="116" font-size="12.5" fill="#e4ebf3" font-weight="600" text-anchor="start" >Map and ranking</text>
+<text x="934" y="134" font-size="11" fill="#8a9bb0" font-weight="400" text-anchor="start" >risk index per county, canvas map</text>
+<rect x="922" y="162" width="202" height="58" rx="6" fill="#152030" stroke="#2a3b52"/>
+<text x="934" y="186" font-size="12.5" fill="#e4ebf3" font-weight="600" text-anchor="start" >County panel</text>
+<text x="934" y="204" font-size="11" fill="#8a9bb0" font-weight="400" text-anchor="start" >suppliers, contracts, workforce</text>
+<rect x="922" y="232" width="202" height="58" rx="6" fill="#152030" stroke="#2a3b52"/>
+<text x="934" y="256" font-size="12.5" fill="#e4ebf3" font-weight="600" text-anchor="start" >Warnings and news</text>
+<text x="934" y="274" font-size="11" fill="#8a9bb0" font-weight="400" text-anchor="start" >dollars under each, with a brief</text>
+<rect x="922" y="302" width="202" height="58" rx="6" fill="#152030" stroke="#2a3b52"/>
+<text x="934" y="326" font-size="12.5" fill="#e4ebf3" font-weight="600" text-anchor="start" >Replay</text>
+<text x="934" y="344" font-size="11" fill="#8a9bb0" font-weight="400" text-anchor="start" >past storms and one news event</text>
+<rect x="922" y="512" width="202" height="56" rx="6" fill="#152030" stroke="#4fd1c5" stroke-opacity="0.7"/>
+<text x="934" y="536" font-size="12.5" fill="#e4ebf3" font-weight="600" text-anchor="start" >Question bar</text>
+<text x="934" y="554" font-size="11" fill="#8a9bb0" font-weight="400" text-anchor="start" >plain-English questions</text>
+<path d="M260,116 L326,116" fill="none" stroke="#4fd1c5" stroke-width="1.8"  marker-end="url(#ha)" />
+<path d="M260,238 L326,238" fill="none" stroke="#ff5a52" stroke-width="1.8"  marker-end="url(#hr)" />
+<path d="M260,330 L326,330" fill="none" stroke="#b99cff" stroke-width="1.8"  marker-end="url(#hn)" />
+<path d="M260,546 L326,546" fill="none" stroke="#8a9bb0" stroke-width="1.8"  marker-end="url(#hm)" marker-start="url(#sm)"/>
+<path d="M562,116 L636,116" fill="none" stroke="#4fd1c5" stroke-width="1.8"  marker-end="url(#ha)" />
+<text x="601.0" y="108" font-size="11" fill="#4fd1c5" font-weight="500" text-anchor="middle" >writes once</text>
+<path d="M562,238 L636,238" fill="none" stroke="#ff5a52" stroke-width="1.8"  marker-end="url(#hr)" />
+<text x="601.0" y="230" font-size="11" fill="#ff5a52" font-weight="500" text-anchor="middle" >live alerts</text>
+<path d="M562,330 L636,330" fill="none" stroke="#b99cff" stroke-width="1.8"  marker-end="url(#hn)" />
+<text x="601.0" y="322" font-size="11" fill="#b99cff" font-weight="500" text-anchor="middle" >signals</text>
+<path d="M400,366 L400,400" fill="none" stroke="#f0a44b" stroke-width="1.8"  marker-end="url(#hw)" marker-start="url(#sw)"/>
+<text x="412" y="380" font-size="11" fill="#f0a44b" font-weight="500" text-anchor="start" >sorts disruption</text>
+<text x="412" y="394" font-size="11" fill="#f0a44b" font-weight="500" text-anchor="start" >from ordinary news</text>
+<path d="M400,508 L400,476" fill="none" stroke="#f0a44b" stroke-width="1.8"  marker-end="url(#hw)" marker-start="url(#sw)"/>
+<text x="412" y="488" font-size="11" fill="#f0a44b" font-weight="500" text-anchor="start" >picks tools,</text>
+<text x="412" y="502" font-size="11" fill="#f0a44b" font-weight="500" text-anchor="start" >writes the answer</text>
+<path d="M562,530 L740,530 L740,460" fill="none" stroke="#4fd1c5" stroke-width="1.8" stroke-dasharray="5 4" marker-end="url(#ha)" />
+<text x="574" y="522" font-size="11" fill="#4fd1c5" font-weight="500" text-anchor="start" >read-only, guarded SQL</text>
+<path d="M908,562 L566,562" fill="none" stroke="#4fd1c5" stroke-width="1.8"  marker-end="url(#ha)" marker-start="url(#sa)"/>
+<text x="736.0" y="580" font-size="11" fill="#4fd1c5" font-weight="500" text-anchor="middle" >question in, streamed answer out</text>
+<path d="M840,200 L906,200" fill="none" stroke="#4fd1c5" stroke-width="1.8"  marker-end="url(#ha)" />
+<text x="875.0" y="192" font-size="11" fill="#4fd1c5" font-weight="500" text-anchor="middle" >JSON API</text>
+<path d="M840,300 L906,300" fill="none" stroke="#4fd1c5" stroke-width="1.8"  marker-end="url(#ha)" />
+<text x="875.0" y="292" font-size="11" fill="#4fd1c5" font-weight="500" text-anchor="middle" >live stream</text>
+<text x="580.0" y="618" font-size="11.5" fill="#8a9bb0" font-weight="400" text-anchor="middle" >Everything is joined on the 5-digit county FIPS code. Weather warnings and news signals are flags beside the risk index and never change it.</text>
+</svg>

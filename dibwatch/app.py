@@ -4,7 +4,8 @@ Run:  .venv/bin/uvicorn dibwatch.app:app --host 0.0.0.0 --port 8600
 """
 import asyncio, datetime, json
 from concurrent.futures import ThreadPoolExecutor
-from fastapi import Body, FastAPI, HTTPException, Query
+from urllib.parse import urlsplit
+from fastapi import Body, Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, PlainTextResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from . import alerts as A, ask as Q, config as C, news as N, seed, sources as S
@@ -16,7 +17,17 @@ clients = set()
 poll = {"last": None, "warnings": 0, "error": None, "polls": 0}
 
 def broadcast(msg):
+    """Tell every open dashboard to refresh. Call it from the event loop only (the queues are not thread-safe)."""
     for qu in list(clients): qu.put_nowait(msg)
+
+def same_site(request: Request):
+    """There is no login, so at least refuse a change sent by some other web page the viewer happens to have open:
+    a browser names the page it came from in Origin, and that must be this dashboard. Used on every route that changes
+    something or spends model time."""
+    origin = request.headers.get("origin")
+    if origin and urlsplit(origin).netloc not in {request.headers.get("host", ""), request.headers.get("x-forwarded-host", "")}:
+        raise HTTPException(403, "Request came from another site.")
+SAME_SITE = [Depends(same_site)]
 
 async def poller():
     while True:
@@ -42,8 +53,9 @@ async def news_poller():
 @app.on_event("startup")
 async def startup():
     connect()
-    if not q("SELECT 1 FROM information_schema.tables WHERE table_name='county_spend'"):
-        raise RuntimeError("No seeded data. Run: .venv/bin/python -m dibwatch.seed")
+    have = {r["table_name"] for r in q("SELECT table_name FROM information_schema.tables")}
+    if not {"counties", "county_spend", "county_scores", "county_stats", "hazards"} <= have:   # a seed that never ran, or stopped part way
+        raise RuntimeError("No seeded data, or the seed job did not finish. Run: .venv/bin/python -m dibwatch.seed")
     lockdown()
     asyncio.create_task(poller()); asyncio.create_task(news_poller())
 
@@ -107,7 +119,7 @@ def county(fips: str, sector: str = ""):
             "suppliers": q(f"SELECT recipient, uei, amount, share_of_county FROM {t['suppliers']} WHERE sector=? AND fips=? ORDER BY amount DESC", [sid, fips]),
             "awards": q(f"SELECT award_id, recipient, amount, description, start_date, end_date, internal_id FROM {t['awards']} WHERE sector=? AND fips=? ORDER BY amount DESC", [sid, fips]),
             "hazards": q("SELECT disaster_number, incident_type, declaration_type, fy, title, declared FROM hazards WHERE fips=? ORDER BY declared DESC", [fips]),
-            "alerts": [a for a in A.current(scope_of(sector)) if any(c["fips"] == fips for c in a["counties"])]}
+            "alerts": [a for a in A.current(scope_of(sid)) if any(c["fips"] == fips for c in a["counties"])]}   # the scope of the view actually shown
 
 @app.get("/api/search")
 def search(term: str = Query("", alias="q"), view: str = ""):
@@ -124,11 +136,12 @@ def search(term: str = Query("", alias="q"), view: str = ""):
 @app.get("/api/ask/status")
 def ask_status(): return Q.status()
 
-@app.post("/api/ask")
+@app.post("/api/ask", dependencies=SAME_SITE)
 def ask(body: dict = Body(...)):
     question = str(body.get("question", "")).strip()
     if len(question) < 3: raise HTTPException(400, "Ask a question")
-    history = [h for h in body.get("history", []) if isinstance(h, dict)]
+    history = body.get("history")
+    history = [h for h in history if isinstance(h, dict)] if isinstance(history, list) else []
     def gen():   # one JSON event per line, sent as the model works
         for ev in Q.answer(question, history): yield json.dumps(ev) + "\n"
     return StreamingResponse(gen(), media_type="application/x-ndjson", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
@@ -136,9 +149,10 @@ def ask(body: dict = Body(...)):
 @app.get("/api/alerts")
 def alerts(scope: str = "focus"): return {"alerts": A.current(scope_of(scope)), "scope": scope_of(scope), "poll": poll, "news": N.status()}
 
-@app.post("/api/alerts/{alert_id:path}/ack")
-def ack(alert_id: str):
-    w("UPDATE alerts SET status='ACK' WHERE alert_id=?", [alert_id]); broadcast({"type": "refresh", "new": []}); return {"ok": True}
+@app.post("/api/alerts/{alert_id:path}/ack", dependencies=SAME_SITE)
+async def ack(alert_id: str):
+    await asyncio.to_thread(w, "UPDATE alerts SET status='ACK' WHERE alert_id=? AND status='OPEN'", [alert_id])   # an alert that has ended stays ended
+    broadcast({"type": "refresh", "new": []}); return {"ok": True}
 
 @app.get("/api/brief/{alert_id:path}", response_class=PlainTextResponse)
 def brief(alert_id: str, scope: str = "focus"):
@@ -146,15 +160,15 @@ def brief(alert_id: str, scope: str = "focus"):
     if b is None: raise HTTPException(404, "Unknown alert")
     return b
 
-@app.post("/api/replay/{event_id}")
+@app.post("/api/replay/{event_id}", dependencies=SAME_SITE)
 async def replay(event_id: str):
     try: r = await asyncio.to_thread(A.start_replay, event_id)
     except (OSError, ValueError) as e:   # a news replay needs the local model to sort its headlines
         await asyncio.to_thread(A.clear_replay); raise HTTPException(503, f"The replay needs the local model, which did not answer: {str(getattr(e, 'reason', e))[:120]}")
     if r is None: raise HTTPException(404, "Unknown replay event")
-    broadcast({"type": "refresh", "new": r["new"], "replay": {"label": r["label"], "valid": r["valid"]}}); return r
+    broadcast({"type": "refresh", "new": r["new"], "replay": {k: r[k] for k in ("label", "valid", "source", "kind")}}); return r
 
-@app.delete("/api/replay")
+@app.delete("/api/replay", dependencies=SAME_SITE)
 async def replay_clear():
     await asyncio.to_thread(A.clear_replay); broadcast({"type": "refresh", "new": []}); return {"ok": True}
 

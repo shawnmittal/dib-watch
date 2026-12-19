@@ -1,11 +1,12 @@
 """Loads Higgs Audio v2 (Boson Higgs Audio 2 Community License) on the GPU and generates one line at a time, so the
-editor knows exactly where every line starts. Used by narration.py and voice_test.py; runs in the og-voice higgs pod
-on airig, where the model code is checked out at /cache/higgs-audio."""
+editor knows exactly where every line starts. Used by narration.py and voice_test.py; runs on the GPU machine,
+where the Higgs Audio code is checked out at HIGGS_HOME (default /cache/higgs-audio)."""
 import json, os, sys
 os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
 from dataclasses import asdict
 import numpy as np, soundfile as sf, torch
-sys.path.insert(0, "/cache/higgs-audio/examples"); sys.path.insert(0, "/cache/higgs-audio")
+HIGGS = os.environ.get("HIGGS_HOME", "/cache/higgs-audio")
+sys.path.insert(0, HIGGS + "/examples"); sys.path.insert(0, HIGGS)
 import generation as G
 from boson_multimodal.data_types import ChatMLSample, Message, AudioContent
 from boson_multimodal.dataset.chatml_dataset import ChatMLDatasetSample, prepare_chatml_sample

@@ -1,9 +1,12 @@
 """Question bar. A local model answers plain-English questions by calling tools over the
-prototype's own tables and the hosted Data Commons MCP server. Every tool is read-only.
+prototype's own tables and the hosted Data Commons MCP server. No tool lets the model change data; the one write that
+can follow a question is the app's own first-time fetch of a county's supplier list.
 
-Settings (environment or .env):  DIB_LLM_URL    OpenAI-compatible base URL, default http://airig:8000/v1
+Settings (environment or .env):  DIB_LLM_URL    OpenAI-compatible base URL, default http://localhost:8000/v1
                                  DIB_LLM_MODEL  default qwen3.8-27b
                                  DIB_LLM_KEY    optional bearer token
+                                 DIB_LLM_EXTRA  optional JSON merged into every request, for server-specific switches,
+                                                e.g. {"chat_template_kwargs": {"enable_thinking": false}} on vLLM
 """
 import datetime, json, os, re, threading, time, urllib.error, urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -17,7 +20,13 @@ SLOTS = threading.BoundedSemaphore(2)   # the model is shared with other work, s
 MCP_URL = "https://api.datacommons.org/mcp"
 
 def llm_settings():
-    return (os.environ.get("DIB_LLM_URL", "http://airig:8000/v1").rstrip("/"), os.environ.get("DIB_LLM_MODEL", "qwen3.8-27b"), os.environ.get("DIB_LLM_KEY", ""))
+    return (os.environ.get("DIB_LLM_URL", "http://localhost:8000/v1").rstrip("/"), os.environ.get("DIB_LLM_MODEL", "qwen3.8-27b"), os.environ.get("DIB_LLM_KEY", ""))
+
+def llm_extra():
+    """Extra request fields for the model server in use. Empty by default so any OpenAI-compatible server accepts the request."""
+    try: extra = json.loads(os.environ.get("DIB_LLM_EXTRA") or "{}")
+    except ValueError: extra = {}
+    return extra if isinstance(extra, dict) else {}
 
 # ---------- formatting helpers: the model gets ready-made strings so it never has to convert units ----------
 def usd(v):
@@ -62,7 +71,7 @@ def find_county(name, state=None):
         o = out.setdefault(r["fips"], {"fips": r["fips"], "county": label(r["name"], r["state"], r["fips"]), "monitored_spend": []})
         if r["sector"]: o["monitored_spend"].append({"sector": r["sector"], "spend": usd(r["amount"]), "share_of_sector": pc(r["share"]), "rank": r["rank"]})
     res = list(out.values())[:8]
-    whole = {r["fips"]: r for r in q("SELECT fips, amount, share, rank FROM all_spend WHERE amount > 0 AND fips IN (SELECT unnest(?))", [[o["fips"] for o in res]])}
+    whole = {r["fips"]: r for r in q("SELECT fips, amount, share, rank FROM all_spend WHERE amount > 0 AND fips IN (SELECT unnest(?))", [[o["fips"] for o in res]])} if res else {}
     for o in res:
         a = whole.get(o["fips"])
         o["all_defense_contracts"] = {"spend": usd(a["amount"]), "share_of_national": pc(a["share"]), "rank": a["rank"]} if a else None
@@ -319,7 +328,7 @@ Rules:
 def llm_stream(messages, final):
     url, model, key = llm_settings()
     body = {"model": model, "messages": messages, "stream": True, "max_tokens": 1100, "temperature": 0.2,
-            "tools": SPECS, "tool_choice": "none" if final else "auto", "chat_template_kwargs": {"enable_thinking": False}}
+            "tools": SPECS, "tool_choice": "none" if final else "auto", **llm_extra()}
     h = {"Content-Type": "application/json"}
     if key: h["Authorization"] = "Bearer " + key
     with urllib.request.urlopen(urllib.request.Request(url + "/chat/completions", json.dumps(body).encode(), h), timeout=120) as r:
@@ -335,6 +344,7 @@ def run_tool(name, raw_args):
     t = time.time()
     try:
         args = json.loads(raw_args or "{}")
+        if not isinstance(args, dict): raise ValueError("Tool arguments must be a JSON object")
         if name not in FUNCS: raise ValueError(f"No tool named {name}")
         data, sources = FUNCS[name][0](**args)
     except Exception as e:
@@ -347,6 +357,7 @@ def describe(name, raw_args):
     """One-line label for the step list in the dashboard."""
     try: a = json.loads(raw_args or "{}")
     except ValueError: a = {}
+    if not isinstance(a, dict): a = {}
     def where(p):
         co = q("SELECT name, state, fips FROM counties WHERE fips=?", [str(p)]) if re.fullmatch(r"\d{5}", str(p)) else None
         return label(**co[0]) if co else str(p)
@@ -360,7 +371,7 @@ def shown_sql(call):
     """The query text, shown under the step so a viewer can see exactly what was run."""
     if call["name"] != "query_database": return None
     try: return str(json.loads(call["args"] or "{}").get("sql", ""))[:2000]
-    except ValueError: return None
+    except (ValueError, AttributeError): return None
 
 def answer(question, history=()):
     """Generator of events for the dashboard: step, step_done, text, reset, done, error."""
