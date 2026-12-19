@@ -9,6 +9,21 @@ A local prototype of the DIB-Watch concept: Defense contract spending by county,
 data, disaster history, live weather warnings and unverified news signals. Every figure is real public data keyed by
 5-digit county FIPS.
 
+## Screenshots
+
+![The All DIB view: a county map of the United States shaded by risk index, a ranking of counties on the left, and unverified news signals and live weather warnings with dollar figures on the right](docs/screenshots/overview.jpg)
+
+The All DIB view: every Defense prime contract by county, with today's weather warnings and news signals counted over it.
+
+| | |
+| --- | --- |
+| ![Hurricane Zeta replayed over the Gulf Coast in the Shipbuilding view, with warning cards showing the dollars under each](docs/screenshots/replay.jpg) | ![County panel for Jackson County, Mississippi: active warnings, spend, the three parts of the risk index and the supplier list](docs/screenshots/county.jpg) |
+| **Replay.** The real warnings from Hurricane Zeta in 2020, run against today's shipbuilding spend. | **County panel.** How the index is built, who the suppliers are, and what is in effect there. |
+| ![A violet news signal card for an explosion at an explosives plant in Hickman County, Tennessee, marked unverified, with the county outlined on the map](docs/screenshots/news-signal.jpg) | ![The question bar answering which counties hold the most Defense contract work and whether any is under a weather warning, with county names as links](docs/screenshots/question-bar.jpg) |
+| **News signal.** A burst of headlines located in one county, sorted by the local model and marked unverified. | **Question bar.** A local model answers from the dashboard's own data and shows the lookups it made. |
+
+`tools/screenshots.py` retakes these from a running dashboard.
+
 ## Architecture
 
 ![DIB-Watch architecture: a seed job and two pollers write public data into one DuckDB file, a FastAPI app serves it to a browser dashboard, and a local language model sorts news headlines and answers questions through read-only tools](docs/architecture.svg)
@@ -169,7 +184,8 @@ if any gets through. Run the seed job first.
 - `web/`: dashboard in plain JavaScript, with the logo (`logo.svg`) and a four-county version for the browser tab (`favicon.svg`); `web/map.js` draws the map on a 2D canvas (no WebGL, no map library)
 - `tools/clickthrough.py`: headless-browser walk through the demo path, saves screenshots. It needs Playwright, which
   is not in `requirements.txt`: `pip install playwright && playwright install chromium`
-- `docs/`: the architecture diagram and the script that draws it; `demo/`: scripts that build the narrated demo video
+- `tools/screenshots.py`: retakes the README screenshots (needs Playwright)
+- `docs/`: the screenshots, the architecture diagram and the script that draws it; `demo/`: scripts that build the narrated demo video
 
 ## License and data
 
