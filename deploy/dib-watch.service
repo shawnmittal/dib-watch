@@ -5,8 +5,10 @@ After=network-online.target
 [Service]
 # Change the two paths below to where the repository is cloned. 127.0.0.1 serves this machine only; put a TLS proxy
 # in front (and set DIB_COOKIE_SECURE=1 in .env) before serving a network, because sign-in sends a password.
+# --proxy-headers believes X-Forwarded-For from this machine only, so the proxy must run here and must overwrite that
+# header; the sign-in limits and the audit log use the address it gives. The shutdown limit ends open dashboards.
 WorkingDirectory=%h/Documents/dib-watch
-ExecStart=%h/Documents/dib-watch/.venv/bin/uvicorn dibwatch.app:app --host 127.0.0.1 --port 8600
+ExecStart=%h/Documents/dib-watch/.venv/bin/uvicorn dibwatch.app:app --host 127.0.0.1 --port 8600 --proxy-headers --no-server-header --timeout-graceful-shutdown 10
 Restart=on-failure
 RestartSec=5
 

@@ -6,8 +6,11 @@ failed sign-ins for a made-up username in the audit log, so point it at a test i
 
 Usage:  DIB_URL=http://127.0.0.1:8611 DIB_TEST_ADMIN=admin DIB_TEST_PASSWORD=<one-time> DIB_TEST_NEW_PASSWORD=<new> python tools/auth_test.py
 If the admin's password was already changed, give the current one in both variables.
+To test the idle limit, start the server with a short one (DIB_SESSION_IDLE_HOURS=0.025 is 90 seconds; a session
+notes activity at most once a minute, so not shorter) and give the same number of seconds here as
+DIB_TEST_IDLE_SECONDS. That part takes that long to run and is skipped without it.
 """
-import http.cookiejar, json, os, secrets, sys, urllib.error, urllib.request
+import http.cookiejar, json, os, secrets, sys, threading, time, urllib.error, urllib.request
 
 B = os.environ.get("DIB_URL", "http://127.0.0.1:8611")
 ADMIN, PW, NEW = os.environ.get("DIB_TEST_ADMIN", "admin"), os.environ["DIB_TEST_PASSWORD"], os.environ["DIB_TEST_NEW_PASSWORD"]
@@ -55,6 +58,8 @@ check("no inline script allowed by the policy", "script-src 'self'" in (h.get("C
 check("API answers are not cached", anon.call("GET", "/api/me")[2].get("Cache-Control"), "no-store")
 check("oversized request refused", anon.call("POST", "/api/login", b"{" + b" " * 70000 + b"}", {"Content-Type": "application/json"})[0], 413)
 check("sign-in from another site refused", anon.call("POST", "/api/login", {"username": ADMIN, "password": PW}, {"Origin": "https://evil.example"})[0], 403)
+for origin in ("null", "evil.example", "file://", "https://"): check(f"sign-in with Origin '{origin}' refused", anon.call("POST", "/api/login", {"username": ADMIN, "password": PW}, {"Origin": origin})[0], 403)
+check("a refused request carries the security headers too", bool(anon.call("POST", "/api/login", b"{" + b" " * 70000 + b"}", {"Content-Type": "application/json"})[2].get("Content-Security-Policy")), True)
 check("wrong password refused", anon.call("POST", "/api/login", {"username": ADMIN, "password": "not-the-password"})[0], 401)
 check("unknown user refused the same way", anon.call("POST", "/api/login", {"username": "nobody-here", "password": "not-the-password"})[0], 401)
 
@@ -72,6 +77,8 @@ if me.get("must_change"):
 check("data is served after that", admin.call("GET", "/api/meta")[0], 200)
 check("change without the CSRF header refused", admin.call("PUT", "/api/prefs", {"sector": "ships"}, token=False)[0], 403)
 check("change from another site refused", admin.call("PUT", "/api/prefs", {"sector": "ships"}, {"Origin": "https://evil.example"})[0], 403)
+check("change with a wrong CSRF token refused", admin.call("PUT", "/api/prefs", {"sector": "ships"}, {"X-CSRF-Token": "x" * 32})[0], 403)
+check("change from a sandboxed frame (Origin null) refused", admin.call("PUT", "/api/prefs", {"sector": "ships"}, {"Origin": "null"})[0], 403)
 check("settings saved", admin.call("PUT", "/api/prefs", {"sector": "ships", "weights": {"concentration": 0.5, "workforce": 0.25, "hazard": 0.25}, "junk": "x" * 100})[1],
       {"weights": {"concentration": 0.5, "workforce": 0.25, "hazard": 0.25}, "sector": "ships"})
 check("settings come back with the account", admin.call("GET", "/api/me")[1]["prefs"].get("sector"), "ships")
@@ -91,6 +98,11 @@ check("no password hash in the account list", any("pw" in u or "prefs" in u for 
 check("admin cannot disable themself", admin.call("PATCH", f"/api/users/{ids[ADMIN]}", {"disabled": True})[0], 400)
 check("admin cannot demote themself", admin.call("PATCH", f"/api/users/{ids[ADMIN]}", {"role": "viewer"})[0], 400)
 check("admin cannot delete themself", admin.call("DELETE", f"/api/users/{ids[ADMIN]}")[0], 400)
+check("admin cannot reset their own password from the accounts page (it would lock them out)", admin.call("POST", f"/api/users/{ids[ADMIN]}/reset")[0], 400)
+check("and is still signed in", admin.call("GET", "/api/users")[0], 200)
+check("a change that changes nothing is refused", admin.call("PATCH", f"/api/users/{ids['t-viewer']}", {"role": None})[0], 400)
+check("disabled must be true or false", admin.call("PATCH", f"/api/users/{ids['t-viewer']}", {"disabled": "false"})[0], 400)
+check("the viewer is still active after those", next(u for u in admin.call("GET", "/api/users")[1]["users"] if u["username"] == "t-viewer")["disabled"], 0)
 
 print("-- viewer")
 viewer = Browser(); vpw = secrets.token_urlsafe(14)
@@ -118,6 +130,19 @@ if s == 200:
         check("the acknowledgement carries the analyst's name", (seen["status"], seen["acked_by"], bool(seen["acked_at"])), ("ACK", "t-analyst", True))
         check("brief is served to a signed-in user", viewer.call("GET", f"/api/brief/{aid}?scope=all")[0], 200)
     check("analyst clears the replay", analyst.call("DELETE", "/api/replay")[0], 200)
+check("acknowledging an alert that does not exist records nothing", analyst.call("POST", "/api/alerts/no-such-alert/ack")[1].get("acknowledged"), False)
+opened = []
+try:
+    for i in range(8):
+        r = analyst.open(urllib.request.Request(B + "/api/stream"), timeout=30); r.readline(); opened.append(r)
+    try: analyst.open(urllib.request.Request(B + "/api/stream"), timeout=30); check("a ninth open alert stream for one account is refused", "opened", 429)
+    except urllib.error.HTTPError as e: check("a ninth open alert stream for one account is refused", e.code, 429)
+finally:
+    for r in opened: r.close()
+for i in range(40):   # the server notices the closed streams within a moment
+    try: r = analyst.open(urllib.request.Request(B + "/api/stream"), timeout=30); r.readline(); r.close(); break
+    except urllib.error.HTTPError: time.sleep(0.5); r = None
+check("after closing them a stream opens again", r is not None, True)
 
 print("-- sessions")
 second = Browser(); second.sign_in("t-analyst", apw)
@@ -139,7 +164,6 @@ check("signed out means signed out", out.call("GET", "/api/me")[0], 401)
 
 print("-- questions")
 if admin.call("GET", "/api/ask/status")[1].get("ok"):   # needs the model; skipped when it is offline
-    import time
     ask = lambda b: b.open(urllib.request.Request(B + "/api/ask", json.dumps({"question": "Which county has the most shipbuilding spend?"}).encode(), {"Content-Type": "application/json", "X-CSRF-Token": b.csrf}, method="POST"), timeout=120)
     r = ask(admin); first = json.loads(r.readline())
     check("a question starts streaming", first.get("t") in ("step", "text"), True)
@@ -158,6 +182,12 @@ else: print("skip the model is offline")
 print("-- throttle")
 t = Browser(); codes = [t.call("POST", "/api/login", {"username": "t-throttle", "password": f"wrong-{i}"})[0] for i in range(6)]
 check("five wrong passwords, then a wait", codes, [401] * 5 + [429])
+burst = []
+def guess(i): burst.append(Browser().call("POST", "/api/login", {"username": "t-burst", "password": f"wrong-{i}"})[0])
+threads = [threading.Thread(target=guess, args=(i,)) for i in range(16)]
+for th in threads: th.start()
+for th in threads: th.join()
+check("sixteen guesses sent at once: five are checked, the rest wait", (burst.count(401), burst.count(429)), (5, 11))
 
 print("-- audit and clean-up")
 log = admin.call("GET", "/api/audit?limit=300")[1]["entries"]
@@ -165,4 +195,16 @@ acts = {e["action"] for e in log}
 check("audit log has the events", {"sign_in", "sign_in_failed", "password_changed", "account_created", "account_changed", "password_reset", "replay_started", "replay_cleared", "alert_acknowledged", "sign_out"} <= acts, True)
 check("audit log holds no password", any(p and p in json.dumps(log) for p in (PW, NEW, vpw, apw, apw2, made["t-viewer"], made["t-analyst"])), False)
 for name in ("t-viewer", "t-analyst"): check(f"admin deletes {name}", admin.call("DELETE", f"/api/users/{ids[name]}")[0], 200)
+print("-- idle limit")
+idle = float(os.environ.get("DIB_TEST_IDLE_SECONDS") or 0)
+if idle:
+    quiet = Browser(); quiet.sign_in(ADMIN, NEW); busy = Browser(); busy.sign_in(ADMIN, NEW)
+    stream = quiet.open(urllib.request.Request(B + "/api/stream"), timeout=120); stream.readline()
+    end = time.time() + idle + 5
+    while time.time() < end:
+        quiet.call("GET", "/api/alerts", headers={"X-Background": "1"}); busy.call("GET", "/api/alerts"); time.sleep(5)
+    check("a session whose page only refreshes itself runs out", quiet.call("GET", "/api/me")[0], 401)
+    check("a session somebody is using stays", busy.call("GET", "/api/me")[0], 200)
+    stream.close(); busy.call("POST", "/api/logout")
+else: print("skip no DIB_TEST_IDLE_SECONDS given")
 print("ALL CHECKS PASSED" if not bad else f"{bad} CHECKS FAILED"); sys.exit(1 if bad else 0)

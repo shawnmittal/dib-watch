@@ -1,13 +1,14 @@
 {
- "title": "This is Dib Watch. It shows where America's defense manufacturing is concentrated, county by county, and what could disrupt it.",
- "src1": "It is built entirely from public data. Contract spending comes from U S A Spending: about four hundred and forty-six billion dollars of Defense Department work over three fiscal years, across five sectors, placed in the county where the work is done.",
- "src2": "Workforce figures come from Data Commons, which draws on the Bureau of Labor Statistics and the Census. Disaster history comes from FEMA. And weather warnings come live from the National Weather Service, checked every five minutes. An archive at Iowa State University supplies past storms for replay.",
- "src3": "All of it is joined on one key: the county.",
- "conc": "The first question it answers is, where are the single points of failure? Every county gets a risk score for its sector. In armored vehicles, just two counties, York County, Pennsylvania, and Macomb County, Michigan, hold seventy-two percent of the national spend.",
- "county": "Open a county to see who is there. Jackson County, Mississippi, holds a fifth of all shipbuilding spend, and ninety-five percent of that goes to one company. The panel lists the suppliers, the largest contracts, the workforce trend, and the disaster record, each with its source.",
- "live": "The second question is, what is at risk right now? Weather warnings appear as they are issued, with the dollars that sit underneath them.",
- "replay": "To show a bad day, the system can replay a real one. This is Hurricane Zeta, from October of twenty twenty, applied to today's spending. Fifteen billion dollars of work sits under a hurricane warning, most of it in that same county.",
- "ask1": "And finally, you can just ask. A language model running on local hardware answers in plain English, using the same data. Here, it is asked where Huntington Ingalls does its work, and whether any of it is under a warning.",
+ "title": "This is Dib Watch. It takes public data feeds that were never built to work together, fuses them, and turns them into alerts an analyst can act on.",
+ "src1": "The example here is the defense industrial base. Contract spending comes from U S A Spending: one point three trillion dollars of Defense Department work over three fiscal years, placed in the county where the work is done.",
+ "src2": "Workforce figures come from Data Commons. Disaster history comes from FEMA. Weather warnings arrive live from the National Weather Service, and news headlines arrive every fifteen minutes from a global news index.",
+ "src3": "Each feed says little by itself. Joined on one key, the county, they answer questions that no single feed can.",
+ "base": "Start with the baseline. Every county gets a risk index built from three of those sources: how concentrated the spending is, how exposed the workforce is, and how often disaster strikes. In shipbuilding, Jackson County, Mississippi, holds a sixth of the national spend, almost all of it with one company.",
+ "live": "Now add a live feed. A weather warning alone is just weather. Joined to spending, it becomes an alert with a dollar figure: this much work, these suppliers, under this warning, right now.",
+ "news": "News is fused the same way. When headlines pile up around a tracked supplier or county, a language model sorts real disruptions from ordinary coverage. The result is a signal, marked unverified, with the spending attached. This one replays a real explosion at a Tennessee explosives plant.",
+ "replay": "Weather can be replayed too. This is Hurricane Zeta, from October of twenty twenty, applied to today's spending. Fifteen billion dollars of shipbuilding sits under a hurricane warning, most of it in Jackson County.",
+ "ask1": "And you can just ask. A language model answers in plain English from the fused data. Here, it is asked where Huntington Ingalls does its work, and whether any of it is under a warning.",
  "ask2": "For counts and totals, the model writes its own database query, and shows it, so the answer can be checked.",
- "close": "Dib Watch is a working prototype, built on public data, with a model that runs on our own hardware."
+ "team": "It is built for a team. Everyone signs in with their own account. When an analyst acknowledges an alert, everyone else sees who did it and when. Admins manage accounts and roles, and an audit log records who did what.",
+ "close": "Dib Watch ships as a container with Kubernetes manifests, built to run in the cloud. Defense is the example. The pattern is data fusion for alerting: join open feeds on a shared key, score them, and raise alerts people can act on."
 }

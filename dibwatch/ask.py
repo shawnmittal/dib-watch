@@ -1,4 +1,4 @@
-"""Question bar. A local model answers plain-English questions by calling tools over the
+"""Question bar. A language model answers plain-English questions by calling tools over the
 prototype's own tables and the hosted Data Commons MCP server. No tool lets the model change data; the one write that
 can follow a question is the app's own first-time fetch of a county's supplier list.
 
@@ -149,16 +149,22 @@ def find_supplier(name):
 def weather_warnings(sector=None):
     cur = [a for a in A.current(scope_of(sector)) if a["kind"] == "weather"]
     sec = {r["fips"]: r["amount"] for r in q("SELECT fips, amount FROM county_spend WHERE sector=? AND amount>0", [sector])} if sector in SECTOR_IDS and sector != "all" else None
-    out = []
+    out = []; under = {}; unacked = {}   # county -> dollars, each county once however many warnings cover it
     for a in cur:
         cos = [c for c in a["counties"] if sec is None or c["fips"] in sec]
         if not cos: continue
+        under.update({c["fips"]: (sec[c["fips"]] if sec else c["total"] or 0) for c in cos})
+        if a["status"] == "OPEN": unacked.update({c["fips"]: under[c["fips"]] for c in cos})
         cos.sort(key=lambda c: -(sec[c["fips"]] if sec else c["total"] or 0))
         out.append({"event": a["event"], "replay_of_past_event": a["is_replay"], "status": a["status"], "until": a["expires"],
                     "monitored_spend_under_warning": usd(sum(sec[c["fips"]] for c in cos) if sec else a["dollars_at_risk"]), "county_count": len(cos),
                     "counties": [{"fips": c["fips"], "county": label(c["name"], c["state"], c["fips"]), "spend": usd(sec[c["fips"]] if sec else c["total"])} for c in cos[:8]]})
-    return {"scope": "all Defense contracts, every industry" if sector == "all" else sector_name(sector) if sec is not None else "the five sectors added up", "warnings": out[:15], "warning_count": len(out),
-            "note": f"Only counties holding at least {usd(C.SPEND_FLOOR)} " + ("of Defense contracts" if sector == "all" else "across the five sectors") + f" are tracked. Dollars are {C.WINDOW_LABEL} obligations in the county, not a damage estimate."}, ["National Weather Service", "USAspending.gov"]
+    return {"scope": "all Defense contracts, every industry" if sector == "all" else sector_name(sector) if sec is not None else "the five sectors added up", "warnings": out[:15], "warning_count": len(out), "warnings_listed": min(15, len(out)),
+            "total_spend_under_any_warning": usd(sum(under.values())), "counties_under_any_warning": len(under),
+            "total_spend_under_unacknowledged_warnings": usd(sum(unacked.values())),
+            "note": f"Only counties holding at least {usd(C.SPEND_FLOOR)} " + ("of Defense contracts" if sector == "all" else "across the five sectors") + f" are tracked. Dollars are {C.WINDOW_LABEL} obligations in the county, not a damage estimate. "
+                    "For a total across warnings use total_spend_under_any_warning, which counts each county once; never add up the warnings yourself, a county can sit under several and the list is cut at 15. "
+                    "The dashboard's own tile shows the unacknowledged figure."}, ["National Weather Service", "USAspending.gov"]
 
 def news_signals():
     out = []
@@ -396,7 +402,7 @@ def answer(question, history=()):
                         if fn.get("arguments"): c["args"] += fn["arguments"]
             except (urllib.error.URLError, OSError, ValueError) as e:
                 url, model, _ = llm_settings()
-                yield {"t": "error", "msg": f"The local model ({model}) did not answer: {str(getattr(e, 'reason', e))[:140]}"}; return
+                yield {"t": "error", "msg": f"The model ({model}) did not answer: {str(getattr(e, 'reason', e))[:140]}"}; return
             if not calls: break
             if content: yield {"t": "reset"}
             order = [calls[i] for i in sorted(calls)]

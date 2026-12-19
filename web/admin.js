@@ -22,7 +22,8 @@ async function load() {
     <td>${esc(u.username)}${u.username === me.username ? " <small>(you)</small>" : ""}</td><td>${esc(u.name)}</td>
     <td><select data-act="role" aria-label="Role of ${esc(u.username)}">${roles.map((r) => `<option ${r === u.role ? "selected" : ""}>${r}</option>`).join("")}</select></td>
     <td>${u.disabled ? "disabled" : u.must_change ? "one-time password not yet changed" : "active"}</td><td class="num">${esc(u.last_login || "never")}</td>
-    <td class="acts"><button data-act="reset">Reset password</button><button data-act="${u.disabled ? "enable" : "disable"}">${u.disabled ? "Enable" : "Disable"}</button><button data-act="delete">Delete</button></td></tr>`).join("");
+    <td class="acts">${u.username === me.username ? `<a href="/login#password">Change password</a>`   // your own account: the server refuses a reset, disable or delete of yourself
+      : `<button data-act="reset">Reset password</button><button data-act="${u.disabled ? "enable" : "disable"}">${u.disabled ? "Enable" : "Disable"}</button><button data-act="delete">Delete</button>`}</td></tr>`).join("");
   const a = await call("/api/audit?limit=200");
   $("#audit").innerHTML = `<tr><th>Time (UTC)</th><th>Account</th><th>Action</th><th>Detail</th><th>Address</th></tr>` + a.entries.map((e) =>
     `<tr><td class="num">${esc(e.at)}</td><td>${esc(e.username)}</td><td>${esc(e.action.replace(/_/g, " "))}</td><td>${esc(e.detail)}</td><td class="num">${esc(e.ip)}</td></tr>`).join("");

@@ -13,4 +13,4 @@ images:
   # Point this at the image you built and pushed, with its tag or digest. Never "latest".
   - name: ghcr.io/shawnmittal/dib-watch
     newName: ghcr.io/shawnmittal/dib-watch
-    newTag: "0.2.0"
+    newTag: "0.2.1"

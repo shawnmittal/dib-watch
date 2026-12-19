@@ -54,51 +54,48 @@
 
 <section class="scene" id="title">
   <div class="center">
-    <div class="eyebrow" data-at="t0">Prototype demonstration</div>
+    <div class="eyebrow" data-at="t0">MVP demonstration</div>
     <div class="word" data-at="t0">DIB<span>-</span>Watch</div>
-    <div class="sub" data-at="t1">Where defense manufacturing is concentrated, county by county</div>
-    <div class="sub2" data-at="t2">and what could disrupt it</div>
+    <div class="sub" data-at="t1">Public data feeds, fused into alerts</div>
+    <div class="sub2" data-at="t2">shown on the defense industrial base</div>
   </div>
 </section>
 
 <section class="scene" id="sources">
-  <div class="head"><div class="eyebrow" data-at="h">The data</div><h1 data-at="h">Built entirely from public sources</h1></div>
+  <div class="head"><div class="eyebrow" data-at="h">The feeds</div><h1 data-at="h">Five public sources, one shared key</h1></div>
   <svg class="wires" viewBox="0 0 1600 900">
     <path data-wire="w1" data-from="s1"/><path data-wire="w2" data-from="s2"/><path data-wire="w3" data-from="s3"/>
-    <path data-wire="w4" data-from="s4"/><path data-wire="w6" data-from="s6"/>
+    <path data-wire="w4" data-from="s4"/><path data-wire="w5" data-from="s5"/>
     <path data-wire="wo" id="wo"/>
   </svg>
   <div class="tiles">
     <div class="tile" data-at="s1"><div class="role">Contract spending</div><div class="name">USAspending.gov</div>
-      <div class="what"><b>$445.8B</b> of Defense Department prime contracts, FY2024 to FY2026, by county of performance</div>
-      <div class="chips" data-at="s1b"><span class="chip">Aerospace</span><span class="chip">Shipbuilding</span><span class="chip">Armored vehicles</span><span class="chip">Munitions</span><span class="chip">Semiconductors</span></div></div>
+      <div class="what"><b>$1.31T</b> of Defense Department prime contracts, FY2024 to FY2026, by county of performance</div></div>
     <div class="tile" data-at="s2"><div class="role">Workforce</div><div class="name">Data Commons</div>
-      <div class="what">Unemployment and labor force from the <b>Bureau of Labor Statistics</b>; population, income and manufacturing jobs from the <b>Census</b></div></div>
+      <div class="what">Labor force and unemployment from the <b>Bureau of Labor Statistics</b>; population, income and manufacturing jobs from the <b>Census</b></div></div>
     <div class="tile" data-at="s3"><div class="role">Disaster history</div><div class="name">FEMA</div>
       <div class="what">Federal disaster declarations for every county since FY2016</div></div>
     <div class="tile" data-at="s4"><div class="role">Live weather warnings</div><div class="name">National Weather Service</div>
       <div class="what">Active warnings, checked <b>every five minutes</b></div></div>
-    <div class="pair">
-      <div class="tile small" data-at="s5"><div class="role">Past storms for replay</div><div class="name">Iowa State University</div><div class="what">Iowa Environmental Mesonet archive</div></div>
-      <div class="tile small" data-at="s6"><div class="role">Map shapes</div><div class="name">US Census Bureau</div><div class="what">County and state boundaries</div></div>
-    </div>
+    <div class="tile" data-at="s5"><div class="role">News headlines</div><div class="name">The GDELT Project</div>
+      <div class="what">A global news index, read <b>every fifteen minutes</b>; signals stay marked unverified</div></div>
   </div>
   <div class="ring" id="ring"></div>
   <div class="key" data-at="k"><div class="cap">One key</div><div class="big">The county</div><div class="lil">3,220 counties, 5-digit code</div></div>
   <div class="outs">
-    <div class="out" data-at="o1">Risk index<small>per county and sector</small></div>
-    <div class="out" data-at="o2">Live alerts<small>with dollars at risk</small></div>
-    <div class="out" data-at="o3">Question bar<small>local language model</small></div>
+    <div class="out" data-at="o1">Risk index<small>a baseline for every county</small></div>
+    <div class="out" data-at="o2">Alerts<small>weather and news, with dollars attached</small></div>
+    <div class="out" data-at="o3">Question bar<small>plain-English answers from the fused data</small></div>
   </div>
 </section>
 
 <section class="scene" id="close">
   <div class="center" style="top:46%">
     <div class="word" data-at="c0" style="font-size:104px">DIB<span>-</span>Watch</div>
-    <div class="sub" data-at="c0">A working prototype</div>
-    <div class="pillrow"><div class="pill" data-at="c1"><b>Public</b> data</div><div class="pill" data-at="c2">A model on <b>our own hardware</b></div><div class="pill" data-at="c3"><b>Running</b> today</div></div>
+    <div class="sub" data-at="c0">Data fusion for alerting</div>
+    <div class="pillrow"><div class="pill" data-at="c1"><b>Container</b> and Kubernetes manifests</div><div class="pill" data-at="c2">Built for the <b>cloud</b></div><div class="pill" data-at="c3"><b>Any feeds</b> that share a key</div></div>
   </div>
-  <div class="credits" data-at="c4">Data: USAspending.gov · Data Commons (BLS, Census) · FEMA OpenFEMA · National Weather Service · Iowa Environmental Mesonet · US Census boundaries<br>
+  <div class="credits" data-at="c4">Data: USAspending.gov · Data Commons (BLS, Census) · FEMA OpenFEMA · National Weather Service · The GDELT Project · Iowa Environmental Mesonet · US Census boundaries<br>
     This product uses the FEMA OpenFEMA API, but is not endorsed by FEMA. Narration voice is synthetic.</div>
 </section>
 

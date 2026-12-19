@@ -3,7 +3,7 @@
 Run:  .venv/bin/uvicorn dibwatch.app:app --host 127.0.0.1 --port 8600
 One process only: it owns the DuckDB file and keeps the alert stream and sign-in throttle in memory.
 """
-import asyncio, collections, contextlib, json, os, threading, time
+import asyncio, collections, contextlib, json, os, signal, threading, time
 from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import urlsplit
 from fastapi import Body, Depends, FastAPI, HTTPException, Query, Request
@@ -11,7 +11,7 @@ from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Str
 from fastapi.staticfiles import StaticFiles
 from starlette.datastructures import MutableHeaders
 from . import alerts as A, ask as Q, auth as U, config as C, news as N, seed, sources as S
-from .db import connect, lockdown, q, tables, w
+from .db import close, connect, lockdown, q, tables, w
 
 C.load_env()
 ready = False
@@ -22,22 +22,35 @@ async def lifespan(_):
     have = {r["table_name"] for r in q("SELECT table_name FROM information_schema.tables")}
     if not seed.SEEDED <= have:   # a seed that never ran, or stopped part way
         raise RuntimeError("No seeded data, or the seed job did not finish. Run: .venv/bin/python -m dibwatch.seed")
-    U.init()
+    U.init(); await asyncio.to_thread(U.nobody)   # the stand-in hash is made now, so the first unknown username takes no longer than any other
     lockdown()
     tasks = [asyncio.create_task(poller()), asyncio.create_task(news_poller())]
+    # The server waits for open responses before it runs the shutdown half of this function, and an alert stream never
+    # ends by itself. So end the streams as soon as the stop signal arrives, then hand the signal on to the server.
+    loop = asyncio.get_running_loop()
+    def ending(previous):
+        def handle(sig, frame):
+            loop.call_soon_threadsafe(broadcast, None)
+            if callable(previous): previous(sig, frame)
+        return handle
+    for sig in (signal.SIGTERM, signal.SIGINT):
+        try: signal.signal(sig, ending(signal.getsignal(sig)))
+        except ValueError: pass   # not the main thread (a test harness): the shutdown limit covers it
     ready = True
     yield
     ready = False
     for t in tasks: t.cancel()
-    for qu in list(clients): qu.put_nowait(None)   # end the open alert streams so the server can stop
-    await asyncio.to_thread(lambda: connect().close())   # writes the DuckDB log into the main file
+    broadcast(None)   # end any alert stream that is still open
+    await asyncio.to_thread(close)   # waits for a write in progress, then writes the DuckDB log into the main file
 app = FastAPI(title="DIB-Watch", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)   # no API explorer: it would be a page anyone could open without signing in
 clients = set()
 poll = {"last": None, "warnings": 0, "error": None, "polls": 0}
 
 def broadcast(msg):
     """Tell every open dashboard to refresh. Call it from the event loop only (the queues are not thread-safe)."""
-    for qu in list(clients): qu.put_nowait(msg)
+    for qu in list(clients):
+        try: qu.put_nowait(msg)
+        except asyncio.QueueFull: pass   # a reader that has stopped reading; its next refresh catches it up
 
 # ---------- who may call what ----------
 def same_site(request: Request):
@@ -45,7 +58,10 @@ def same_site(request: Request):
     from in Origin, and that must be this dashboard. The session cookie is SameSite=Strict and every change also needs
     the CSRF header, so this is the third check, not the only one."""
     origin = request.headers.get("origin")
-    if origin and urlsplit(origin).netloc not in {request.headers.get("host", ""), request.headers.get("x-forwarded-host", "")}:
+    if origin is None: return   # not a browser page: command-line clients send none, and the CSRF header still applies
+    here = {request.headers.get("host", ""), request.headers.get("x-forwarded-host", "")} - {""}
+    o = urlsplit(origin)
+    if o.scheme not in ("http", "https") or not o.netloc or o.netloc not in here:   # "null" (a sandboxed frame) has no host and is refused
         raise HTTPException(403, "Request came from another site.")
 READ = [Depends(U.active)]                                    # any signed-in account
 CHANGE = [Depends(same_site), Depends(U.csrf)]                # added to every route that changes something or spends model time
@@ -83,13 +99,14 @@ class Hardening:
                 if over: msg["status"] = 413   # the framework turns the stopped read into its own error; say what really happened
                 h = MutableHeaders(scope=msg)
                 for k, v in HEADERS.items(): h.setdefault(k, v)
-                if scope["path"].startswith("/api/"): h.setdefault("Cache-Control", "no-store")
+                if scope["path"].startswith("/api/"): h["Cache-Control"] = "no-store"
                 if hsts: h.setdefault("Strict-Transport-Security", "max-age=31536000")
             await send(msg)
         try: await self.inner(scope, body, out)
         except TooLarge:
             if not started:
-                await send({"type": "http.response.start", "status": 413, "headers": [(b"content-type", b"text/plain"), (b"connection", b"close")]})
+                await send({"type": "http.response.start", "status": 413, "headers": [(b"content-type", b"text/plain"), (b"connection", b"close"), (b"cache-control", b"no-store")]
+                            + [(k.lower().encode(), v.encode()) for k, v in HEADERS.items()]})
                 await send({"type": "http.response.body", "body": b"Request too large."})
 app.add_middleware(Hardening)
 
@@ -159,14 +176,14 @@ def user_add(request: Request, body: dict = Body(...), u: dict = Depends(U.activ
 
 @app.patch("/api/users/{user_id}", dependencies=ADMIN)
 def user_change(user_id: int, request: Request, body: dict = Body(...), u: dict = Depends(U.active)):
-    change = {k: body[k] for k in ("role", "disabled", "name") if k in body}
-    if "disabled" in change: change["disabled"] = bool(change["disabled"])
+    change = {k: body[k] for k in ("role", "disabled", "name") if body.get(k) is not None}
+    if not change: raise HTTPException(400, "Nothing to change.")
     out = U.update_user(user_id, u["id"], **change)
     U.audit(u["username"], "account_changed", f"{out['username']}: " + ", ".join(f"{k}={v}" for k, v in change.items()), U.client_ip(request)); return out
 
 @app.post("/api/users/{user_id}/reset", dependencies=ADMIN)
 def user_reset(user_id: int, request: Request, u: dict = Depends(U.active)):
-    name = U.get_user(user_id)["username"]; pw = U.reset_password(user_id)
+    name = U.get_user(user_id)["username"]; pw = U.reset_password(user_id, u["id"])
     U.audit(u["username"], "password_reset", name, U.client_ip(request)); return {"username": name, "one_time_password": pw}
 
 @app.delete("/api/users/{user_id}", dependencies=ADMIN)
@@ -278,6 +295,9 @@ async def ask(request: Request, body: dict = Body(...), u: dict = Depends(U.acti
             for ev in Q.answer(question, history):
                 loop.call_soon_threadsafe(events.put_nowait, ev)
                 if stop.is_set(): break   # the browser went away: stop spending model time
+        except Exception as e:   # never end an answer in silence
+            print(f"ask: {type(e).__name__}: {str(e)[:200]}", flush=True)
+            loop.call_soon_threadsafe(events.put_nowait, {"t": "error", "msg": "The answer stopped on an error on the server. Try again."})
         finally:
             with ASK_LOCK: asking.discard(name)   # only now may this account ask again
             loop.call_soon_threadsafe(events.put_nowait, None)
@@ -297,9 +317,13 @@ def alerts(scope: str = "focus"): return {"alerts": A.current(scope_of(scope)), 
 @app.post("/api/alerts/{alert_id:path}/ack", dependencies=ANALYST)
 async def ack(alert_id: str, request: Request, u: dict = Depends(U.active)):
     # an alert that has ended stays ended, and the first person to acknowledge is the one recorded
-    await asyncio.to_thread(w, "UPDATE alerts SET status='ACK', acked_by=?, acked_at=? WHERE alert_id=? AND status='OPEN'", [u["username"], C.utcnow(), alert_id])
-    await asyncio.to_thread(U.audit, u["username"], "alert_acknowledged", alert_id, U.client_ip(request))
-    broadcast({"type": "refresh", "new": []}); return {"ok": True}
+    def mark():
+        was_open = bool(q("SELECT 1 FROM alerts WHERE alert_id=? AND status='OPEN'", [alert_id]))
+        w("UPDATE alerts SET status='ACK', acked_by=?, acked_at=? WHERE alert_id=? AND status='OPEN'", [u["username"], C.utcnow(), alert_id])
+        return was_open and bool(q("SELECT 1 FROM alerts WHERE alert_id=? AND status='ACK' AND acked_by=?", [alert_id, u["username"]]))
+    mine = await asyncio.to_thread(mark)
+    if mine: await asyncio.to_thread(U.audit, u["username"], "alert_acknowledged", alert_id, U.client_ip(request))   # only an acknowledgement that happened goes in the log
+    broadcast({"type": "refresh", "new": []}); return {"ok": True, "acknowledged": mine}
 
 @app.get("/api/brief/{alert_id:path}", response_class=PlainTextResponse, dependencies=READ)
 def brief(alert_id: str, scope: str = "focus"):
@@ -310,8 +334,8 @@ def brief(alert_id: str, scope: str = "focus"):
 @app.post("/api/replay/{event_id}", dependencies=ANALYST)
 async def replay(event_id: str, request: Request, u: dict = Depends(U.active)):
     try: r = await asyncio.to_thread(A.start_replay, event_id)
-    except (OSError, ValueError) as e:   # a news replay needs the local model to sort its headlines
-        await asyncio.to_thread(A.clear_replay); raise HTTPException(503, f"The replay needs the local model, which did not answer: {str(getattr(e, 'reason', e))[:120]}")
+    except (OSError, ValueError, KeyError, IndexError, TypeError) as e:   # a news replay needs the model to sort its headlines; an odd reply counts as no answer
+        await asyncio.to_thread(A.clear_replay); raise HTTPException(503, f"The replay needs the model, which did not answer: {str(getattr(e, 'reason', e))[:120]}")
     if r is None: raise HTTPException(404, "Unknown replay event")
     await asyncio.to_thread(U.audit, u["username"], "replay_started", event_id, U.client_ip(request))
     r["by"] = u["username"]   # a replay is shared: everyone signed in sees it until someone clears it
@@ -322,10 +346,16 @@ async def replay_clear(request: Request, u: dict = Depends(U.active)):
     await asyncio.to_thread(A.clear_replay); await asyncio.to_thread(U.audit, u["username"], "replay_cleared", "", U.client_ip(request))
     broadcast({"type": "refresh", "new": []}); return {"ok": True}
 
+STREAMS_EACH = 8   # open alert streams per account: a few tabs on a few machines, not hundreds
+streams = collections.Counter()
+
 @app.get("/api/stream")
 async def stream(request: Request, u: dict = Depends(U.active)):
-    qu = asyncio.Queue(); clients.add(qu); token = U.token_of(request)
+    name = u["username"]
+    if streams[name] >= STREAMS_EACH: raise HTTPException(429, "Too many open dashboards for this account. Close some tabs.")
+    token = U.token_of(request)
     async def gen():
+        qu = asyncio.Queue(maxsize=200); clients.add(qu); streams[name] += 1   # counted here, so a stream that never starts is never counted
         try:
             yield "retry: 3000\n\n"
             while True:
@@ -334,9 +364,11 @@ async def stream(request: Request, u: dict = Depends(U.active)):
                     if msg is None: break   # the server is stopping
                     yield f"data: {json.dumps(msg)}\n\n"
                 except asyncio.TimeoutError:
-                    if not await asyncio.to_thread(U.session_user, token): break   # signed out, timed out or disabled since the stream opened
+                    if not await asyncio.to_thread(U.session_user, token, False): break   # signed out, timed out or disabled since the stream opened
                     yield ": keepalive\n\n"
-        finally: clients.discard(qu)
+        finally:
+            clients.discard(qu); streams[name] -= 1
+            if streams[name] <= 0: del streams[name]
     return StreamingResponse(gen(), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 # ---------- pages. They are empty shells: every figure comes from the API, which needs a session ----------

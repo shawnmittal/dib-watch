@@ -67,8 +67,7 @@ def init():
     with con() as c:
         c.execute("PRAGMA journal_mode=WAL"); c.executescript(SCHEMA)
     for f in C.USERS_DB.parent.glob(C.USERS_DB.name + "*"): os.chmod(f, 0o600)
-    run("DELETE FROM sessions WHERE seen < ? OR created < ?", [time.time() - hours("DIB_SESSION_IDLE_HOURS", 12), time.time() - hours("DIB_SESSION_MAX_HOURS", 168)])
-    run("DELETE FROM audit WHERE id <= (SELECT max(id) FROM audit) - ?", [AUDIT_KEEP])
+    prune()
     name, pw = os.environ.get("DIB_ADMIN_USER", "").strip().lower(), os.environ.get("DIB_ADMIN_PASSWORD", "").strip("\r\n")   # a secret made from a file often ends in a newline nobody typed
     if rows("SELECT 1 FROM users LIMIT 1"): return
     if name and pw:
@@ -77,6 +76,11 @@ def init():
         print(f"auth: created the first admin account '{name}'. Its password must be changed at the first sign-in.", flush=True)
     else:
         print("auth: there are no accounts yet. Create the first with:  python -m dibwatch.auth add <username> --role admin", flush=True)
+
+def prune():
+    """Drop sessions that have run out and audit rows past the newest AUDIT_KEEP. Runs at startup, at every sign-in and every 500 audit rows."""
+    run("DELETE FROM sessions WHERE seen < ? OR created < ?", [time.time() - hours("DIB_SESSION_IDLE_HOURS", 12), time.time() - hours("DIB_SESSION_MAX_HOURS", 168)])
+    run("DELETE FROM audit WHERE id <= (SELECT max(id) FROM audit) - ?", [AUDIT_KEEP])
 
 # ---------- passwords ----------
 def b64(b): return base64.b64encode(b).decode()
@@ -111,6 +115,7 @@ def password_problem(pw, username=""):
 def one_time_password(): return secrets.token_urlsafe(12)
 
 # ---------- accounts ----------
+CHANGING = threading.RLock()   # one account change at a time, so two admins acting at once cannot both pass the last-admin check
 PUBLIC = "id, username, name, role, must_change, disabled, created, last_login"
 
 def list_users(): return rows(f"SELECT {PUBLIC} FROM users ORDER BY username")
@@ -135,8 +140,13 @@ def other_admins(user_id):
     return rows("SELECT count(*) n FROM users WHERE role='admin' AND NOT disabled AND id<>?", [user_id])[0]["n"]
 
 def update_user(user_id, actor_id, role=None, disabled=None, name=None):
+    with CHANGING: return _update_user(user_id, actor_id, role, disabled, name)
+
+def _update_user(user_id, actor_id, role, disabled, name):
     u = get_user(user_id)
     if role is not None and role not in ROLES: raise Refused("Unknown role.")
+    if disabled is not None and not isinstance(disabled, bool): raise Refused("disabled must be true or false.")
+    if name is not None and not isinstance(name, str): raise Refused("The name must be text.")
     losing_admin = u["role"] == "admin" and not u["disabled"] and ((role is not None and role != "admin") or disabled)
     if losing_admin and user_id == actor_id: raise Refused("You cannot take away your own admin access. Ask another admin.")
     if losing_admin and not other_admins(user_id): raise Refused("This is the only active admin account.")
@@ -147,17 +157,21 @@ def update_user(user_id, actor_id, role=None, disabled=None, name=None):
         if disabled: run("DELETE FROM sessions WHERE user_id=?", [user_id])
     return get_user(user_id)
 
-def reset_password(user_id):
-    """Give the account a new one-time password and sign it out everywhere."""
-    get_user(user_id); pw = one_time_password()
-    run("UPDATE users SET pw=?, must_change=1 WHERE id=?", [hash_pw(pw), user_id]); run("DELETE FROM sessions WHERE user_id=?", [user_id])
+def reset_password(user_id, actor_id=None):
+    """Give the account a new one-time password and sign it out everywhere. Not for your own account: the reset signs
+    you out before you could read the new password, and the Password page changes your own."""
+    if actor_id is not None and user_id == actor_id: raise Refused("Use the Password link to change your own password.")
+    get_user(user_id); pw = one_time_password(); h = hash_pw(pw)
+    with CHANGING:
+        run("UPDATE users SET pw=?, must_change=1 WHERE id=?", [h, user_id]); run("DELETE FROM sessions WHERE user_id=?", [user_id])
     return pw
 
 def delete_user(user_id, actor_id):
-    u = get_user(user_id)
-    if user_id == actor_id: raise Refused("You cannot delete your own account.")
-    if u["role"] == "admin" and not u["disabled"] and not other_admins(user_id): raise Refused("This is the only active admin account.")
-    run("DELETE FROM sessions WHERE user_id=?", [user_id]); run("DELETE FROM users WHERE id=?", [user_id])
+    with CHANGING:
+        u = get_user(user_id)
+        if user_id == actor_id: raise Refused("You cannot delete your own account.")
+        if u["role"] == "admin" and not u["disabled"] and not other_admins(user_id): raise Refused("This is the only active admin account.")
+        run("DELETE FROM sessions WHERE user_id=?", [user_id]); run("DELETE FROM users WHERE id=?", [user_id])
     return u
 
 def change_password(user, current, new, keep_token):
@@ -187,7 +201,8 @@ def set_prefs(user_id, prefs):
 
 # ---------- audit ----------
 def audit(username, action, detail="", ip=""):
-    run("INSERT INTO audit (at, username, action, detail, ip) VALUES (?,?,?,?,?)", [now(), username, action, str(detail)[:300], ip])
+    n = run("INSERT INTO audit (at, username, action, detail, ip) VALUES (?,?,?,?,?)", [now(), username, action, str(detail)[:300], ip])
+    if n and n % 500 == 0: prune()   # a server that runs for months still keeps the log to its size
 
 def audit_log(limit=200):
     return rows("SELECT at, username, action, detail, ip FROM audit ORDER BY id DESC LIMIT ?", [max(1, min(int(limit), 1000))])
@@ -212,24 +227,35 @@ def sign_in(username, password, ip):
             for k in [k for k in list(FAILS) if not _recent(k)]: del FAILS[k]
         if any(len(_recent(k)) >= FAIL_LIMITS[kind] for kind, k in keys.items()):
             raise Refused(f"Too many failed sign-ins. Wait {FAIL_WINDOW // 60} minutes and try again.", 429)
-    u = rows("SELECT * FROM users WHERE username=?", [username])
-    ok = check_pw(password, u[0]["pw"] if u else nobody()) and bool(u) and not u[0]["disabled"]
-    if not ok:
+        mark = time.time()   # counted as a failure before the slow password check, so a burst of guesses sent at once is held to the same limits
+        for k in keys.values(): FAILS[k].append(mark)
+    def forgive():
         with FAILS_LOCK:
-            for k in keys.values(): FAILS[k].append(time.time())
+            for k in keys.values():
+                if mark in FAILS[k]: FAILS[k].remove(mark)
+    try:
+        u = rows("SELECT * FROM users WHERE username=?", [username])
+        ok = check_pw(password, u[0]["pw"] if u else nobody()) and bool(u) and not u[0]["disabled"]
+    except Exception: forgive(); raise   # too busy to check: not a wrong guess
+    if not ok:
         audit(username[:32], "sign_in_failed", "", ip)
         raise Refused("That username and password do not match an active account.", 401)
+    forgive()
     with FAILS_LOCK: FAILS.pop(keys["pair"], None)
     token = secrets.token_urlsafe(32)
     run("INSERT INTO sessions (token_hash, user_id, csrf, created, seen, ip) VALUES (?,?,?,?,?,?)", [digest(token), u[0]["id"], secrets.token_urlsafe(24), time.time(), time.time(), ip])
+    me = session_user(token)
+    if not me or rows("SELECT pw FROM users WHERE id=?", [u[0]["id"]])[0]["pw"] != u[0]["pw"]:   # disabled, deleted or reset while the password was being checked
+        sign_out(token); raise Refused("That username and password do not match an active account.", 401)
     run("UPDATE users SET last_login=? WHERE id=?", [now(), u[0]["id"]])
-    audit(username, "sign_in", "", ip)
-    return token, session_user(token)
+    audit(username, "sign_in", "", ip); prune()
+    return token, me
 
 def sign_out(token): run("DELETE FROM sessions WHERE token_hash=?", [digest(token)])
 
-def session_user(token):
-    """The account a session token belongs to, or None when the session is unknown, has run out, or the account is disabled."""
+def session_user(token, touch=True):
+    """The account a session token belongs to, or None when the session is unknown, has run out, or the account is disabled.
+    touch=False looks without counting as activity: the idle limit is about what the person does, not what an open page fetches by itself."""
     if not token: return None
     t = time.time()
     r = rows(f"""SELECT u.id, u.username, u.name, u.role, u.must_change, u.prefs, s.csrf, s.seen, s.token_hash FROM sessions s JOIN users u ON u.id = s.user_id
@@ -237,7 +263,8 @@ def session_user(token):
              [digest(token), t - hours("DIB_SESSION_IDLE_HOURS", 12), t - hours("DIB_SESSION_MAX_HOURS", 168)])
     if not r: return None
     u = r[0]
-    if t - u.pop("seen") > 60: run("UPDATE sessions SET seen=? WHERE token_hash=?", [t, u["token_hash"]])
+    if touch and t - u.pop("seen") > 60: run("UPDATE sessions SET seen=? WHERE token_hash=?", [t, u["token_hash"]])
+    u.pop("seen", None)
     del u["token_hash"]
     try: u["prefs"] = json.loads(u["prefs"] or "{}")
     except ValueError: u["prefs"] = {}
@@ -263,8 +290,10 @@ def client_ip(request): return request.client.host if request.client else ""
 
 # ---------- what a route can ask for ----------
 def user(request: Request):
-    """Anyone signed in, including someone who still has to change a one-time password."""
-    u = session_user(token_of(request))
+    """Anyone signed in, including someone who still has to change a one-time password. The alert stream and the
+    refreshes it sets off (marked X-Background by the page) do not keep an unattended session alive."""
+    background = request.url.path == "/api/stream" or request.headers.get("x-background") == "1"
+    u = session_user(token_of(request), touch=not background)
     if not u: raise HTTPException(401, "Sign in first.")
     return u
 
@@ -295,7 +324,7 @@ def main(argv):
         elif cmd == "reset" and len(argv) > 1:
             u = rows("SELECT id FROM users WHERE username=?", [argv[1].lower()])
             if not u: sys.exit("Unknown account.")
-            pw = reset_password(u[0]["id"]); audit("command line", "password_reset", argv[1].lower())
+            pw = reset_password(u[0]["id"]); audit("command line", "password_reset", argv[1].lower())   # no actor: the command line may reset anyone
             print(f"One-time password for {argv[1].lower()}: {pw}")
         elif cmd in ("disable", "enable") and len(argv) > 1:
             u = rows("SELECT id FROM users WHERE username=?", [argv[1].lower()])

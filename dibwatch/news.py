@@ -1,5 +1,5 @@
 """News signals from GDELT. Every 15 minutes the GDELT Project publishes a file listing the news articles it has read,
-each with its headline and the places it mentions. This module keeps two kinds of headline, has the local model sort
+each with its headline and the places it mentions. This module keeps two kinds of headline, has a language model sort
 them, and turns what survives into alerts marked as unverified news.
 
   Supplier rule: the headline names a tracked supplier. The model decides whether it reports a disruption (explosion,
@@ -128,7 +128,7 @@ def store(arts, hits, is_replay=False):
     if hits: w("INSERT OR IGNORE INTO news_hits (url, fips, seen, source, title, title_key, is_replay) VALUES (?,?,?,?,?,?,?)",
                [(h["url"], h["fips"], h["seen"], h["source"], h["title"], h["title_key"], is_replay) for h in hits], many=True)
 
-# ---------- the local model sorts headlines ----------
+# ---------- the model sorts headlines ----------
 def model_json(system, user, max_tokens):
     url, model, key = llm_settings()
     body = {"model": model, "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}], "temperature": 0, "max_tokens": max_tokens, **llm_extra()}
@@ -284,7 +284,7 @@ def cycle(max_files=8):
         if not STATUS["behind"]: new += county_signals(now)
         STATUS["error"] = None
     except (urllib.error.URLError, OSError, ValueError, KeyError) as e:   # headlines wait unsorted until the model is back
-        new = []; STATUS["error"] = f"The local model did not sort the headlines: {str(getattr(e, 'reason', e))[:120]}"
+        new = []; STATUS["error"] = f"The model did not sort the headlines: {str(getattr(e, 'reason', e))[:120]}"
     w("UPDATE alerts SET status = 'ENDED' WHERE kind = 'news' AND NOT is_replay AND status IN ('OPEN','ACK') AND expires < ?", [iso(now)])
     old = now - datetime.timedelta(days=C.NEWS_KEEP_DAYS)
     for table, col in (("news_articles", "seen"), ("news_hits", "seen"), ("news_files", "read_at")): w(f"DELETE FROM {table} WHERE {col} < ?" + ("" if table == "news_files" else " AND NOT is_replay"), [old])
@@ -313,6 +313,6 @@ def replay(ev):
     """Run the stored headlines of a past event through the same sorting and matching, as replay alerts."""
     fix = lambda rows: [dict(r, seen=when(r["seen"]), title_key=" ".join(words(r["title"]))) for r in rows]
     store(fix(ev["articles"]), fix(ev["hits"]), is_replay=True)
-    for k in [k for k in _asked if k[1]]: del _asked[k]   # forget earlier replay answers, keep the live ones
+    for k in [k for k in list(_asked) if k[1]]: _asked.pop(k, None)   # forget earlier replay answers, keep the live ones (the poller thread adds to this dict)
     sort_pending(True); now = when(ev["valid"])
     return supplier_signals(now, True) + county_signals(now, True)

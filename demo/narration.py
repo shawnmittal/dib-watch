@@ -26,7 +26,7 @@ DEFAULT = {"scene": CALM, "temp": 0.6, "seed": 3000, "pitch": None}
 STYLES = {"dib_ref_a": {"scene": LIVELY, "temp": 0.9, "seed": 5000, "pitch": 162}}
 LINES = json.load(open(f"{HERE}/script.json"))
 NUM = set("zero one two three four five six seven eight nine ten twenty thirty forty fifty sixty seventy eighty ninety hundred "
-          "thousand million billion percent and of a fifth u s usa".split())
+          "thousand million billion trillion point dollars percent and of a fifth sixth fifteen u s usa".split())
 words = lambda t: [w for w in re.sub(r"[^a-z0-9' ]+", " ", t.lower().replace("-", " ").replace("dibwatch", "dib watch").replace("usaspending", "u s a spending")).split()]
 plain = lambda t: [w for w in words(t) if w not in NUM and not any(ch.isdigit() for ch in w)]   # numbers are checked by eye in the log
 

@@ -10,12 +10,16 @@ spec:
       app.kubernetes.io/name: dib-watch
   policyTypes: [Ingress, Egress]
   ingress:
-    # Only the ingress controller reaches the app. These are the namespaces the common controllers live in
-    # (k3s keeps Traefik in kube-system); trim the list to the one your cluster uses.
+    # Only the ingress controller's own pods reach the app: ingress-nginx, or Traefik in its own namespace or in
+    # kube-system (where k3s keeps it), each by its standard label. Trim the list to the one your cluster uses, and
+    # change the labels if yours differ. The app believes X-Forwarded-For from whatever gets through here.
     - from:
-        - namespaceSelector:
-            matchExpressions:
-              - {key: kubernetes.io/metadata.name, operator: In, values: [ingress-nginx, traefik, kube-system]}
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: ingress-nginx}}
+          podSelector: {matchLabels: {app.kubernetes.io/name: ingress-nginx}}
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: traefik}}
+          podSelector: {matchLabels: {app.kubernetes.io/name: traefik}}
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}
+          podSelector: {matchLabels: {app.kubernetes.io/name: traefik}}
       ports:
         - {protocol: TCP, port: 8600}
   egress:

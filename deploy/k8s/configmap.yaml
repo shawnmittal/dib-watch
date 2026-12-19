@@ -20,5 +20,7 @@ data:
   # Hours of GDELT news files read on first start so the news rules have a baseline (24 hours is about 450 MB of downloads).
   DIB_NEWS_BACKFILL_HOURS: "24"
   # Proxies whose X-Forwarded-For and X-Forwarded-Proto are believed. The NetworkPolicy lets only the ingress
-  # controller reach the pod, so every caller is that proxy. Narrow this to its address range if you drop the policy.
+  # controller's pods reach the pod, so every caller is that proxy. The controller must replace any X-Forwarded-For a
+  # client sends (ingress-nginx and Traefik do unless told to trust forwarded headers): the sign-in limits and the
+  # audit log use that address. Narrow this to the controller's address range if you can, and always if you drop the policy.
   FORWARDED_ALLOW_IPS: "*"

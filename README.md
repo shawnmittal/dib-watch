@@ -3,11 +3,13 @@
   DIB-Watch
 </h1>
 
-<p align="center">Defense industrial base risk, county by county. An MVP built on public data.</p>
+<p align="center">Public data feeds, fused by county into alerts. The example: defense industrial base risk.</p>
 
-An MVP of the DIB-Watch concept: Defense contract spending by county, joined with workforce
-data, disaster history, live weather warnings and unverified news signals. Every figure is real public data keyed by
-5-digit county FIPS. It runs on one machine or in a Kubernetes cluster, behind a sign-in with three roles.
+DIB-Watch fuses separate public data feeds on one key, the county, and turns them into alerts. This MVP joins Defense
+contract spending with workforce data, disaster history, live weather warnings and unverified news signals. The defense
+industrial base is the example; the same pattern fits other feeds that share a location key. Every figure is real public
+data keyed by 5-digit county FIPS. It ships as a container with Kubernetes manifests, behind a sign-in with three roles,
+and also runs on a single machine.
 
 ## Screenshots
 
@@ -20,18 +22,18 @@ The All DIB view: every Defense prime contract by county, with today's weather w
 | ![Hurricane Zeta replayed over the Gulf Coast in the Shipbuilding view, with warning cards showing the dollars under each](docs/screenshots/replay.jpg) | ![County panel for Jackson County, Mississippi: active warnings, spend, the three parts of the risk index and the supplier list](docs/screenshots/county.jpg) |
 | **Replay.** The real warnings from Hurricane Zeta in 2020, run against today's shipbuilding spend. | **County panel.** How the index is built, who the suppliers are, and what is in effect there. |
 | ![A violet news signal card for an explosion at an explosives plant in Hickman County, Tennessee, marked unverified, with the county outlined on the map](docs/screenshots/news-signal.jpg) | ![The question bar answering which counties hold the most Defense contract work and whether any is under a weather warning, with county names as links](docs/screenshots/question-bar.jpg) |
-| **News signal.** A burst of headlines located in one county, sorted by the local model and marked unverified. | **Question bar.** A local model answers from the dashboard's own data and shows the lookups it made. |
+| **News signal.** A burst of headlines located in one county, sorted by a language model and marked unverified. | **Question bar.** A language model answers from the dashboard's own data and shows the lookups it made. |
 
 `tools/screenshots.py` retakes these from a running dashboard.
 
 ## Architecture
 
-![DIB-Watch architecture: a seed job and two pollers write public data into one DuckDB file, a FastAPI app serves it to a signed-in browser dashboard with accounts held in a separate SQLite file, and a local language model sorts news headlines and answers questions through read-only tools](docs/architecture.svg)
+![DIB-Watch architecture: a seed job and two pollers write public data into one DuckDB file, a FastAPI app serves it to a signed-in browser dashboard with accounts held in a separate SQLite file, and a language model sorts news headlines and answers questions through read-only tools](docs/architecture.svg)
 
 One Python process serves everything. A seed job, run once, pulls spending, workforce and disaster data and scores
 every county. While the app runs, two pollers add live weather warnings and news signals. All of it sits in one DuckDB
 file, joined on the 5-digit county FIPS code, and the dashboard reads it through a small JSON API and a live stream.
-A local language model has two jobs: it sorts news headlines into disruptions and ordinary news, and it answers
+A language model has two jobs: it sorts news headlines into disruptions and ordinary news, and it answers
 questions in the question bar by calling read-only tools. The SQL it writes runs under the guards described below.
 Accounts, sessions and the audit log are in a second file, `data/users.sqlite`, which the model's queries cannot reach.
 `docs/architecture.py` redraws the diagram.
@@ -61,7 +63,8 @@ On its first start the app reads the last 24 hours of GDELT news files, about 45
 so the news rules have a baseline. Set `DIB_NEWS_BACKFILL_HOURS` in the environment to read less.
 
 Sign-in sends a password, so serve the dashboard beyond your own machine only over HTTPS: put a TLS proxy in front and
-set `DIB_COOKIE_SECURE=1`. To keep it running without Kubernetes, install the systemd user unit in `deploy/` and use
+set `DIB_COOKIE_SECURE=1`. The proxy must replace any `X-Forwarded-For` a client sends with the client's real address:
+the sign-in limits and the audit log go by it. To keep it running without Kubernetes, install the systemd user unit in `deploy/` and use
 `systemctl --user restart dib-watch`. Stop the service before rerunning the seed job, because one process owns the
 database.
 
@@ -77,13 +80,13 @@ database.
   spend, and pushes new ones to open browsers. In a sector view that means $25M across the five sectors; in the
   All DIB view it means $25M of Defense contracts of any kind. Every raw response is saved under `data/captures/`.
 - **News signals:** reads the GDELT Project's file of news articles every 15 minutes, keeps headlines that name a
-  tracked supplier or pile up in one monitored county, and has the local model sort disruptions from ordinary news.
+  tracked supplier or pile up in one monitored county, and has a language model sort disruptions from ordinary news.
   What survives is shown as a violet NEWS alert with the headlines linked. These are unverified; see below.
 - **Replay:** runs real warnings from a past storm (Iowa Environmental Mesonet archive) through the same matching
   code, applied to today's spending. One replay is a news event instead: the headlines GDELT published on the day
   of a 2025 explosives plant blast in Tennessee. Replayed alerts are labelled REPLAY everywhere.
 - **Search:** counties, suppliers and contract descriptions.
-- **Question bar:** plain-English questions answered by a local model (Qwen 3.8 27B by default, any model with tool calling works) that calls
+- **Question bar:** plain-English questions answered by a language model (any OpenAI-compatible endpoint with tool calling; built and tested with Qwen 3.8 27B) that calls
   read-only tools over this database (including the open news signals) and the hosted Data Commons MCP server. One tool lets the model write its own
   SQL query for counts, totals and filters; the query is shown under the answer. The answer streams in with the lookups
   it made, its sources, and county names that open the county panel. Follow-up questions keep the last three answers.
@@ -115,13 +118,18 @@ How sign-in works:
 - Passwords are 12 characters or more and are stored as scrypt hashes (64 MiB per hash). Changing a password signs
   out that account's other sessions; a reset or a disable signs it out everywhere at once.
 - A session is a random token in a cookie that scripts cannot read (`HttpOnly`, `SameSite=Strict`, and `Secure` with
-  the `__Host-` prefix over HTTPS). Only its hash is stored. It ends after 12 hours without a request
-  (`DIB_SESSION_IDLE_HOURS`) or a week after sign-in (`DIB_SESSION_MAX_HOURS`).
+  the `__Host-` prefix over HTTPS). Only its hash is stored. It ends after 12 hours without anyone using it
+  (`DIB_SESSION_IDLE_HOURS`; an open dashboard refreshing itself does not count as use) or a week after sign-in
+  (`DIB_SESSION_MAX_HOURS`).
 - Failed sign-ins are counted over 15 minutes: 5 for one username from one address, 20 for a username from anywhere,
-  50 for an address. Past that the answer is "wait".
-- Every request that changes something must carry the session's CSRF token and come from the dashboard's own origin.
+  50 for an address. Past that the answer is "wait". A guess counts from the moment it arrives, so sending many at
+  once gains nothing.
+- Every request that changes something must carry the session's CSRF token, and a browser request must come from
+  the dashboard's own origin (a request with no `Origin` header, as a command-line client sends, is judged by the
+  token alone).
+- An admin cannot disable, demote, delete or reset their own account; the Password page changes your own password.
 - The audit log records sign-ins and failures, password changes, account changes, acknowledgements, replays and the
-  text of each question, with the account, time and address. It keeps the newest 50,000 entries.
+  text of each question, with the account, time and address. It keeps about the newest 50,000 entries.
 
 Accounts can also be managed from a shell with the same data folder, while the app runs:
 
@@ -130,22 +138,26 @@ Accounts can also be managed from a shell with the same data folder, while the a
     python -m dibwatch.auth disable <username>
     python -m dibwatch.auth list
 
-`tools/auth_test.py` checks all of the above against a running test instance: about 100 requests as nobody, a viewer,
-an analyst and an admin.
+`tools/auth_test.py` checks most of the above against a running test instance: about 125 requests as nobody, a
+viewer, an analyst and an admin, including guesses sent at once and, on a server started with a short idle limit, the
+idle limit itself. It does not test the week-long limit, the cookie flags over HTTPS, the size of the audit log or
+the command line.
 
 ## Container and Kubernetes
 
 The image is built on Red Hat's Universal Base Image 10 (Python 3.12). It runs as user 10001 with a read-only root
 file system; everything it writes goes to one volume at `/data`.
 
-    docker build -t registry.example.com/dib-watch:0.2.0 .       # podman works the same
-    docker push registry.example.com/dib-watch:0.2.0
+Each release is published as `ghcr.io/shawnmittal/dib-watch:<version>` (the manifests use `0.2.1`). To build your own:
+
+    docker build -t registry.example.com/dib-watch:0.2.1 .       # podman works the same
+    docker push registry.example.com/dib-watch:0.2.1
 
 To try it on one machine without Kubernetes:
 
     docker run --rm -p 127.0.0.1:8600:8600 -v dibwatch:/data --read-only --tmpfs /tmp --cap-drop ALL \
       -e DC_API_KEY=<key> -e DIB_ADMIN_USER=admin -e DIB_ADMIN_PASSWORD='<12 characters or more, one-time>' \
-      --entrypoint sh registry.example.com/dib-watch:0.2.0 \
+      --entrypoint sh registry.example.com/dib-watch:0.2.1 \
       -c 'python -m dibwatch.seed --if-empty && exec python -m uvicorn dibwatch.app:app --host 0.0.0.0 --port 8600'
 
 For a cluster, the manifests are in `deploy/k8s/`:
@@ -172,7 +184,8 @@ What the manifests set up:
   one-off job reseeds the same volume, because one process at a time may open the database.
 - **Locked-down pod:** non-root, read-only root file system, no capabilities, no service account token, the default
   seccomp profile, memory and CPU limits, and a namespace that enforces the "restricted" pod security standard.
-- **NetworkPolicy:** only the ingress controller reaches the pod. The pod reaches DNS, the public data sources over
+- **NetworkPolicy:** only the ingress controller's own pods reach the pod (ingress-nginx or Traefik, by their standard
+  labels; change them if yours differ). The app believes the client address that controller passes on. The pod reaches DNS, the public data sources over
   HTTPS, and the model server, and nothing else inside your network.
 - **Probes:** `/healthz` and `/readyz` need no sign-in and say only that the process is up and the database opens.
 - **Backups:** the volume holds `dib.duckdb` (can be rebuilt by seeding) and `users.sqlite` (accounts and the audit
@@ -194,11 +207,13 @@ Settings the container reads, beyond the model settings above:
 ## Security scans
 
 The repository, the image and the manifests are scanned with [Trivy](https://trivy.dev). The workflow in
-`.github/workflows/image.yml` runs the same scans on every push and fails on a finding. To run them yourself:
+`.github/workflows/image.yml` runs the same scans on every push. It fails on any finding in the source or the
+manifests, and on any high or critical finding in the image that has a fix; the image's full list is printed either
+way. To run them yourself:
 
     trivy fs --scanners vuln,secret --file-patterns 'pip:requirements\.lock' .
     trivy config --ignorefile .trivyignore .
-    trivy image --scanners vuln,secret,misconfig registry.example.com/dib-watch:0.2.0
+    trivy image --scanners vuln,secret,misconfig registry.example.com/dib-watch:0.2.1
 
 At the last run (Trivy 0.77.0, 2026-12-19) all three were clean: no known vulnerability in the base image or in the 15
 pinned Python packages, no secret, and no misconfiguration in the Dockerfile or the manifests. One check is switched
@@ -273,7 +288,7 @@ Limits to keep in mind:
   list, a state code, and for the county rule a short site name and summary stripped to plain characters), so a
   hostile headline can at most raise a false signal, word its site and summary, or hide a real signal sorted in the
   same batch of 30.
-- If the local model is down, headlines wait unsorted (the panel says how many) and no news alert is raised.
+- If the model is down, headlines wait unsorted (the panel says how many) and no news alert is raised.
 - Supplier lists are held only for the top 25 counties per sector plus counties opened since, so the supplier rule
   knows about 490 names today. The list grows as counties are opened.
 - Location comes from GDELT's automatic tagging and is sometimes wrong.
@@ -289,12 +304,14 @@ The model's SQL runs under five guards, set up in `dibwatch/db.py`:
 1. At startup the app turns off the database engine's file and network access and freezes its settings (`lockdown()`).
    The seed job does not, because it loads tables from files.
 2. Only one statement is accepted, it must be a SELECT, and it may not name the engine's own catalog functions,
-   settings or PRAGMA.
+   settings or PRAGMA, nor the functions that run SQL held in a string (`query()`, `query_table()`), which would let
+   it spell those names in pieces. This check reads the query's text, so it is the weakest of the five; what it
+   protects is the path of the database file, not the data.
 3. It runs inside a read-only transaction that is rolled back.
 4. It is stopped after 6 seconds.
 5. At most 100 rows go back to the model.
 
-`.venv/bin/python tools/guard_test.py` tries about 60 hostile statements (file reads, network reads, writes, setting
+`.venv/bin/python tools/guard_test.py` tries about 70 hostile statements (file reads, network reads, writes, setting
 changes, engine internals that reveal file paths, attempts on the accounts file) against a temporary copy of the
 seeded database and exits non-zero if any gets through. Run the seed job first.
 
@@ -332,7 +349,7 @@ estimates, and a news signal is an unverified headline, not a confirmed event.
 ## Known gaps
 
 - No threshold-rule editor yet.
-- The question bar uses a local model in place of the design's Gemini. A model-written query can be wrong while
+- The question bar has been tested with one model, Qwen 3.8 27B, in place of the design's Gemini. A model-written query can be wrong while
   looking right (a bad join or filter), so the query text is shown under each answer for checking.
 - Supplier and contract tables cover the top 25 counties per sector plus any county opened since, so supplier totals
   from a query are partial. County spend totals are complete.
@@ -342,8 +359,10 @@ estimates, and a news signal is an unverified headline, not a confirmed event.
   restarts. Checking a password is made slow on purpose, so add a request rate limit at your ingress if the sign-in
   page faces the internet.
 - A replay is shared by everyone signed in, so two analysts cannot run different replays at once.
-- The sign-in code has its own test (`tools/auth_test.py`) and the automated scans above. It has not had an
-  independent security review.
+- The sign-in code has its own test (`tools/auth_test.py`) and the automated scans above, and one review by a second
+  AI model, whose findings were checked and fixed. It has not had a security review by a person.
+- A question that is waiting on the model or on a data source when its browser tab closes keeps its place (one of
+  two) until that call returns or times out, up to two minutes.
 - Headlines and contract descriptions are text from outside, and the language model reads them. A crafted headline
   could raise a false news signal, hide a real one sorted in the same batch, or skew an answer in the question bar,
   including the links in it. It cannot change data or reach files, because the model has no tool that does.

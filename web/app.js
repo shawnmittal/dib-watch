@@ -49,7 +49,7 @@ async function init() {
   $("#sectors").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) setSector(b.dataset.id); });
   $("#replaySel").innerHTML = S.meta.replays.map((r) => `<option value="${r.id}">${esc(r.label)} (${r.valid.slice(0, 10)})${r.kind === "news" ? " · news" : ""}</option>`).join("");
   if (!S.meta.replays.length) $("#replayBtn").disabled = true;   // no replay files on this install
-  $("#replayBtn").onclick = async () => {   // a news replay waits on the local model for a few seconds
+  $("#replayBtn").onclick = async () => {   // a news replay waits on the model for a few seconds
     const b = $("#replayBtn"); b.disabled = true; b.textContent = "Loading replay";
     try {
       const r = await send(`/api/replay/${$("#replaySel").value}`, { method: "POST" }), d = await r.json();
@@ -69,8 +69,8 @@ async function init() {
   await loadAlerts();
   if (/^\d{5}$/.test(link.get("county") || "")) openCounty(link.get("county"), true);
   const es = new EventSource("/api/stream");
-  es.onmessage = (e) => { const m = JSON.parse(e.data); if (m.replay) showReplay(m.replay); loadAlerts(m.new || []); };   // a replay started by anyone shows for everyone
-  es.onerror = () => { api("/api/me").catch(() => {}); };   // the server ends the stream when the session does; this sends the browser to sign in
+  es.onmessage = (e) => { const m = JSON.parse(e.data); if (m.replay) showReplay(m.replay); loadAlerts(m.new || [], true); };   // a replay started by anyone shows for everyone
+  es.onerror = () => { api("/api/me", QUIET).catch(() => {}); };   // the server ends the stream when the session does; this sends the browser to sign in
 }
 
 /* ---------- map ---------- */
@@ -150,8 +150,9 @@ function renderWeights() {
 }
 
 /* ---------- alerts ---------- */
-async function loadAlerts(fresh = []) {
-  const asked = scope(), d = await api(`/api/alerts?scope=${asked}`);
+const QUIET = { headers: { "X-Background": "1" } };   // a fetch the page makes by itself: it must not count as the person being active
+async function loadAlerts(fresh = [], quiet = false) {
+  const asked = scope(), d = await api(`/api/alerts?scope=${asked}`, quiet ? QUIET : undefined);
   if (asked !== scope()) return;   // the view changed while this was loading; the newer request will paint
   S.alerts = d.alerts.sort((a, b) => (b.is_replay - a.is_replay) || (b.dollars_at_risk - a.dollars_at_risk)); S.meta.poll = d.poll; S.news = d.news;
   const live = $("#live"), p = d.poll;
@@ -205,7 +206,7 @@ function renderAlerts() {
     : `<div class="empty">No active warnings over ${isAll() ? "counties with Defense work" : "monitored counties"}.${can("analyst") ? " Use <b>Replay real event</b> to run a past storm through the same pipeline." : ""}</div>`;
   const feed = nd.error ? esc(nd.error) : nd.behind ? `Catching up: ${nd.behind} files still to read.`
     : nd.last ? `Read to ${nd.last.slice(11)} · ${nd.read_24h.toLocaleString()} articles in the last 24 hours${nd.waiting ? ` · ${nd.waiting} headlines waiting for the model` : ""}.` : "Waiting for the first file.";
-  $("#newsSummary").innerHTML = `Headlines that name a tracked supplier, or pile up in one monitored county, sorted by the local model.${isAll() ? " News watches the suppliers and counties of the five sectors only." : ""} ${feed}
+  $("#newsSummary").innerHTML = `Headlines that name a tracked supplier, or pile up in one monitored county, sorted by a language model.${isAll() ? " News watches the suppliers and counties of the five sectors only." : ""} ${feed}
     News data: <a href="https://www.gdeltproject.org/" target="_blank" rel="noopener noreferrer">the GDELT Project</a>.`;
   $("#news").innerHTML = nw.length ? nw.map(newsCard).join("")
     : `<div class="empty">No open news signals. A signal clears ${nd.ttl_hours || 36} hours after its last article.${can("analyst") ? " To see one, pick the replay marked news." : ""}</div>`;
@@ -333,7 +334,7 @@ const HINTS = ["Which shipbuilding counties are under a weather warning right no
 function md(src, streaming) {
   if (streaming) src = src.replace(/\[[^\]]*(\]\([^)]*)?$/, "");   // hold back a link that is still arriving
   const inline = (t) => esc(t)
-    .replace(/\[([^\]]+)\]\(county:(\d{5})\)/g, '<a class="co" data-f="$2" tabindex="0">$1</a>')
+    .replace(/\[([^\]]+)\]\(county:(?:\d{5}\s*(?:→|-&gt;)\s*)?(\d{5})\)/g, '<a class="co" data-f="$2" tabindex="0">$1</a>')   // the model sometimes corrects a code in place: 06111→06073
     .replace(/\[([^\]]+)\]\((https:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
     .replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>").replace(/`([^`]+)`/g, "$1");
   const out = []; let list = null, table = null;
@@ -362,8 +363,8 @@ function initAsk() {
   const history = []; let busy = false;
   hints.innerHTML = `<small>Try one of these</small>` + HINTS.map((h) => `<button type="button">${esc(h)}</button>`).join("");
   api("/api/ask/status").then((st) => {
-    $("#askModel").textContent = `Answered by ${st.model}, a model running on local hardware, using this dashboard's data and Data Commons.`;
-    if (!st.ok) { inp.disabled = btn.disabled = true; inp.placeholder = `Question bar offline: the local model is not reachable`; inp.title = st.detail || ""; }
+    $("#askModel").textContent = `Answered by ${st.model}, using this dashboard's data and Data Commons.`;
+    if (!st.ok) { inp.disabled = btn.disabled = true; inp.placeholder = `Question bar offline: the model is not reachable`; inp.title = st.detail || ""; }
   }).catch(() => {});
   inp.addEventListener("focus", () => { if (log.children.length) panel.hidden = false; else if (!inp.value) hints.hidden = false; });
   $("#askHide").onclick = () => { panel.hidden = true; };

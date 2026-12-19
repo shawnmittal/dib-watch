@@ -48,7 +48,8 @@ def lockdown():
 
 # PRAGMA parses as a SELECT even behind a comment, and the engine's own catalog functions and settings give away the
 # path of the database file, so a model-written query may not name any of them.
-INTERNALS = re.compile(r"\b(pragma|pragma_\w+|duckdb_\w+|current_setting)\b", re.I)
+# query() and query_table() run SQL held in a string, which would let a query spell those names in pieces.
+INTERNALS = re.compile(r"\b(pragma|pragma_\w+|duckdb_\w+|current_setting)\b|\b(query|query_table|which_secret|sql_auto_complete)\s*\(", re.I)
 
 def select(sql, max_rows=100, timeout=6):
     """Run one model-written statement. Guards: locked engine, a single SELECT-type statement that names no engine internals, a read-only transaction, a time limit and a row cap."""
@@ -100,6 +101,12 @@ def connect():
         _con = duckdb.connect(str(DB_PATH))
         _con.execute(RUNTIME)
     return _con
+
+def close():
+    """Close the file once no write is in progress, which folds the write-ahead log into it."""
+    global _con
+    with LOCK:
+        if _con is not None: _con.close(); _con = None
 
 def q(sql, params=None):
     """Read query returning a list of dicts."""

@@ -17,7 +17,7 @@ def arrow(pts, col=ACC, label=None, lx=None, ly=None, dash=False, anchor="middle
     o.append(f'<path d="{d}" fill="none" stroke="{col}" stroke-width="1.8" {da} marker-end="url(#h{m})" {ms}/>')
     if label:
         for i, l in enumerate(label.split("\n")): t(lx, ly + 14 * i, l, 11, col, 500, anchor)
-o.append(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img" aria-label="DIB-Watch architecture: a seed job and two pollers write public data into one DuckDB file; a FastAPI app serves it to a signed-in browser dashboard, with accounts and sessions held in a separate SQLite file; a local language model sorts news headlines and answers questions through read-only tools." font-family="Segoe UI, Helvetica Neue, Arial, system-ui, sans-serif">')
+o.append(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img" aria-label="DIB-Watch architecture: a seed job and two pollers write public data into one DuckDB file; a FastAPI app serves it to a signed-in browser dashboard, with accounts and sessions held in a separate SQLite file; a language model sorts news headlines and answers questions through read-only tools." font-family="Segoe UI, Helvetica Neue, Arial, system-ui, sans-serif">')
 o.append("<defs>" + "".join(f'<marker id="h{k}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="{c}"/></marker><marker id="s{k}" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" fill="{c}"/></marker>' for k, c in (("a", ACC), ("r", ALERT), ("n", NEWS), ("w", WARN), ("m", MUTED))) + "</defs>")
 o.append(f'<rect width="{W}" height="{H}" rx="12" fill="{BG}"/>')
 C1, C2, C3, C4 = 24, 330, 640, 910          # column left edges
@@ -33,7 +33,7 @@ box(C1, 512, W1, 68, "Data Commons MCP server", ["any other statistic about a pl
 box(C2, 86, W2, 60, "Seed job", ["totals, suppliers, risk scores"], mono="seed.py")
 box(C2, 204, W2, 68, "Weather poller", ["warning to counties to dollars"], mono="alerts.py", stroke=ALERT)
 box(C2, 296, W2, 68, "News poller", ["two rules pick out headlines"], mono="news.py", stroke=NEWS)
-box(C2, 404, W2, 68, "Local language model", ["any OpenAI-compatible server"], stroke=WARN, fill=PANEL2, tcol="#ffd08a")
+box(C2, 404, W2, 68, "Language model", ["any OpenAI-compatible endpoint"], stroke=WARN, fill=PANEL2, tcol="#ffd08a")
 box(C2, 512, W2, 68, "Question bar", ["nine read-only tools"], mono="ask.py")
 # column 3: database
 box(C3, 52, W3, 404, "DuckDB", [], mono="data/dib.duckdb")
