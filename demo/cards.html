@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>DIB-Watch demo cards</title>
+<style>
+  :root { --bg:#0a0f16; --panel:#101823; --panel2:#152030; --line:#223044; --fg:#e4ebf3; --muted:#8a9bb0; --accent:#4fd1c5; --alert:#ff5a52; --warn:#f0a44b; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 1600px; height: 900px; overflow: hidden; background: var(--bg); color: var(--fg); font: 16px/1.4 "Segoe UI", "Helvetica Neue", Arial, system-ui, sans-serif; }
+  .bg { position: absolute; inset: 0; background: url(build/map-bg.jpg) center/cover; opacity: .22; filter: saturate(.8); }
+  .shade { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 45%, #0a0f1600 0%, #0a0f16cc 62%, #0a0f16 100%); }
+  .scene { position: absolute; inset: 0; display: none; }
+  .scene.on { display: block; }
+  [data-at] { opacity: 0; will-change: opacity, transform; }
+  .eyebrow { font-size: 15px; letter-spacing: .22em; text-transform: uppercase; color: var(--accent); font-weight: 600; }
+
+  /* title and close */
+  .center { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); text-align: center; }
+  .word { font-size: 128px; font-weight: 700; letter-spacing: -.02em; line-height: 1; margin: 18px 0 14px; }
+  .word span { color: var(--accent); }
+  .sub { font-size: 34px; color: var(--fg); font-weight: 400; }
+  .sub2 { font-size: 20px; color: var(--muted); margin-top: 26px; }
+  .pillrow { display: flex; gap: 14px; justify-content: center; margin-top: 44px; }
+  .pill { border: 1px solid var(--line); background: #101823d9; border-radius: 999px; padding: 12px 26px; font-size: 22px; }
+  .pill b { color: var(--accent); font-weight: 600; }
+  .credits { position: absolute; left: 0; right: 0; bottom: 54px; text-align: center; color: var(--muted); font-size: 15px; line-height: 1.7; }
+
+  /* sources */
+  .head { position: absolute; left: 80px; top: 54px; }
+  .head h1 { font-size: 46px; margin: 8px 0 0; font-weight: 650; letter-spacing: -.01em; }
+  .tiles { position: absolute; left: 80px; top: 168px; width: 720px; display: flex; flex-direction: column; gap: 13px; }
+  .tile { background: #101823ee; border: 1px solid var(--line); border-left: 5px solid var(--accent); border-radius: 10px; padding: 11px 20px 12px; }
+  .tile .role { font-size: 13px; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+  .tile .name { font-size: 25px; font-weight: 650; margin: 0 0 2px; }
+  .tile .what { font-size: 17px; color: #c3cedb; }
+  .tile .what b { color: var(--fg); font-weight: 650; }
+  .chips { display: flex; gap: 7px; margin-top: 9px; flex-wrap: wrap; }
+  .chip { border: 1px solid var(--line); background: var(--panel2); border-radius: 6px; padding: 3px 10px; font-size: 15px; color: var(--fg); }
+  .tile.small { padding: 9px 20px 10px; border-left-color: #2f6f86; }
+  .tile.small .name { font-size: 20px; } .tile.small .what { font-size: 15.5px; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 13px; }
+  svg.wires { position: absolute; left: 0; top: 0; width: 1600px; height: 900px; pointer-events: none; }
+  svg.wires path { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linecap: round; opacity: .75; }
+  .key { position: absolute; left: 960px; top: 372px; width: 250px; height: 250px; border-radius: 50%; border: 2px solid var(--accent); background: #0f2a2ef2; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+  .key .big { font-size: 38px; font-weight: 700; } .key .lil { font-size: 17px; color: #bfe9e4; margin-top: 4px; } .key .cap { font-size: 13px; letter-spacing: .16em; text-transform: uppercase; color: var(--accent); margin-bottom: 4px; font-weight: 600; }
+  .ring { position: absolute; left: 960px; top: 372px; width: 250px; height: 250px; border-radius: 50%; border: 3px solid var(--accent); opacity: 0; }
+  .outs { position: absolute; left: 1290px; top: 356px; width: 240px; display: flex; flex-direction: column; gap: 14px; }
+  .out { background: #101823ee; border: 1px solid var(--line); border-radius: 10px; padding: 13px 18px; font-size: 20px; font-weight: 600; }
+  .out small { display: block; font-size: 14.5px; color: var(--muted); font-weight: 400; margin-top: 2px; }
+</style>
+</head>
+<body>
+<div class="bg"></div><div class="shade"></div>
+
+<section class="scene" id="title">
+  <div class="center">
+    <div class="eyebrow" data-at="t0">Prototype demonstration</div>
+    <div class="word" data-at="t0">DIB<span>-</span>Watch</div>
+    <div class="sub" data-at="t1">Where defense manufacturing is concentrated, county by county</div>
+    <div class="sub2" data-at="t2">and what could disrupt it</div>
+  </div>
+</section>
+
+<section class="scene" id="sources">
+  <div class="head"><div class="eyebrow" data-at="h">The data</div><h1 data-at="h">Built entirely from public sources</h1></div>
+  <svg class="wires" viewBox="0 0 1600 900">
+    <path data-wire="w1" data-from="s1"/><path data-wire="w2" data-from="s2"/><path data-wire="w3" data-from="s3"/>
+    <path data-wire="w4" data-from="s4"/><path data-wire="w6" data-from="s6"/>
+    <path data-wire="wo" id="wo"/>
+  </svg>
+  <div class="tiles">
+    <div class="tile" data-at="s1"><div class="role">Contract spending</div><div class="name">USAspending.gov</div>
+      <div class="what"><b>$445.8B</b> of Defense Department prime contracts, FY2024 to FY2026, by county of performance</div>
+      <div class="chips" data-at="s1b"><span class="chip">Aerospace</span><span class="chip">Shipbuilding</span><span class="chip">Armored vehicles</span><span class="chip">Munitions</span><span class="chip">Semiconductors</span></div></div>
+    <div class="tile" data-at="s2"><div class="role">Workforce</div><div class="name">Data Commons</div>
+      <div class="what">Unemployment and labor force from the <b>Bureau of Labor Statistics</b>; population, income and manufacturing jobs from the <b>Census</b></div></div>
+    <div class="tile" data-at="s3"><div class="role">Disaster history</div><div class="name">FEMA</div>
+      <div class="what">Federal disaster declarations for every county since FY2016</div></div>
+    <div class="tile" data-at="s4"><div class="role">Live weather warnings</div><div class="name">National Weather Service</div>
+      <div class="what">Active warnings, checked <b>every five minutes</b></div></div>
+    <div class="pair">
+      <div class="tile small" data-at="s5"><div class="role">Past storms for replay</div><div class="name">Iowa State University</div><div class="what">Iowa Environmental Mesonet archive</div></div>
+      <div class="tile small" data-at="s6"><div class="role">Map shapes</div><div class="name">US Census Bureau</div><div class="what">County and state boundaries</div></div>
+    </div>
+  </div>
+  <div class="ring" id="ring"></div>
+  <div class="key" data-at="k"><div class="cap">One key</div><div class="big">The county</div><div class="lil">3,220 counties, 5-digit code</div></div>
+  <div class="outs">
+    <div class="out" data-at="o1">Risk index<small>per county and sector</small></div>
+    <div class="out" data-at="o2">Live alerts<small>with dollars at risk</small></div>
+    <div class="out" data-at="o3">Question bar<small>local language model</small></div>
+  </div>
+</section>
+
+<section class="scene" id="close">
+  <div class="center" style="top:46%">
+    <div class="word" data-at="c0" style="font-size:104px">DIB<span>-</span>Watch</div>
+    <div class="sub" data-at="c0">A working prototype</div>
+    <div class="pillrow"><div class="pill" data-at="c1"><b>Public</b> data</div><div class="pill" data-at="c2">A model on <b>our own hardware</b></div><div class="pill" data-at="c3"><b>Running</b> today</div></div>
+  </div>
+  <div class="credits" data-at="c4">Data: USAspending.gov · Data Commons (BLS, Census) · FEMA OpenFEMA · National Weather Service · Iowa Environmental Mesonet · US Census boundaries<br>
+    This product uses the FEMA OpenFEMA API, but is not endorsed by FEMA. Narration voice is synthetic.</div>
+</section>
+
+<script>
+/* Every animation is a pure function of time, so the recorder can step it frame by frame. */
+window.CUES = {};
+const ease = (x) => x <= 0 ? 0 : x >= 1 ? 1 : 1 - Math.pow(1 - x, 3);
+function show(id) {
+  document.querySelectorAll(".scene").forEach((s) => s.classList.toggle("on", s.id === id));
+  if (id !== "sources") return;
+  // wires run from each tile's edge to the key circle, wherever the layout put them
+  const k = document.querySelector(".key").getBoundingClientRect(), cx = k.left + k.width / 2, cy = k.top + k.height / 2, r = k.width / 2;
+  document.querySelectorAll("path[data-from]").forEach((p) => {
+    const b = document.querySelector(`[data-at="${p.dataset.from}"]`).getBoundingClientRect();
+    const x0 = b.right, y0 = b.top + b.height / 2;
+    const ang = Math.atan2((y0 - cy) * 0.55, x0 - cx), x1 = cx + (r + 4) * Math.cos(ang), y1 = cy + (r + 4) * Math.sin(ang);
+    p.setAttribute("d", `M${x0} ${y0} C ${x0 + 110} ${y0}, ${x1 - 110} ${y1}, ${x1} ${y1}`);
+  });
+  const o = document.querySelector(".outs").getBoundingClientRect();
+  document.getElementById("wo").setAttribute("d", `M${k.right + 4} ${cy} L ${o.left - 6} ${cy}`);
+}
+function render(t) {
+  let busy = false;
+  document.querySelectorAll(".scene.on [data-at]").forEach((el) => {
+    const at = window.CUES[el.dataset.at]; if (at == null) { el.style.opacity = 0; return; }
+    const x = (t - at) / 0.55, e = ease(x);
+    el.style.opacity = e; if (!el.classList.contains("key")) el.style.transform = `translateY(${(1 - e) * 16}px)`;
+    if (x > 0 && x < 1) busy = true;
+  });
+  document.querySelectorAll(".scene.on [data-wire]").forEach((p) => {
+    const at = window.CUES[p.dataset.wire], len = p.getTotalLength();
+    p.style.strokeDasharray = len; const x = at == null ? 0 : (t - at) / 0.7;
+    p.style.strokeDashoffset = len * (1 - ease(x)); if (x > 0 && x < 1) busy = true;
+  });
+  const ring = document.getElementById("ring"), at = window.CUES.pulse;
+  if (ring && at != null) {
+    const x = ((t - at) % 1.6) / 1.6, on = t >= at && t < at + 4.8;
+    ring.style.opacity = on ? 0.75 * (1 - x) : 0; ring.style.transform = `scale(${1 + 0.32 * x})`; if (on) busy = true;
+  }
+  return busy;
+}
+</script>
+</body>
+</html>

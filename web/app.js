@@ -1,7 +1,7 @@
 /* DIB-Watch prototype dashboard. Plain JavaScript, no build step. */
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-const money = (v) => v == null ? "n/a" : Math.abs(v) >= 1e9 ? `$${(v / 1e9).toFixed(v >= 1e10 ? 1 : 2)}B` : Math.abs(v) >= 1e6 ? `$${(v / 1e6).toFixed(0)}M` : `$${Math.round(v / 1e3)}K`;
+const money = (v) => v == null ? "n/a" : Math.abs(v) >= 1e9 ? `$${(v / 1e9).toFixed(v >= 1e10 ? 1 : 2)}B` : Math.abs(v) >= 1e6 ? `$${(v / 1e6).toFixed(0)}M` : Math.abs(v) >= 1e3 ? `$${Math.round(v / 1e3)}K` : `$${Math.round(v)}`;
 const pct = (v, d = 1) => v == null ? "n/a" : `${(100 * v).toFixed(d)}%`;
 const api = (p, opt) => fetch(p, opt).then((r) => { if (!r.ok) throw new Error(`${p}: ${r.status}`); return r.json(); });
 const LABEL = { concentration: "Concentration", workforce: "Workforce", hazard: "Hazard" };

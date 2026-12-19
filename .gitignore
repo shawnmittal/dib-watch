@@ -5,3 +5,5 @@ data/*.duckdb*
 data/captures/
 web/data/
 *.log
+demo/build/
+demo/*.mp4
