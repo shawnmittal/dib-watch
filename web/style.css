@@ -1,4 +1,4 @@
-:root { --bg:#0a0f16; --panel:#101823; --panel2:#152030; --line:#223044; --fg:#e4ebf3; --muted:#8a9bb0; --accent:#4fd1c5; --alert:#ff5a52; --alertbg:#3a1614; --warn:#f0a44b; --ok:#57c58c; }
+:root { --news:#b99cff; --newsbg:#241a3d; --bg:#0a0f16; --panel:#101823; --panel2:#152030; --line:#223044; --fg:#e4ebf3; --muted:#8a9bb0; --accent:#4fd1c5; --alert:#ff5a52; --alertbg:#3a1614; --warn:#f0a44b; --ok:#57c58c; }
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
 body { background: var(--bg); color: var(--fg); font: 13px/1.45 "Segoe UI", "Helvetica Neue", Arial, system-ui, sans-serif; display: flex; flex-direction: column; overflow: hidden; }
@@ -60,6 +60,14 @@ aside { background: var(--panel); overflow: auto; padding: 12px 14px; display: f
 .alert .act a { color: var(--fg); border: 1px solid var(--line); border-radius: 5px; text-decoration: none; background: var(--panel); }
 .tag { display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: .08em; padding: 1px 6px; border-radius: 3px; background: #3a2a12; color: #ffd08a; margin-right: 6px; vertical-align: 1px; }
 .tag.live { background: var(--alertbg); color: #ffb1ac; }
+.alert.news, .alert.news.is-replay { border-left-color: var(--news); } .alert.news .risk, .alert.news.is-replay .risk { color: var(--news); } .alert.news.ack { border-left-color: var(--muted); }
+.tag.nw { background: var(--newsbg); color: #d6c4ff; } .unv { color: var(--news); margin-left: 6px; }
+.alert .hl a, .alert .hl { color: var(--fg); } .alert .hl a { text-decoration: underline; text-decoration-color: var(--news); } .alert .hl.sm { margin-top: 4px; font-size: 12px; }
+.alert details summary { cursor: pointer; color: var(--muted); } .alert .why { font-size: 11.5px; }
+.sechead.second { margin-top: 12px; } #news { display: flex; flex-direction: column; gap: 8px; } #alerts { display: flex; flex-direction: column; gap: 8px; }
+#newsSummary a { color: var(--muted); } .kpi.wide { grid-column: 1 / -1; } .kpi.nw b { color: var(--news); }
+#rank .nm i.nw { color: var(--news); } #legend .nw { width: 14px; height: 10px; border: 2px solid var(--news); background: #b99cff44; }
+.toast.nw { background: var(--newsbg); border-color: var(--news); color: #e6dcff; }
 .empty { color: var(--muted); border: 1px dashed var(--line); border-radius: 5px; padding: 12px; }
 
 #drawer { position: absolute; top: 0; right: 0; bottom: 0; width: min(520px, 100%); z-index: 20; border-left: 1px solid var(--line); box-shadow: -14px 0 40px #000a; gap: 16px; }

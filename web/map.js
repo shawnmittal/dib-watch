@@ -20,7 +20,7 @@ const MapView = (() => {
   };
 
   let cv, ctx, W = 0, H = 0, dpr = 1, counties = [], states = [], byFips = new Map(), cb = {};
-  let view = { k: 1, x: 0, y: 0 }, scores = new Map(), rings = [], alerts = new Set(), selected = null, pulse = true, ready = false, anim = null;
+  let view = { k: 1, x: 0, y: 0 }, scores = new Map(), rings = [], alerts = new Set(), news = new Set(), selected = null, pulse = true, ready = false, anim = null;
 
   function prep(features, getReg) {
     return features.map((f) => {
@@ -68,6 +68,10 @@ const MapView = (() => {
       ctx.fillStyle = "rgba(255,90,82,0.30)"; ctx.strokeStyle = `rgba(255,90,82,${pulse ? 1 : 0.4})`; ctx.lineWidth = 2 / k;
       for (const f of alerts) { const c = byFips.get(f); if (c) { ctx.fill(c.path); ctx.stroke(c.path); } }
     }
+    if (news.size) {   // news signals: violet, with a ring so a small county still shows at national scale
+      ctx.fillStyle = "rgba(180,140,255,0.38)"; ctx.strokeStyle = `rgba(196,160,255,${pulse ? 1 : 0.45})`; ctx.lineWidth = 2 / k;
+      for (const f of news) { const c = byFips.get(f); if (c) { ctx.fill(c.path); ctx.stroke(c.path); ctx.beginPath(); ctx.arc((c.box[0] + c.box[2]) / 2, (c.box[1] + c.box[3]) / 2, 11 / Math.sqrt(k), 0, 2 * Math.PI); ctx.stroke(); } }
+    }
     ctx.fillStyle = "rgba(255,255,255,0.05)"; ctx.strokeStyle = "rgba(255,255,255,0.8)"; ctx.lineWidth = 1.2 / k;
     for (const r of rings) { ctx.beginPath(); ctx.arc(r.x, r.y, r.r / Math.sqrt(k), 0, 2 * Math.PI); ctx.fill(); ctx.stroke(); }
     const sel = selected && byFips.get(selected);
@@ -110,13 +114,13 @@ const MapView = (() => {
     cv.addEventListener("pointerup", (e) => { const r = cv.getBoundingClientRect(); if (drag && !moved) { const c = hit(e.clientX - r.left, e.clientY - r.top); if (c && cb.click) cb.click(c.p); } drag = null; });
     cv.addEventListener("pointerleave", () => { cb.hover && cb.hover(null); });
     cv.addEventListener("dblclick", (e) => { const r = cv.getBoundingClientRect(); zoomAt(e.clientX - r.left, e.clientY - r.top, 1.8); });
-    setInterval(() => { if (alerts.size) { pulse = !pulse; draw(); } }, 700);
+    setInterval(() => { if (alerts.size || news.size) { pulse = !pulse; draw(); } }, 700);
   }
   function setRings(list) { rings = list.map((s) => { const [x, y] = point(s.lon, s.lat, s.state); return { x, y, r: s.r, src: s }; }); }
   return {
     init,
     setData(scoreMap, ringList) { scores = scoreMap; if (ready) { setRings(ringList); draw(); } else this._pending = [scoreMap, ringList]; },
-    setAlerts(set) { alerts = set; draw(); },
+    setAlerts(set, newsSet) { alerts = set; news = newsSet || new Set(); draw(); },
     setSelected(fips) { selected = fips; draw(); },
     focus(fips) { const c = byFips.get(fips); if (!c) return; const k = Math.max(view.k, c.reg === "main" ? 3.2 : 2), cx = (c.box[0] + c.box[2]) / 2, cy = (c.box[1] + c.box[3]) / 2; glide({ k, x: W * 0.4 - cx * k, y: H / 2 - cy * k }); },
     fitTo(list) {   // zoom to the box around a set of counties

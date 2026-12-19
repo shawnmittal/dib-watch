@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 from fastapi import Body, FastAPI, HTTPException, Query
 from fastapi.responses import HTMLResponse, PlainTextResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
-from . import alerts as A, ask as Q, config as C, seed, sources as S
+from . import alerts as A, ask as Q, config as C, news as N, seed, sources as S
 from .db import connect, lockdown, q, w
 
 C.load_env()
@@ -30,13 +30,22 @@ async def poller():
             poll["error"] = str(e)[:200]; broadcast({"type": "refresh", "new": []})
         await asyncio.sleep(C.POLL_SECONDS)
 
+async def news_poller():
+    while True:
+        try:
+            new = await asyncio.to_thread(N.cycle)
+            if new: broadcast({"type": "refresh", "new": new})
+        except Exception as e:  # GDELT unreachable or a bad file: say so and try again
+            N.STATUS["error"] = f"News feed error: {str(e)[:160]}"
+        await asyncio.sleep(2 if N.STATUS["behind"] else C.NEWS_POLL_SECONDS)
+
 @app.on_event("startup")
 async def startup():
     connect()
     if not q("SELECT 1 FROM information_schema.tables WHERE table_name='county_spend'"):
         raise RuntimeError("No seeded data. Run: .venv/bin/python -m dibwatch.seed")
     lockdown()
-    asyncio.create_task(poller())
+    asyncio.create_task(poller()); asyncio.create_task(news_poller())
 
 def meta_dict():
     m = {r["key"]: r["value"] for r in q("SELECT * FROM meta")}
@@ -44,7 +53,7 @@ def meta_dict():
     replays = []
     for ev in C.REPLAY_EVENTS:
         p = C.REPLAY / f"{ev['id']}.json"
-        if p.exists(): replays.append({"id": ev["id"], "label": ev["label"], "valid": ev["valid"]})
+        if p.exists(): replays.append({"id": ev["id"], "label": ev["label"], "valid": ev["valid"], "kind": ev.get("kind", "weather")})
     return {"sectors": [dict(s, total=tot.get(s["id"], {}).get("total"), counties=tot.get(s["id"], {}).get("n")) for s in C.SECTORS],
             "window": C.WINDOW_LABEL, "weights": C.WEIGHTS, "spend_floor": C.SPEND_FLOOR, "seeded_at": m.get("seeded_at"), "fema_note": m.get("fema_note"),
             "replays": replays, "poll": poll, "poll_seconds": C.POLL_SECONDS,
@@ -114,7 +123,7 @@ def ask(body: dict = Body(...)):
     return StreamingResponse(gen(), media_type="application/x-ndjson", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 @app.get("/api/alerts")
-def alerts(): return {"alerts": A.current(), "poll": poll}
+def alerts(): return {"alerts": A.current(), "poll": poll, "news": N.status()}
 
 @app.post("/api/alerts/{alert_id:path}/ack")
 def ack(alert_id: str):
@@ -128,7 +137,9 @@ def brief(alert_id: str):
 
 @app.post("/api/replay/{event_id}")
 async def replay(event_id: str):
-    r = await asyncio.to_thread(A.start_replay, event_id)
+    try: r = await asyncio.to_thread(A.start_replay, event_id)
+    except (OSError, ValueError) as e:   # a news replay needs the local model to sort its headlines
+        await asyncio.to_thread(A.clear_replay); raise HTTPException(503, f"The replay needs the local model, which did not answer: {str(getattr(e, 'reason', e))[:120]}")
     if r is None: raise HTTPException(404, "Unknown replay event")
     broadcast({"type": "refresh", "new": r["new"], "replay": {"label": r["label"], "valid": r["valid"]}}); return r
 

@@ -135,6 +135,11 @@ def replay():
     for r in q("SELECT fips, state, lon, lat FROM counties"): cents[r["state"]].append((r["fips"], r["lon"], r["lat"]))
     C.REPLAY.mkdir(parents=True, exist_ok=True)
     for ev in C.REPLAY_EVENTS:
+        if ev.get("kind") == "news":   # headlines from the GDELT archive instead of weather warnings
+            from . import news
+            out = news.build_replay(ev)
+            (C.REPLAY / f"{ev['id']}.json").write_text(json.dumps(out, indent=0))
+            log(f"  replay {ev['id']}: {out['read']} articles read, kept {len(out['articles'])} naming a supplier and {len(out['hits'])} incident headlines in monitored counties"); continue
         groups = {}
         for f in S.iem_events(ev["valid"]).get("features", []):
             p = f["properties"]; ugc = p.get("ugc") or ""

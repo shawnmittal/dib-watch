@@ -1,0 +1,3219 @@
+{
+"id": "blast-2025",
+"kind": "news",
+"label": "Explosives plant blast, Tennessee",
+"valid": "2025-10-10T18:00:00Z",
+"source": "The GDELT Project, Global Knowledge Graph archive",
+"read": 29687,
+"articles": [
+{
+"url": "https://www.navaltoday.com/2025/10/10/rolls-royce-inks-deal-with-global-tech-giant-to-boost-digital-engineering/",
+"seen": "2025-10-10T14:15Z",
+"source": "navaltoday.com",
+"title": "Rolls-Royce inks deal with global tech giant to boost digital engineering",
+"supplier": "Rolls-Royce",
+"fips": [],
+"states": []
+},
+{
+"url": "https://www.spacewar.com/reports/Raytheon_and_Anduril_achieve_breakthrough_test_in_advanced_rocket_propulsion_999.html",
+"seen": "2025-10-10T14:45Z",
+"source": "spacewar.com",
+"title": "Raytheon and Anduril achieve breakthrough test in advanced rocket propulsion",
+"supplier": "RTX / Raytheon",
+"fips": [
+"06037"
+],
+"states": [
+"CA"
+]
+},
+{
+"url": "https://www.spacewar.com/reports/Raytheon_and_Anduril_achieve_breakthrough_test_in_advanced_rocket_propulsion_999.html",
+"seen": "2025-10-10T14:45Z",
+"source": "spacewar.com",
+"title": "Raytheon and Anduril achieve breakthrough test in advanced rocket propulsion",
+"supplier": "Anduril",
+"fips": [
+"06037"
+],
+"states": [
+"CA"
+]
+},
+{
+"url": "https://www.mid-day.com/mumbai/mumbai-news/article/air-india-plane-crash-pilots-grouping-fip-demands-grounding-of-ais-boeing-787s-seeks-checks-of-planes-electrical-systems-23598151",
+"seen": "2025-10-10T14:45Z",
+"source": "mid-day.com",
+"title": "Air India plane crash: Pilots' grouping FIP demands grounding of AI's Boeing 787s; seeks checks of planes' electrical systems",
+"supplier": "Boeing",
+"fips": [],
+"states": []
+},
+{
+"url": "https://biztoc.com/x/a6940b3b6af6a204",
+"seen": "2025-10-10T14:45Z",
+"source": "biztoc.com",
+"title": "Does Kratos Defense & Security Solutions (KTOS) Have Potential for Significant Growth and Margin Expansion?",
+"supplier": "Kratos",
+"fips": [],
+"states": []
+},
+{
+"url": "https://finance.yahoo.com/news/does-kratos-defense-security-solutions-140049875.html",
+"seen": "2025-10-10T15:00Z",
+"source": "yahoo.com",
+"title": "Does Kratos Defense & Security Solutions (KTOS) Have Potential for Significant Growth and Margin Expansion?",
+"supplier": "Kratos",
+"fips": [],
+"states": []
+},
+{
+"url": "https://aninews.in/news/national/general-news/fip-writes-to-moca-urges-grounding-of-air-indias-boeing-787-fleet-over-safety-concerns20251010192902/",
+"seen": "2025-10-10T15:00Z",
+"source": "aninews.in",
+"title": "FIP writes to MoCA, urges grounding of Air India's Boeing 787 fleet over safety concerns",
+"supplier": "Boeing",
+"fips": [],
+"states": []
+},
+{
+"url": "https://www.themarketsdaily.com/2025/10/10/stiles-financial-services-inc-cuts-stock-position-in-rtx-corporation-rtx.html",
+"seen": "2025-10-10T15:00Z",
+"source": "themarketsdaily.com",
+"title": "Stiles Financial Services Inc Cuts Stock Position in RTX Corporation $RTX",
+"supplier": "RTX / Raytheon",
+"fips": [],
+"states": []
+},
+{
+"url": "https://news.webindia123.com/news/Articles/India/20251010/4371154.html",
+"seen": "2025-10-10T15:00Z",
+"source": "webindia123.com",
+"title": "FIP writes to MoCA, urges grounding of Air India's Boeing 787 fleet over safety concerns",
+"supplier": "Boeing",
+"fips": [],
+"states": []
+},
+{
+"url": "https://www.rustourismnews.com/2025/10/10/turkish-airlines-threatens-to-switch-boeing-737-max-order-to-airbus-over-engine-dispute/",
+"seen": "2025-10-10T15:15Z",
+"source": "rustourismnews.com",
+"title": "Turkish Airlines Threatens to Switch Boeing 737 Max Order to Airbus Over Engine Dispute",
+"supplier": "Boeing",
+"fips": [],
+"states": []
+},
+{
+"url": "https://inventorspot.com/blue-origins-new-shepard-rocket-completes-15th-space-tourism-flight-from-texas/",
+"seen": "2025-10-10T15:30Z",
+"source": "inventorspot.com",
+"title": "Blue Origin's New Shepard rocket completes 15th space tourism flight from Texas",
+"supplier": "Blue Origin",
+"fips": [],
+"states": [
+"TX"
+]
+},
+{
+"url": "https://www.hindustantimes.com/india-news/air-india-boeing-787-pilots-body-letter-civil-aviation-ministry-response-federation-of-indian-pilots-101760105746625.html",
+"seen": "2025-10-10T15:45Z",
+"source": "hindustantimes.com",
+"title": "'Ground all Air India Boeing 787': Pilots' body writes to civil aviation ministry",
+"supplier": "Boeing",
+"fips": [],
+"states": []
+},
+{
+"url": "http://www.coloradostar.com/news/278628834/fip-writes-to-moca-urges-grounding-of-air-india-boeing-787-fleet-over-safety-concerns",
+"seen": "2025-10-10T15:45Z",
+"source": "coloradostar.com",
+"title": "FIP writes to MoCA, urges grounding of Air India's Boeing 787 fleet over safety concerns",
+"supplier": "Boeing",
+"fips": [],
+"states": []
+},
+{
+"url": "https://www.insidermonkey.com/blog/does-kratos-defense-security-solutions-ktos-have-potential-for-significant-growth-and-margin-expansion-1625695/",
+"seen": "2025-10-10T16:00Z",
+"source": "insidermonkey.com",
+"title": "Does Kratos Defense & Security Solutions (KTOS) Have Potential for Significant Growth and Margin Expansion?",
+"supplier": "Kratos",
+"fips": [],
+"states": []
+},
+{
+"url": "http://www.greekherald.com/news/278628834/fip-writes-to-moca-urges-grounding-of-air-india-boeing-787-fleet-over-safety-concerns",
+"seen": "2025-10-10T16:00Z",
+"source": "greekherald.com",
+"title": "FIP writes to MoCA, urges grounding of Air India's Boeing 787 fleet over safety concerns",
+"supplier": "Boeing",
+"fips": [],
+"states": []
+},
+{
+"url": "https://www.dailypolitical.com/2025/10/10/verde-servicos-internacionais-s-a-sells-11396-shares-of-the-boeing-company-ba.html",
+"seen": "2025-10-10T16:00Z",
+"source": "dailypolitical.com",
+"title": "Verde Servicos Internacionais S.A. Sells 11,396 Shares of The Boeing Company $BA",
+"supplier": "Boeing",
+"fips": [],
+"states": []
+},
+{
+"url": "http://www.calcuttanews.net/news/278628834/fip-writes-to-moca-urges-grounding-of-air-india-boeing-787-fleet-over-safety-concerns",
+"seen": "2025-10-10T16:00Z",
+"source": "calcuttanews.net",
+"title": "FIP writes to MoCA, urges grounding of Air India's Boeing 787 fleet over safety concerns",
+"supplier": "Boeing",
+"fips": [],
+"states": []
+},
+{
+"url": "https://www.tickerreport.com/banking-finance/13189950/blair-william-co-il-grows-stock-holdings-in-ge-aerospace-ge.html",
+"seen": "2025-10-10T16:00Z",
+"source": "tickerreport.com",
+"title": "Blair William & Co. IL Grows Stock Holdings in GE Aerospace $GE",
+"supplier": "GE Aerospace",
+"fips": [],
+"states": []
+},
+{
+"url": "https://indianexpress.com/article/business/aviation/pilots-body-fip-air-india-boeing-787s-checks-snag-incidents-10299800/",
+"seen": "2025-10-10T16:00Z",
+"source": "indianexpress.com",
+"title": "Pilots' body FIP demands grounding, electrical system checks of all Air India Boeing 787s after 2 snag incidents in less than a week | Business News",
+"supplier": "Boeing",
+"fips": [],
+"states": []
+},
+{
+"url": "https://www.tickerreport.com/banking-finance/13189958/sax-wealth-advisors-llc-sells-103-shares-of-the-boeing-company-ba.html",
+"seen": "2025-10-10T16:00Z",
+"source": "tickerreport.com",
+"title": "Sax Wealth Advisors LLC Sells 103 Shares of The Boeing Company $BA",
+"supplier": "Boeing",
+"fips": [],
+"states": []
+},
+{
+"url": "https://www.indiablooms.com/finance/rolls-royce-offers-to-help-indian-navy-design-nations-first-electric-warship-as-uk-carrier-docks-in-mumbai/details",
+"seen": "2025-10-10T16:00Z",
+"source": "indiablooms.com",
+"title": "Rolls-Royce offers to help Indian Navy design nation's first electric warship as UK carrier docks in Mumbai | Indiablooms",
+"supplier": "Rolls-Royce",
+"fips": [],
+"states": []
+},
+{
+"url": "https://www.dailypolitical.com/2025/10/10/ge-aerospace-ge-shares-acquired-by-blair-william-co-il.html",
+"seen": "2025-10-10T16:00Z",
+"source": "dailypolitical.com",
+"title": "GE Aerospace $GE Shares Acquired by Blair William & Co. IL",
+"supplier": "GE Aerospace",
+"fips": [],
+"states": []
+},
+{
+"url": "https://biztoc.com/x/1eb79c726c034724",
+"seen": "2025-10-10T16:15Z",
+"source": "biztoc.com",
+"title": "$100 Invested In Lockheed Martin 20 Years Ago Would Be Worth This Much Today",
+"supplier": "Lockheed Martin",
+"fips": [],
+"states": []
+},
+{
+"url": "http://www.indiagazette.com/news/278628834/fip-writes-to-moca-urges-grounding-of-air-india-boeing-787-fleet-over-safety-concerns",
+"seen": "2025-10-10T16:15Z",
+"source": "indiagazette.com",
+"title": "FIP writes to MoCA, urges grounding of Air India's Boeing 787 fleet over safety concerns",
+"supplier": "Boeing",
+"fips": [],
+"states": []
+},
+{
+"url": "https://www.livemint.com/news/india/ground-of-all-boeing-787-aircraft-of-air-india-pilots-body-writes-to-aviation-ministry-airline-responds-11760109635908.html",
+"seen": "2025-10-10T16:15Z",
+"source": "livemint.com",
+"title": "'Ground all Boeing 787 aircraft of Air India': Pilots' body writes to aviation ministry, airline responds",
+"supplier": "Boeing",
+"fips": [],
+"states": []
+},
+{
+"url": "https://www.marketscreener.com/news/ge-aerospace-s-flightpulse-app-soars-to-60-000-pilot-users-ce7d5adbdb89fe23",
+"seen": "2025-10-10T16:30Z",
+"source": "marketscreener.com",
+"title": "GE Aerospace's FlightPulse App Soars to 60,000 Pilot Users",
+"supplier": "GE Aerospace",
+"fips": [],
+"states": []
+},
+{
+"url": "https://en.interfax.com.ua/news/general/1111441.html",
+"seen": "2025-10-10T16:30Z",
+"source": "interfax.com.ua",
+"title": "Polish FM Sikorsky receives honorary doctorate from Lviv University",
+"supplier": "Sikorsky",
+"fips": [],
+"states": []
+},
+{
+"url": "https://www.defensenews.com/land/2025/10/10/anduril-gdls-team-up-on-smarter-battlefield-radar/",
+"seen": "2025-10-10T16:30Z",
+"source": "defensenews.com",
+"title": "Anduril, GDLS team up on smarter battlefield radar",
+"supplier": "Anduril",
+"fips": [],
+"states": []
+},
+{
+"url": "https://www.marketscreener.com/news/tensions-with-china-are-not-ending-anduril-ceo-says-ce7d5adbdb88f324",
+"seen": "2025-10-10T16:45Z",
+"source": "marketscreener.com",
+"title": "Tensions With China Are Not Ending, Anduril CEO Says",
+"supplier": "Anduril",
+"fips": [],
+"states": []
+},
+{
+"url": "http://www.heraldglobe.com/news/278628834/fip-writes-to-moca-urges-grounding-of-air-india-boeing-787-fleet-over-safety-concerns",
+"seen": "2025-10-10T16:45Z",
+"source": "heraldglobe.com",
+"title": "FIP writes to MoCA, urges grounding of Air India's Boeing 787 fleet over safety concerns",
+"supplier": "Boeing",
+"fips": [],
+"states": []
+},
+{
+"url": "https://www.themarketsdaily.com/2025/10/10/3chopt-investment-partners-llc-buys-461-shares-of-lockheed-martin-corporation-lmt.html",
+"seen": "2025-10-10T17:00Z",
+"source": "themarketsdaily.com",
+"title": "3Chopt Investment Partners LLC Buys 461 Shares of Lockheed Martin Corporation $LMT",
+"supplier": "Lockheed Martin",
+"fips": [],
+"states": []
+},
+{
+"url": "https://www.bloomberg.com:443/news/articles/2025-10-10/anduril-ceo-predicts-long-geopolitical-conflict-with-china",
+"seen": "2025-10-10T17:00Z",
+"source": "bloomberg.com",
+"title": "Anduril CEO Schimpf Predicts US Geopolitical Conflict With China",
+"supplier": "Anduril",
+"fips": [],
+"states": []
+},
+{
+"url": "https://www.moneycontrol.com/news/business/companies/fip-writes-to-moca-urges-grounding-of-air-india-s-boeing-787-fleet-over-safety-concerns-13610003.html",
+"seen": "2025-10-10T17:15Z",
+"source": "moneycontrol.com",
+"title": "FIP writes to MoCA, urges grounding of Air India's Boeing 787 fleet over safety concerns",
+"supplier": "Boeing",
+"fips": [],
+"states": []
+},
+{
+"url": "https://www.marketscreener.com/news/china-has-too-much-leverage-over-us-says-anduril-s-luckey-ce7d5adbdb8af525",
+"seen": "2025-10-10T17:15Z",
+"source": "marketscreener.com",
+"title": "China Has Too Much Leverage Over US, Says Anduril's Luckey",
+"supplier": "Anduril",
+"fips": [],
+"states": []
+},
+{
+"url": "https://www.outlookindia.com/national/pilots-urge-grounding-of-air-indias-boeing-787-fleet-amid-safety-concerns",
+"seen": "2025-10-10T17:15Z",
+"source": "outlookindia.com",
+"title": "Pilots Urge Grounding Of Air India's Boeing 787 Fleet Amid Safety Concerns",
+"supplier": "Boeing",
+"fips": [],
+"states": []
+},
+{
+"url": "https://www.newindianexpress.com/nation/2025/Oct/10/pilots-association-demands-grounding-of-all-air-india-boeing-787-flights-cites-repeated-technical-snags",
+"seen": "2025-10-10T17:30Z",
+"source": "newindianexpress.com",
+"title": "Pilot's association demands grounding of all Air India Boeing 787 flights, cites repeated technical snags",
+"supplier": "Boeing",
+"fips": [],
+"states": []
+},
+{
+"url": "https://www.marketscreener.com/news/textron-aviation-enhances-parts-shipment-visibility-with-sensos-smart-labels-technology-ce7d5adbdb8af52c",
+"seen": "2025-10-10T17:30Z",
+"source": "marketscreener.com",
+"title": "Textron Aviation Enhances Parts Shipment Visibility With Sensos Smart Labels Technology",
+"supplier": "Textron",
+"fips": [],
+"states": []
+},
+{
+"url": "https://www.newsx.com/india/federation-of-indian-pilots-fip-urges-k-ram-mohan-naidu-to-ground-air-india-boeing-787-dreamliner-fleet-after-ai-117-ai-154-technical-malfunctions-electrical-system-issues-dgca-safety-audit-89794/",
+"seen": "2025-10-10T17:30Z",
+"source": "newsx.com",
+"title": "Top Pilots' Body Sounds Alarm, Demands Urgent Grounding Of Air India's Boeing 787 Fleet, Here's Why",
+"supplier": "Boeing",
+"fips": [],
+"states": []
+},
+{
+"url": "https://www.themarketsdaily.com/2025/10/10/tectonic-advisors-llc-cuts-holdings-in-honeywell-international-inc-hon.html",
+"seen": "2025-10-10T17:45Z",
+"source": "themarketsdaily.com",
+"title": "Tectonic Advisors LLC Cuts Holdings in Honeywell International Inc. $HON",
+"supplier": "Honeywell",
+"fips": [],
+"states": []
+},
+{
+"url": "https://militaryembedded.com/unmanned/sensors/command-and-control-autonomous-systems-to-be-displayed-at-ausa-by-anduril",
+"seen": "2025-10-10T17:45Z",
+"source": "militaryembedded.com",
+"title": "Command-and-control, autonomous systems to be displayed at AUSA by Anduril",
+"supplier": "Anduril",
+"fips": [
+"11001"
+],
+"states": [
+"DC"
+]
+},
+{
+"url": "http://www.orlandoecho.com/news/278628834/fip-writes-to-moca-urges-grounding-of-air-india-boeing-787-fleet-over-safety-concerns",
+"seen": "2025-10-10T17:45Z",
+"source": "orlandoecho.com",
+"title": "FIP writes to MoCA, urges grounding of Air India's Boeing 787 fleet over safety concerns",
+"supplier": "Boeing",
+"fips": [],
+"states": []
+},
+{
+"url": "https://militaryembedded.com/unmanned/counter-uas/electronic-warfare-system-from-leonardo-drs-wins-dod-counter-uas-competition",
+"seen": "2025-10-10T17:45Z",
+"source": "militaryembedded.com",
+"title": "Electronic warfare system from Leonardo DRS wins DoD counter-UAS competition",
+"supplier": "Leonardo DRS",
+"fips": [],
+"states": [
+"VA"
+]
+},
+{
+"url": "https://www.themarketsdaily.com/2025/10/10/ifp-advisors-inc-acquires-7168-shares-of-honeywell-international-inc-hon.html",
+"seen": "2025-10-10T17:45Z",
+"source": "themarketsdaily.com",
+"title": "IFP Advisors Inc Acquires 7,168 Shares of Honeywell International Inc. $HON",
+"supplier": "Honeywell",
+"fips": [],
+"states": []
+},
+{
+"url": "https://www.tickerreport.com/banking-finance/13189987/honeywell-international-inc-hon-shares-sold-by-optas-llc.html",
+"seen": "2025-10-10T18:00Z",
+"source": "tickerreport.com",
+"title": "Honeywell International Inc. $HON Shares Sold by Optas LLC",
+"supplier": "Honeywell",
+"fips": [],
+"states": []
+},
+{
+"url": "https://www.executivebiz.com/articles/l3harris-vampire-counter-drone-black-wave-maritime",
+"seen": "2025-10-10T18:00Z",
+"source": "executivebiz.com",
+"title": "L3Harris Unveils New Variants of VAMPIRE Counter-Drone Tech",
+"supplier": "L3Harris",
+"fips": [],
+"states": []
+}
+],
+"hits": [
+{
+"url": "https://www.the-messenger.com/news/world/article_e1563389-7e6a-511c-9743-98949d71e83e.html",
+"seen": "2025-10-10T14:15Z",
+"source": "the-messenger.com",
+"title": "A second powerful earthquake strikes off southern Philippines after first one kills at least 6",
+"fips": "15003"
+},
+{
+"url": "http://www.theitem.com/stories/troops-will-miss-paychecks-next-week-without-action-on-the-government-shutdown,434955",
+"seen": "2025-10-10T14:15Z",
+"source": "theitem.com",
+"title": "Troops will miss paychecks next week without action on the government shutdown",
+"fips": "48029"
+},
+{
+"url": "http://www.theitem.com/stories/troops-will-miss-paychecks-next-week-without-action-on-the-government-shutdown,434955",
+"seen": "2025-10-10T14:15Z",
+"source": "theitem.com",
+"title": "Troops will miss paychecks next week without action on the government shutdown",
+"fips": "08041"
+},
+{
+"url": "https://www.indiatimes.com/trending/us-government-shutdown-2025-political-standoff-deepens-as-6-billion-weekly-loss-hits-economy-and-markets-turn-volatile/articleshow/124449764.html",
+"seen": "2025-10-10T14:15Z",
+"source": "indiatimes.com",
+"title": "US government shutdown 2025: Political standoff deepens as $6 billion weekly loss hits economy and markets turn volatile",
+"fips": "17031"
+},
+{
+"url": "http://www.theitem.com/stories/high-tides-raise-flood-risk-in-carolinas-as-tropical-storms-churn-in-atlantic-and-pacific,434957",
+"seen": "2025-10-10T14:15Z",
+"source": "theitem.com",
+"title": "High tides raise flood risk in Carolinas as tropical storms churn in Atlantic and Pacific",
+"fips": "45019"
+},
+{
+"url": "http://www.theitem.com/stories/high-tides-raise-flood-risk-in-carolinas-as-tropical-storms-churn-in-atlantic-and-pacific,434957",
+"seen": "2025-10-10T14:15Z",
+"source": "theitem.com",
+"title": "High tides raise flood risk in Carolinas as tropical storms churn in Atlantic and Pacific",
+"fips": "12086"
+},
+{
+"url": "https://www.wwnytv.com/2025/10/10/fire-breaks-out-an-abandoned-building-watertown/",
+"seen": "2025-10-10T14:15Z",
+"source": "wwnytv.com",
+"title": "Fire breaks out at an abandoned building in Watertown",
+"fips": "36045"
+},
+{
+"url": "https://www.wtkr.com/news/sunrise-brief/ny-ag-indicted-in-virginia-buxton-cleanup-government-shutdown-drags-on-sunrise-brief",
+"seen": "2025-10-10T14:15Z",
+"source": "wtkr.com",
+"title": "NY AG indicted in Virginia, Buxton cleanup, government shutdown drags on",
+"fips": "51710"
+},
+{
+"url": "https://www.eastbaytimes.com/2025/10/10/heres-what-we-are-learning-about-the-man-accused-of-causing-the-palisades-fire/",
+"seen": "2025-10-10T14:15Z",
+"source": "eastbaytimes.com",
+"title": "Palisades fire: Here's what we are learning about the man accused of causing deadly California wildfire",
+"fips": "06037"
+},
+{
+"url": "https://www.eastbaytimes.com/2025/10/10/heres-what-we-are-learning-about-the-man-accused-of-causing-the-palisades-fire/",
+"seen": "2025-10-10T14:15Z",
+"source": "eastbaytimes.com",
+"title": "Palisades fire: Here's what we are learning about the man accused of causing deadly California wildfire",
+"fips": "26081"
+},
+{
+"url": "https://www.thestar.com.my/aseanplus/aseanplus-news/2025/10/10/a-second-powerful-earthquake-strikes-off-the-southern-philippines-after-first-one-kills-at-least-five",
+"seen": "2025-10-10T14:15Z",
+"source": "thestar.com.my",
+"title": "A second powerful earthquake strikes off the southern Philippines after first one kills at least five",
+"fips": "15003"
+},
+{
+"url": "http://www.theitem.com/stories/powerful-earthquake-off-southern-philippines-kills-5-people-causes-damages-and-tsunami-evacuations,434959",
+"seen": "2025-10-10T14:15Z",
+"source": "theitem.com",
+"title": "Powerful earthquake off southern Philippines kills 5 people, causes damages and tsunami evacuations",
+"fips": "15003"
+},
+{
+"url": "https://www.newsday.com/long-island/politics/federal-shutdown-uk6r8q8i",
+"seen": "2025-10-10T14:30Z",
+"source": "newsday.com",
+"title": "As shutdown grinds on, Long Island delegation is meeting with constituents, looking for solutions",
+"fips": "36059"
+},
+{
+"url": "https://www.newsday.com/long-island/politics/federal-shutdown-uk6r8q8i",
+"seen": "2025-10-10T14:30Z",
+"source": "newsday.com",
+"title": "As shutdown grinds on, Long Island delegation is meeting with constituents, looking for solutions",
+"fips": "36103"
+},
+{
+"url": "https://www.whio.com/news/world/two-powerful-quakes/DAOGVREMUU7GLKHNGGOZV6RKQ4/",
+"seen": "2025-10-10T14:30Z",
+"source": "whio.com",
+"title": "Two powerful quakes strike off southern Philippines and kill at least 7",
+"fips": "15003"
+},
+{
+"url": "https://www.mcall.com/2025/10/10/tropical-storms-atlantic-pacific-coasts/",
+"seen": "2025-10-10T14:30Z",
+"source": "mcall.com",
+"title": "High tides raise flood risk in Carolinas as tropical storms churn",
+"fips": "45019"
+},
+{
+"url": "https://www.mcall.com/2025/10/10/tropical-storms-atlantic-pacific-coasts/",
+"seen": "2025-10-10T14:30Z",
+"source": "mcall.com",
+"title": "High tides raise flood risk in Carolinas as tropical storms churn",
+"fips": "12086"
+},
+{
+"url": "https://www.latimes.com/california/newsletter/2025-10-10/the-horror-of-the-january-fires-reared-its-head-this-week-these-essays-make-it-personal",
+"seen": "2025-10-10T14:30Z",
+"source": "latimes.com",
+"title": "The first drafts of L.A.'s fire nightmare are already being written",
+"fips": "06037"
+},
+{
+"url": "https://www.dailybreeze.com/2025/10/10/shutdown-could-delay-27-of-southern-california-home-sales/",
+"seen": "2025-10-10T14:30Z",
+"source": "dailybreeze.com",
+"title": "27% of Southern California home sales at risk of shutdown delay",
+"fips": "06065"
+},
+{
+"url": "https://www.dailybreeze.com/2025/10/10/shutdown-could-delay-27-of-southern-california-home-sales/",
+"seen": "2025-10-10T14:30Z",
+"source": "dailybreeze.com",
+"title": "27% of Southern California home sales at risk of shutdown delay",
+"fips": "06111"
+},
+{
+"url": "https://www.dailybreeze.com/2025/10/10/shutdown-could-delay-27-of-southern-california-home-sales/",
+"seen": "2025-10-10T14:30Z",
+"source": "dailybreeze.com",
+"title": "27% of Southern California home sales at risk of shutdown delay",
+"fips": "06037"
+},
+{
+"url": "https://www.dailybreeze.com/2025/10/10/shutdown-could-delay-27-of-southern-california-home-sales/",
+"seen": "2025-10-10T14:30Z",
+"source": "dailybreeze.com",
+"title": "27% of Southern California home sales at risk of shutdown delay",
+"fips": "06071"
+},
+{
+"url": "https://www.dailybreeze.com/2025/10/10/shutdown-could-delay-27-of-southern-california-home-sales/",
+"seen": "2025-10-10T14:30Z",
+"source": "dailybreeze.com",
+"title": "27% of Southern California home sales at risk of shutdown delay",
+"fips": "06073"
+},
+{
+"url": "https://www.dailybreeze.com/2025/10/10/shutdown-could-delay-27-of-southern-california-home-sales/",
+"seen": "2025-10-10T14:30Z",
+"source": "dailybreeze.com",
+"title": "27% of Southern California home sales at risk of shutdown delay",
+"fips": "06059"
+},
+{
+"url": "https://www.latimes.com/world-nation/story/2025-10-10/troops-will-miss-paychecks-next-week-without-action-on-the-government-shutdown",
+"seen": "2025-10-10T14:30Z",
+"source": "latimes.com",
+"title": "Troops will miss paychecks next week without action on the government shutdown",
+"fips": "48029"
+},
+{
+"url": "https://www.latimes.com/world-nation/story/2025-10-10/troops-will-miss-paychecks-next-week-without-action-on-the-government-shutdown",
+"seen": "2025-10-10T14:30Z",
+"source": "latimes.com",
+"title": "Troops will miss paychecks next week without action on the government shutdown",
+"fips": "08041"
+},
+{
+"url": "https://jg-tc.com/news/local/history/article_f46498d3-f7c9-4008-93b4-647652f244ff.html",
+"seen": "2025-10-10T14:30Z",
+"source": "jg-tc.com",
+"title": "Glancing Back for Oct. 10: Rail car shortage hampers grain delivery",
+"fips": "53033"
+},
+{
+"url": "https://www.keranews.org/news/2025-10-10/what-to-do-if-your-flight-is-delayed-or-canceled-during-the-us-government-shutdown",
+"seen": "2025-10-10T14:30Z",
+"source": "keranews.org",
+"title": "What to do if your flight is delayed or canceled during the US government shutdown",
+"fips": "17031"
+},
+{
+"url": "https://www.keranews.org/news/2025-10-10/what-to-do-if-your-flight-is-delayed-or-canceled-during-the-us-government-shutdown",
+"seen": "2025-10-10T14:30Z",
+"source": "keranews.org",
+"title": "What to do if your flight is delayed or canceled during the US government shutdown",
+"fips": "06085"
+},
+{
+"url": "https://www.keranews.org/news/2025-10-10/what-to-do-if-your-flight-is-delayed-or-canceled-during-the-us-government-shutdown",
+"seen": "2025-10-10T14:30Z",
+"source": "keranews.org",
+"title": "What to do if your flight is delayed or canceled during the US government shutdown",
+"fips": "08031"
+},
+{
+"url": "https://www.baltimoresun.com/2025/10/10/tropical-storms-atlantic-pacific-coasts/",
+"seen": "2025-10-10T14:30Z",
+"source": "baltimoresun.com",
+"title": "High tides raise flood risk in Carolinas as tropical storms churn",
+"fips": "45019"
+},
+{
+"url": "https://www.baltimoresun.com/2025/10/10/tropical-storms-atlantic-pacific-coasts/",
+"seen": "2025-10-10T14:30Z",
+"source": "baltimoresun.com",
+"title": "High tides raise flood risk in Carolinas as tropical storms churn",
+"fips": "12086"
+},
+{
+"url": "https://www.republicanherald.com/2025/10/10/tropical-storms-atlantic-pacific-coasts/",
+"seen": "2025-10-10T14:45Z",
+"source": "republicanherald.com",
+"title": "High tides raise flood risk in Carolinas as tropical storms churn",
+"fips": "45019"
+},
+{
+"url": "https://www.republicanherald.com/2025/10/10/tropical-storms-atlantic-pacific-coasts/",
+"seen": "2025-10-10T14:45Z",
+"source": "republicanherald.com",
+"title": "High tides raise flood risk in Carolinas as tropical storms churn",
+"fips": "12086"
+},
+{
+"url": "https://www.seattletimes.com/business/shutdown-pain-ripples-through-us-economy-with-no-deal-in-sight/",
+"seen": "2025-10-10T14:45Z",
+"source": "seattletimes.com",
+"title": "Shutdown pain ripples through US economy with no deal in sight",
+"fips": "48113"
+},
+{
+"url": "https://www.mlive.com/news/grand-rapids/2025/10/hello-grand-rapids-acrisures-plans-for-400-layoffs-due-to-ai-grabbed-communitys-attention.html",
+"seen": "2025-10-10T14:45Z",
+"source": "mlive.com",
+"title": "Hello, Grand Rapids: Acrisure's plans for 400 layoffs due to AI grabbed community's attention",
+"fips": "26081"
+},
+{
+"url": "https://www.mlive.com/news/grand-rapids/2025/10/hello-grand-rapids-acrisures-plans-for-400-layoffs-due-to-ai-grabbed-communitys-attention.html",
+"seen": "2025-10-10T14:45Z",
+"source": "mlive.com",
+"title": "Hello, Grand Rapids: Acrisure's plans for 400 layoffs due to AI grabbed community's attention",
+"fips": "26163"
+},
+{
+"url": "https://wsvn.com/news/local/broward/13-year-old-boy-dog-dead-after-fire-tears-through-home-in-margate/",
+"seen": "2025-10-10T14:45Z",
+"source": "wsvn.com",
+"title": "13-year-old boy, dog dead after fire tears through home in Margate - WSVN 7News | Miami News, Weather, Sports",
+"fips": "12011"
+},
+{
+"url": "https://www.ksl.com:443/article/51388073/no-one-wins-in-this-moore-addresses-ongoing-shutdown-in-town-hall",
+"seen": "2025-10-10T14:45Z",
+"source": "ksl.com",
+"title": "'No one wins in this': Moore addresses ongoing shutdown in town hall",
+"fips": "49011"
+},
+{
+"url": "https://www.ocregister.com/2025/10/10/tropical-storms-atlantic-pacific-coasts/",
+"seen": "2025-10-10T14:45Z",
+"source": "ocregister.com",
+"title": "High tides raise flood risk in Carolinas as tropical storms churn",
+"fips": "45019"
+},
+{
+"url": "https://www.ocregister.com/2025/10/10/tropical-storms-atlantic-pacific-coasts/",
+"seen": "2025-10-10T14:45Z",
+"source": "ocregister.com",
+"title": "High tides raise flood risk in Carolinas as tropical storms churn",
+"fips": "12086"
+},
+{
+"url": "https://www.ksl.com:443/article/51388040/second-powerful-earthquake-strikes-philippines-after-first-one-kills-at-least-6",
+"seen": "2025-10-10T14:45Z",
+"source": "ksl.com",
+"title": "Second powerful earthquake strikes Philippines after first one kills at least 6",
+"fips": "15003"
+},
+{
+"url": "https://dailycaller.com/2025/10/10/social-media-influencer-aims-to-flood-texas-city-with-melanated-voters/",
+"seen": "2025-10-10T14:45Z",
+"source": "dailycaller.com",
+"title": "How Social Media Influencer Aims To Flood Tiny Republican Texas County With 'Melanated' Voters",
+"fips": "48201"
+},
+{
+"url": "https://dailycaller.com/2025/10/10/social-media-influencer-aims-to-flood-texas-city-with-melanated-voters/",
+"seen": "2025-10-10T14:45Z",
+"source": "dailycaller.com",
+"title": "How Social Media Influencer Aims To Flood Tiny Republican Texas County With 'Melanated' Voters",
+"fips": "18141"
+},
+{
+"url": "https://www.sbsun.com/2025/10/10/shutdown-could-delay-27-of-southern-california-home-sales/",
+"seen": "2025-10-10T14:45Z",
+"source": "sbsun.com",
+"title": "27% of Southern California home sales at risk of shutdown delay",
+"fips": "06065"
+},
+{
+"url": "https://www.sbsun.com/2025/10/10/shutdown-could-delay-27-of-southern-california-home-sales/",
+"seen": "2025-10-10T14:45Z",
+"source": "sbsun.com",
+"title": "27% of Southern California home sales at risk of shutdown delay",
+"fips": "06059"
+},
+{
+"url": "https://www.sbsun.com/2025/10/10/shutdown-could-delay-27-of-southern-california-home-sales/",
+"seen": "2025-10-10T14:45Z",
+"source": "sbsun.com",
+"title": "27% of Southern California home sales at risk of shutdown delay",
+"fips": "06111"
+},
+{
+"url": "https://www.sbsun.com/2025/10/10/shutdown-could-delay-27-of-southern-california-home-sales/",
+"seen": "2025-10-10T14:45Z",
+"source": "sbsun.com",
+"title": "27% of Southern California home sales at risk of shutdown delay",
+"fips": "06037"
+},
+{
+"url": "https://www.sbsun.com/2025/10/10/shutdown-could-delay-27-of-southern-california-home-sales/",
+"seen": "2025-10-10T14:45Z",
+"source": "sbsun.com",
+"title": "27% of Southern California home sales at risk of shutdown delay",
+"fips": "06073"
+},
+{
+"url": "https://www.sbsun.com/2025/10/10/shutdown-could-delay-27-of-southern-california-home-sales/",
+"seen": "2025-10-10T14:45Z",
+"source": "sbsun.com",
+"title": "27% of Southern California home sales at risk of shutdown delay",
+"fips": "06071"
+},
+{
+"url": "https://www.presstelegram.com/2025/10/10/shutdown-could-delay-27-of-southern-california-home-sales/",
+"seen": "2025-10-10T14:45Z",
+"source": "presstelegram.com",
+"title": "27% of Southern California home sales at risk of shutdown delay",
+"fips": "06065"
+},
+{
+"url": "https://www.presstelegram.com/2025/10/10/shutdown-could-delay-27-of-southern-california-home-sales/",
+"seen": "2025-10-10T14:45Z",
+"source": "presstelegram.com",
+"title": "27% of Southern California home sales at risk of shutdown delay",
+"fips": "06059"
+},
+{
+"url": "https://www.presstelegram.com/2025/10/10/shutdown-could-delay-27-of-southern-california-home-sales/",
+"seen": "2025-10-10T14:45Z",
+"source": "presstelegram.com",
+"title": "27% of Southern California home sales at risk of shutdown delay",
+"fips": "06111"
+},
+{
+"url": "https://www.presstelegram.com/2025/10/10/shutdown-could-delay-27-of-southern-california-home-sales/",
+"seen": "2025-10-10T14:45Z",
+"source": "presstelegram.com",
+"title": "27% of Southern California home sales at risk of shutdown delay",
+"fips": "06037"
+},
+{
+"url": "https://www.presstelegram.com/2025/10/10/shutdown-could-delay-27-of-southern-california-home-sales/",
+"seen": "2025-10-10T14:45Z",
+"source": "presstelegram.com",
+"title": "27% of Southern California home sales at risk of shutdown delay",
+"fips": "06073"
+},
+{
+"url": "https://www.presstelegram.com/2025/10/10/shutdown-could-delay-27-of-southern-california-home-sales/",
+"seen": "2025-10-10T14:45Z",
+"source": "presstelegram.com",
+"title": "27% of Southern California home sales at risk of shutdown delay",
+"fips": "06071"
+},
+{
+"url": "https://www.mlive.com/politics/2025/10/how-will-government-shutdown-affect-michigan-airport-flights.html",
+"seen": "2025-10-10T14:45Z",
+"source": "mlive.com",
+"title": "How will government shutdown affect Michigan airport flights?",
+"fips": "42101"
+},
+{
+"url": "https://www.mlive.com/politics/2025/10/how-will-government-shutdown-affect-michigan-airport-flights.html",
+"seen": "2025-10-10T14:45Z",
+"source": "mlive.com",
+"title": "How will government shutdown affect Michigan airport flights?",
+"fips": "26081"
+},
+{
+"url": "https://www.mlive.com/politics/2025/10/how-will-government-shutdown-affect-michigan-airport-flights.html",
+"seen": "2025-10-10T14:45Z",
+"source": "mlive.com",
+"title": "How will government shutdown affect Michigan airport flights?",
+"fips": "48201"
+},
+{
+"url": "https://www.mlive.com/politics/2025/10/how-will-government-shutdown-affect-michigan-airport-flights.html",
+"seen": "2025-10-10T14:45Z",
+"source": "mlive.com",
+"title": "How will government shutdown affect Michigan airport flights?",
+"fips": "34013"
+},
+{
+"url": "https://www.mlive.com/politics/2025/10/how-will-government-shutdown-affect-michigan-airport-flights.html",
+"seen": "2025-10-10T14:45Z",
+"source": "mlive.com",
+"title": "How will government shutdown affect Michigan airport flights?",
+"fips": "17031"
+},
+{
+"url": "https://www.mlive.com/politics/2025/10/how-will-government-shutdown-affect-michigan-airport-flights.html",
+"seen": "2025-10-10T14:45Z",
+"source": "mlive.com",
+"title": "How will government shutdown affect Michigan airport flights?",
+"fips": "25025"
+},
+{
+"url": "https://www.mlive.com/politics/2025/10/how-will-government-shutdown-affect-michigan-airport-flights.html",
+"seen": "2025-10-10T14:45Z",
+"source": "mlive.com",
+"title": "How will government shutdown affect Michigan airport flights?",
+"fips": "48113"
+},
+{
+"url": "https://www.mlive.com/politics/2025/10/how-will-government-shutdown-affect-michigan-airport-flights.html",
+"seen": "2025-10-10T14:45Z",
+"source": "mlive.com",
+"title": "How will government shutdown affect Michigan airport flights?",
+"fips": "06085"
+},
+{
+"url": "https://www.mlive.com/politics/2025/10/how-will-government-shutdown-affect-michigan-airport-flights.html",
+"seen": "2025-10-10T14:45Z",
+"source": "mlive.com",
+"title": "How will government shutdown affect Michigan airport flights?",
+"fips": "08031"
+},
+{
+"url": "https://www.ocregister.com/2025/10/10/shutdown-could-delay-27-of-southern-california-home-sales/",
+"seen": "2025-10-10T14:45Z",
+"source": "ocregister.com",
+"title": "27% of Southern California home sales at risk of shutdown delay",
+"fips": "06065"
+},
+{
+"url": "https://www.ocregister.com/2025/10/10/shutdown-could-delay-27-of-southern-california-home-sales/",
+"seen": "2025-10-10T14:45Z",
+"source": "ocregister.com",
+"title": "27% of Southern California home sales at risk of shutdown delay",
+"fips": "06059"
+},
+{
+"url": "https://www.ocregister.com/2025/10/10/shutdown-could-delay-27-of-southern-california-home-sales/",
+"seen": "2025-10-10T14:45Z",
+"source": "ocregister.com",
+"title": "27% of Southern California home sales at risk of shutdown delay",
+"fips": "06111"
+},
+{
+"url": "https://www.ocregister.com/2025/10/10/shutdown-could-delay-27-of-southern-california-home-sales/",
+"seen": "2025-10-10T14:45Z",
+"source": "ocregister.com",
+"title": "27% of Southern California home sales at risk of shutdown delay",
+"fips": "06037"
+},
+{
+"url": "https://www.ocregister.com/2025/10/10/shutdown-could-delay-27-of-southern-california-home-sales/",
+"seen": "2025-10-10T14:45Z",
+"source": "ocregister.com",
+"title": "27% of Southern California home sales at risk of shutdown delay",
+"fips": "06073"
+},
+{
+"url": "https://www.ocregister.com/2025/10/10/shutdown-could-delay-27-of-southern-california-home-sales/",
+"seen": "2025-10-10T14:45Z",
+"source": "ocregister.com",
+"title": "27% of Southern California home sales at risk of shutdown delay",
+"fips": "06071"
+},
+{
+"url": "https://www.theadvocate.com/baton_rouge/news/hurricane/karen-tropical-storm-subtropical-jerry-hurricane/article_2ed8c261-d7b2-54e8-ac0b-e1f131127f77.html",
+"seen": "2025-10-10T15:00Z",
+"source": "theadvocate.com",
+"title": "Subtropical Storm Karen forms in north Atlantic  | Hurricane Center",
+"fips": "12086"
+},
+{
+"url": "https://kbat.com/ixp/194/p/how-shutdown-hurts-amarillo/",
+"seen": "2025-10-10T15:00Z",
+"source": "kbat.com",
+"title": "Shutdown Hits Amarillo: Aid, WIC, Travel at Risk",
+"fips": "48375"
+},
+{
+"url": "https://www.statesman.com/news/article/att-data-breach-settlement-claim-eligible-21094137.php",
+"seen": "2025-10-10T15:00Z",
+"source": "statesman.com",
+"title": "How to file a claim for AT&T's $177 million data breach settlement",
+"fips": "48113"
+},
+{
+"url": "https://www.sandiegouniontribune.com/2025/10/10/tropical-storms-atlantic-pacific-coasts/",
+"seen": "2025-10-10T15:00Z",
+"source": "sandiegouniontribune.com",
+"title": "High tides raise flood risk in Carolinas as tropical storms churn",
+"fips": "45019"
+},
+{
+"url": "https://www.sandiegouniontribune.com/2025/10/10/tropical-storms-atlantic-pacific-coasts/",
+"seen": "2025-10-10T15:00Z",
+"source": "sandiegouniontribune.com",
+"title": "High tides raise flood risk in Carolinas as tropical storms churn",
+"fips": "12086"
+},
+{
+"url": "https://www.sgvtribune.com/2025/10/10/tropical-storms-atlantic-pacific-coasts/",
+"seen": "2025-10-10T15:00Z",
+"source": "sgvtribune.com",
+"title": "High tides raise flood risk in Carolinas as tropical storms churn",
+"fips": "45019"
+},
+{
+"url": "https://www.sgvtribune.com/2025/10/10/tropical-storms-atlantic-pacific-coasts/",
+"seen": "2025-10-10T15:00Z",
+"source": "sgvtribune.com",
+"title": "High tides raise flood risk in Carolinas as tropical storms churn",
+"fips": "12086"
+},
+{
+"url": "https://www.thetrucker.com/trucking-news/the-nation/high-tides-raise-flood-risk-in-carolinas-as-tropical-storms-churn-in-atlantic-and-pacific",
+"seen": "2025-10-10T15:00Z",
+"source": "thetrucker.com",
+"title": "High tides raise flood risk in Carolinas as tropical storms churn in Atlantic and Pacific",
+"fips": "45019"
+},
+{
+"url": "https://www.thetrucker.com/trucking-news/the-nation/high-tides-raise-flood-risk-in-carolinas-as-tropical-storms-churn-in-atlantic-and-pacific",
+"seen": "2025-10-10T15:00Z",
+"source": "thetrucker.com",
+"title": "High tides raise flood risk in Carolinas as tropical storms churn in Atlantic and Pacific",
+"fips": "12086"
+},
+{
+"url": "https://www.cubaheadlines.com/articles/312648",
+"seen": "2025-10-10T15:15Z",
+"source": "cubaheadlines.com",
+"title": "Tropical Storm Jerry Could Bring Heavy Rain and Flooding to the Eastern Caribbean",
+"fips": "12086"
+},
+{
+"url": "https://www.cbs58.com/news/fema-assistance-tops-80-million-for-local-flood-survivors-with-1-month-left-to-apply",
+"seen": "2025-10-10T15:15Z",
+"source": "cbs58.com",
+"title": "FEMA assistance tops $80 million for local flood survivors with 1 month left to apply",
+"fips": "55079"
+},
+{
+"url": "https://www.naturalnews.com/2025-10-10-pacific-typhoon-to-trigger-snow-flooding-storms-converge.html",
+"seen": "2025-10-10T15:15Z",
+"source": "naturalnews.com",
+"title": "Pacific typhoon set to trigger snow, flooding across western U.S. as multiple storms converge   \u2013 NaturalNews.com",
+"fips": "04013"
+},
+{
+"url": "https://www.marinij.com/2025/10/09/as-tropical-storm-jerry-churns-in-the-atlantic-priscilla-and-a-noreaster-threaten-us-with-flooding/",
+"seen": "2025-10-10T15:15Z",
+"source": "marinij.com",
+"title": "As Tropical Storm Jerry churns in the Atlantic, Priscilla and a nor'easter threaten US with flooding \u2013 Marin Independent Journal",
+"fips": "45019"
+},
+{
+"url": "https://www.marinij.com/2025/10/09/as-tropical-storm-jerry-churns-in-the-atlantic-priscilla-and-a-noreaster-threaten-us-with-flooding/",
+"seen": "2025-10-10T15:15Z",
+"source": "marinij.com",
+"title": "As Tropical Storm Jerry churns in the Atlantic, Priscilla and a nor'easter threaten US with flooding \u2013 Marin Independent Journal",
+"fips": "12086"
+},
+{
+"url": "https://www.southcarolinapublicradio.org/2025-10-10/shut-down-but-not-silenced-federal-workers-find-their-voice",
+"seen": "2025-10-10T15:15Z",
+"source": "southcarolinapublicradio.org",
+"title": "Shut down but not silenced: Federal workers find their voice",
+"fips": "02020"
+},
+{
+"url": "https://www.southcarolinapublicradio.org/2025-10-10/shut-down-but-not-silenced-federal-workers-find-their-voice",
+"seen": "2025-10-10T15:15Z",
+"source": "southcarolinapublicradio.org",
+"title": "Shut down but not silenced: Federal workers find their voice",
+"fips": "24033"
+},
+{
+"url": "https://www.yourlocalguardian.co.uk/news/national/25533453.two-powerful-earthquakes-strike-off-southern-philippines-within-hours/",
+"seen": "2025-10-10T15:15Z",
+"source": "yourlocalguardian.co.uk",
+"title": "Two powerful earthquakes strike off southern Philippines within hours",
+"fips": "15003"
+},
+{
+"url": "https://www.marinij.com/2025/10/09/heres-what-we-are-learning-about-the-man-accused-of-causing-the-palisades-fire/",
+"seen": "2025-10-10T15:15Z",
+"source": "marinij.com",
+"title": "Here's what we are learning about the man accused of causing the Palisades fire \u2013 Marin Independent Journal",
+"fips": "06037"
+},
+{
+"url": "https://www.marinij.com/2025/10/09/heres-what-we-are-learning-about-the-man-accused-of-causing-the-palisades-fire/",
+"seen": "2025-10-10T15:15Z",
+"source": "marinij.com",
+"title": "Here's what we are learning about the man accused of causing the Palisades fire \u2013 Marin Independent Journal",
+"fips": "26081"
+},
+{
+"url": "https://www.capitalgazette.com/2025/10/10/tropical-storms-atlantic-pacific-coasts/",
+"seen": "2025-10-10T15:15Z",
+"source": "capitalgazette.com",
+"title": "High tides raise flood risk in Carolinas as tropical storms churn",
+"fips": "45019"
+},
+{
+"url": "https://www.capitalgazette.com/2025/10/10/tropical-storms-atlantic-pacific-coasts/",
+"seen": "2025-10-10T15:15Z",
+"source": "capitalgazette.com",
+"title": "High tides raise flood risk in Carolinas as tropical storms churn",
+"fips": "12086"
+},
+{
+"url": "https://www.northwalespioneer.co.uk/news/national/25533453.two-powerful-earthquakes-strike-off-southern-philippines-within-hours/",
+"seen": "2025-10-10T15:15Z",
+"source": "northwalespioneer.co.uk",
+"title": "Two powerful earthquakes strike off southern Philippines within hours",
+"fips": "15003"
+},
+{
+"url": "https://www.wknofm.org/politics-npr-news/2025-10-10/shut-down-but-not-silenced-federal-workers-find-their-voice",
+"seen": "2025-10-10T15:15Z",
+"source": "wknofm.org",
+"title": "Shut down but not silenced: Federal workers find their voice",
+"fips": "02020"
+},
+{
+"url": "https://www.wknofm.org/politics-npr-news/2025-10-10/shut-down-but-not-silenced-federal-workers-find-their-voice",
+"seen": "2025-10-10T15:15Z",
+"source": "wknofm.org",
+"title": "Shut down but not silenced: Federal workers find their voice",
+"fips": "24033"
+},
+{
+"url": "https://www.cp24.com/news/world/2025/10/10/two-powerful-quakes-strike-off-southern-philippines-killing-at-least-7-people/",
+"seen": "2025-10-10T15:15Z",
+"source": "cp24.com",
+"title": "Philippines earthquakes today: Tsunami evacuations",
+"fips": "15003"
+},
+{
+"url": "https://www.breakingnews.ie/world/two-powerful-earthquakes-strike-off-southern-philippines-within-hours-1817533.html",
+"seen": "2025-10-10T15:30Z",
+"source": "breakingnews.ie",
+"title": "Two powerful earthquakes strike off southern Philippines within hours",
+"fips": "15003"
+},
+{
+"url": "https://www.yorkpress.co.uk/news/national/25533453.two-powerful-earthquakes-strike-off-southern-philippines-within-hours/",
+"seen": "2025-10-10T15:30Z",
+"source": "yorkpress.co.uk",
+"title": "Two powerful earthquakes strike off southern Philippines within hours",
+"fips": "15003"
+},
+{
+"url": "https://www.sthelensstar.co.uk/news/national/25533453.two-powerful-earthquakes-strike-off-southern-philippines-within-hours/",
+"seen": "2025-10-10T15:30Z",
+"source": "sthelensstar.co.uk",
+"title": "Two powerful earthquakes strike off southern Philippines within hours",
+"fips": "15003"
+},
+{
+"url": "https://www.courant.com/2025/10/10/tropical-storms-atlantic-pacific-coasts/",
+"seen": "2025-10-10T15:30Z",
+"source": "courant.com",
+"title": "High tides raise flood risk in Carolinas as tropical storms churn",
+"fips": "45019"
+},
+{
+"url": "https://www.courant.com/2025/10/10/tropical-storms-atlantic-pacific-coasts/",
+"seen": "2025-10-10T15:30Z",
+"source": "courant.com",
+"title": "High tides raise flood risk in Carolinas as tropical storms churn",
+"fips": "12086"
+},
+{
+"url": "https://www.thetimes-tribune.com/2025/10/10/tropical-storms-atlantic-pacific-coasts/",
+"seen": "2025-10-10T15:30Z",
+"source": "thetimes-tribune.com",
+"title": "High tides raise flood risk in Carolinas as tropical storms churn",
+"fips": "45019"
+},
+{
+"url": "https://www.thetimes-tribune.com/2025/10/10/tropical-storms-atlantic-pacific-coasts/",
+"seen": "2025-10-10T15:30Z",
+"source": "thetimes-tribune.com",
+"title": "High tides raise flood risk in Carolinas as tropical storms churn",
+"fips": "12086"
+},
+{
+"url": "https://www.northwichguardian.co.uk/news/national/25533453.two-powerful-earthquakes-strike-off-southern-philippines-within-hours/",
+"seen": "2025-10-10T15:30Z",
+"source": "northwichguardian.co.uk",
+"title": "Two powerful earthquakes strike off southern Philippines within hours",
+"fips": "15003"
+},
+{
+"url": "https://www.bromsgroveadvertiser.co.uk/news/national/25533453.two-powerful-earthquakes-strike-off-southern-philippines-within-hours/",
+"seen": "2025-10-10T15:30Z",
+"source": "bromsgroveadvertiser.co.uk",
+"title": "Two powerful earthquakes strike off southern Philippines within hours",
+"fips": "15003"
+},
+{
+"url": "https://www.dailycamera.com/2025/10/10/tropical-storms-atlantic-pacific-coasts/",
+"seen": "2025-10-10T15:30Z",
+"source": "dailycamera.com",
+"title": "High tides raise flood risk in Carolinas as tropical storms churn",
+"fips": "45019"
+},
+{
+"url": "https://www.dailycamera.com/2025/10/10/tropical-storms-atlantic-pacific-coasts/",
+"seen": "2025-10-10T15:30Z",
+"source": "dailycamera.com",
+"title": "High tides raise flood risk in Carolinas as tropical storms churn",
+"fips": "12086"
+},
+{
+"url": "https://www.wiltsglosstandard.co.uk/news/national/25533453.two-powerful-earthquakes-strike-off-southern-philippines-within-hours/",
+"seen": "2025-10-10T15:30Z",
+"source": "wiltsglosstandard.co.uk",
+"title": "Two powerful earthquakes strike off southern Philippines within hours",
+"fips": "15003"
+},
+{
+"url": "https://www.gazetteherald.co.uk/news/national/25533453.two-powerful-earthquakes-strike-off-southern-philippines-within-hours/",
+"seen": "2025-10-10T15:30Z",
+"source": "gazetteherald.co.uk",
+"title": "Two powerful earthquakes strike off southern Philippines within hours",
+"fips": "15003"
+},
+{
+"url": "https://www.stalbansreview.co.uk/news/national/25533453.two-powerful-earthquakes-strike-off-southern-philippines-within-hours/",
+"seen": "2025-10-10T15:30Z",
+"source": "stalbansreview.co.uk",
+"title": "Two powerful earthquakes strike off southern Philippines within hours",
+"fips": "15003"
+},
+{
+"url": "https://www.bicesteradvertiser.net/news/national/25533453.two-powerful-earthquakes-strike-off-southern-philippines-within-hours/",
+"seen": "2025-10-10T15:30Z",
+"source": "bicesteradvertiser.net",
+"title": "Two powerful earthquakes strike off southern Philippines within hours",
+"fips": "15003"
+},
+{
+"url": "https://torontosun.com/opinion/columnists/elder-the-politics-of-the-shutdown-obamacare-crime-and-deportations",
+"seen": "2025-10-10T15:30Z",
+"source": "torontosun.com",
+"title": "ELDER: The politics of the shutdown, Obamacare, crime and deportations",
+"fips": "53033"
+},
+{
+"url": "https://www.firehouse.com/community-risk/investigation-equipment/news/55322499/burning-altar-blamed-for-deadly-norwich-ct-fire",
+"seen": "2025-10-10T15:30Z",
+"source": "firehouse.com",
+"title": "Burning Altar Blamed for Deadly Norwich, CT, Fire",
+"fips": "09011"
+},
+{
+"url": "https://www.surreycomet.co.uk/news/national/25533453.two-powerful-earthquakes-strike-off-southern-philippines-within-hours/",
+"seen": "2025-10-10T15:30Z",
+"source": "surreycomet.co.uk",
+"title": "Two powerful earthquakes strike off southern Philippines within hours",
+"fips": "15003"
+},
+{
+"url": "https://www.adn.com/opinions/national-opinions/2025/10/10/opinion-the-shutdown-exposes-the-need-to-privatize-air-traffic-control/",
+"seen": "2025-10-10T15:30Z",
+"source": "adn.com",
+"title": "Opinion:  The shutdown exposes the need to privatize air traffic control",
+"fips": "12086"
+},
+{
+"url": "https://www.clactonandfrintongazette.co.uk/news/national/25533453.two-powerful-earthquakes-strike-off-southern-philippines-within-hours/",
+"seen": "2025-10-10T15:30Z",
+"source": "clactonandfrintongazette.co.uk",
+"title": "Two powerful earthquakes strike off southern Philippines within hours",
+"fips": "15003"
+},
+{
+"url": "https://www.klcc.org/npr-politics/2025-10-10/shut-down-but-not-silenced-federal-workers-find-their-voice",
+"seen": "2025-10-10T15:30Z",
+"source": "klcc.org",
+"title": "Shut down but not silenced: Federal workers find their voice",
+"fips": "24033"
+},
+{
+"url": "https://www.klcc.org/npr-politics/2025-10-10/shut-down-but-not-silenced-federal-workers-find-their-voice",
+"seen": "2025-10-10T15:30Z",
+"source": "klcc.org",
+"title": "Shut down but not silenced: Federal workers find their voice",
+"fips": "02020"
+},
+{
+"url": "https://www.wtvy.com/2025/10/09/troops-will-miss-paychecks-next-week-without-action-government-shutdown/",
+"seen": "2025-10-10T15:30Z",
+"source": "wtvy.com",
+"title": "Troops will miss paychecks next week without action on the government shutdown",
+"fips": "48029"
+},
+{
+"url": "https://www.wtvy.com/2025/10/09/troops-will-miss-paychecks-next-week-without-action-government-shutdown/",
+"seen": "2025-10-10T15:30Z",
+"source": "wtvy.com",
+"title": "Troops will miss paychecks next week without action on the government shutdown",
+"fips": "08041"
+},
+{
+"url": "https://isp.netscape.com/news/story/0001/20251010/3c26b71217a2ebe7fb4ca4e21b4edcd7",
+"seen": "2025-10-10T15:45Z",
+"source": "netscape.com",
+"title": "Powerful blast at Tennessee military explosives plant rattles homes miles away",
+"fips": "47081"
+},
+{
+"url": "https://www.joplinglobe.com/region/powerful-blast-at-a-tennessee-military-explosives-plant-rattles-homes-miles-away/article_7657339b-6918-58f9-b9e5-41ac18f68dc0.html",
+"seen": "2025-10-10T15:45Z",
+"source": "joplinglobe.com",
+"title": "Powerful blast at a Tennessee military explosives plant rattles homes miles away",
+"fips": "47081"
+},
+{
+"url": "https://ktar.com/national-news/powerful-blast-at-tennessee-military-explosives-plant-rattles-homes-miles-away/5760097/",
+"seen": "2025-10-10T15:45Z",
+"source": "ktar.com",
+"title": "Powerful blast at Tennessee military explosives plant rattles homes miles away",
+"fips": "47081"
+},
+{
+"url": "https://www.newsweek.com/entertainment/george-clooney-wife-amal-hollywood-backlash-10858519",
+"seen": "2025-10-10T15:45Z",
+"source": "newsweek.com",
+"title": "Celebrities blast George Clooney, Amal over Hollywood remarks",
+"fips": "06037"
+},
+{
+"url": "https://wmgk.com/2025/10/10/septa-prepares-for-possible-strike-as-deadline-looms/",
+"seen": "2025-10-10T15:45Z",
+"source": "wmgk.com",
+"title": "SEPTA Prepares for Possible Strike as Deadline Looms",
+"fips": "42101"
+},
+{
+"url": "https://khqa.com/news/nation-world/tennessee-explosion-rocks-bucksnorts-accurate-energetic-systems-hickman-county-sherriffs-office-emergency-crews",
+"seen": "2025-10-10T15:45Z",
+"source": "khqa.com",
+"title": "Explosion reported at Accurate Energetic Systems in Bucksnort, Tennessee area",
+"fips": "47081"
+},
+{
+"url": "https://www.hampshirechronicle.co.uk/news/national/25533453.two-powerful-earthquakes-strike-off-southern-philippines-within-hours/",
+"seen": "2025-10-10T15:45Z",
+"source": "hampshirechronicle.co.uk",
+"title": "Two powerful earthquakes strike off southern Philippines within hours",
+"fips": "15003"
+},
+{
+"url": "https://www.fox13memphis.com/news/powerful-blast-at-tennessee-military-explosives-plant-rattles-homes-miles-away/article_4725f6cd-2b14-49c4-9cce-204df2862992.html",
+"seen": "2025-10-10T15:45Z",
+"source": "fox13memphis.com",
+"title": "Powerful blast at Tennessee military explosives plant rattles homes miles away",
+"fips": "47081"
+},
+{
+"url": "https://www.wdbo.com/news/national/powerful-blast/WLPKI2V6ZEZ2VOWP2F7ZC6LZXI/",
+"seen": "2025-10-10T15:45Z",
+"source": "wdbo.com",
+"title": "Blast at a Tennessee explosives plant shakes homes miles away",
+"fips": "47081"
+},
+{
+"url": "https://www.yakimaherald.com/news/nation_and_world/world/two-powerful-quakes-strike-off-southern-philippines-killing-at-least-7-people/article_048705ed-3d23-5d65-b6d1-7993d1deabc0.html",
+"seen": "2025-10-10T15:45Z",
+"source": "yakimaherald.com",
+"title": "Two powerful quakes strike off southern Philippines, killing at least 7 people",
+"fips": "15003"
+},
+{
+"url": "https://www.oxfordmail.co.uk/news/national/25533453.two-powerful-earthquakes-strike-off-southern-philippines-within-hours/",
+"seen": "2025-10-10T16:00Z",
+"source": "oxfordmail.co.uk",
+"title": "Two powerful earthquakes strike off southern Philippines within hours",
+"fips": "15003"
+},
+{
+"url": "https://www.greenocktelegraph.co.uk/news/national/25533453.two-powerful-earthquakes-strike-off-southern-philippines-within-hours/",
+"seen": "2025-10-10T16:00Z",
+"source": "greenocktelegraph.co.uk",
+"title": "Two powerful earthquakes strike off southern Philippines within hours",
+"fips": "15003"
+},
+{
+"url": "https://www.keighleynews.co.uk/news/national/25533453.two-powerful-earthquakes-strike-off-southern-philippines-within-hours/",
+"seen": "2025-10-10T16:00Z",
+"source": "keighleynews.co.uk",
+"title": "Two powerful earthquakes strike off southern Philippines within hours",
+"fips": "15003"
+},
+{
+"url": "https://fox23maine.com/news/local/students-phone-catches-fire-at-maine-high-school-marshwood-high-school-south-berwick-lithium-ion-battery",
+"seen": "2025-10-10T16:00Z",
+"source": "fox23maine.com",
+"title": "Student's cellphone catches on fire after being dropped at Maine high school",
+"fips": "23031"
+},
+{
+"url": "https://www.yahoo.com/news/articles/noreaster-brings-major-coastal-flooding-132039486.html",
+"seen": "2025-10-10T16:00Z",
+"source": "yahoo.com",
+"title": "Nor'easter brings 'major' coastal flooding threat to New Jersey, Delaware",
+"fips": "42101"
+},
+{
+"url": "https://www.yahoo.com/news/articles/noreaster-brings-major-coastal-flooding-132039486.html",
+"seen": "2025-10-10T16:00Z",
+"source": "yahoo.com",
+"title": "Nor'easter brings 'major' coastal flooding threat to New Jersey, Delaware",
+"fips": "51710"
+},
+{
+"url": "https://www.yahoo.com/news/articles/noreaster-brings-major-coastal-flooding-132039486.html",
+"seen": "2025-10-10T16:00Z",
+"source": "yahoo.com",
+"title": "Nor'easter brings 'major' coastal flooding threat to New Jersey, Delaware",
+"fips": "36103"
+},
+{
+"url": "https://www.bostonglobe.com/2025/10/10/metro/winchester-chemical-spill-schools-closed/",
+"seen": "2025-10-10T16:00Z",
+"source": "bostonglobe.com",
+"title": "Winchester public schools closed Friday due to chemical spill",
+"fips": "25017"
+},
+{
+"url": "https://www.wirralglobe.co.uk/news/national/25533453.two-powerful-earthquakes-strike-off-southern-philippines-within-hours/",
+"seen": "2025-10-10T16:00Z",
+"source": "wirralglobe.co.uk",
+"title": "Two powerful earthquakes strike off southern Philippines within hours",
+"fips": "15003"
+},
+{
+"url": "https://www.eastlothiancourier.com/news/national/25533453.two-powerful-earthquakes-strike-off-southern-philippines-within-hours/",
+"seen": "2025-10-10T16:00Z",
+"source": "eastlothiancourier.com",
+"title": "Two powerful earthquakes strike off southern Philippines within hours",
+"fips": "15003"
+},
+{
+"url": "https://www.thisisoxfordshire.co.uk/news/national/25533453.two-powerful-earthquakes-strike-off-southern-philippines-within-hours/",
+"seen": "2025-10-10T16:00Z",
+"source": "thisisoxfordshire.co.uk",
+"title": "Two powerful earthquakes strike off southern Philippines within hours",
+"fips": "15003"
+},
+{
+"url": "https://www.local10.com/news/local/2025/10/10/grieving-father-returns-after-boy-and-dog-die-in-margate-house-fire/",
+"seen": "2025-10-10T16:00Z",
+"source": "local10.com",
+"title": "Grieving father returns after boy and dog die in Margate house fire",
+"fips": "12011"
+},
+{
+"url": "https://fox23maine.com/news/nation-world/tennessee-explosion-rocks-bucksnorts-accurate-energetic-systems-hickman-county-sherriffs-office-emergency-crews",
+"seen": "2025-10-10T16:00Z",
+"source": "fox23maine.com",
+"title": "Explosion reported at Accurate Energetic Systems in Bucksnort, Tennessee area",
+"fips": "47081"
+},
+{
+"url": "https://www.westerntelegraph.co.uk/news/national/25533453.two-powerful-earthquakes-strike-off-southern-philippines-within-hours/",
+"seen": "2025-10-10T16:00Z",
+"source": "westerntelegraph.co.uk",
+"title": "Two powerful earthquakes strike off southern Philippines within hours",
+"fips": "15003"
+},
+{
+"url": "https://www.10news.com/news/local-news/criminal-cases-dismissed-against-4-san-diego-state-university-students-in-frat-party-fire-skit",
+"seen": "2025-10-10T16:00Z",
+"source": "10news.com",
+"title": "Criminal cases dismissed against 4 SDSU students in frat party fire skit",
+"fips": "06073"
+},
+{
+"url": "https://us.cnn.com/2025/10/10/weather/noreaster-storm-east-new-york-climate",
+"seen": "2025-10-10T16:00Z",
+"source": "cnn.com",
+"title": "Potent nor'easter will slam the East Coast with fierce wind, major coastal flooding and rain this weekend",
+"fips": "25025"
+},
+{
+"url": "https://us.cnn.com/2025/10/10/weather/noreaster-storm-east-new-york-climate",
+"seen": "2025-10-10T16:00Z",
+"source": "cnn.com",
+"title": "Potent nor'easter will slam the East Coast with fierce wind, major coastal flooding and rain this weekend",
+"fips": "34005"
+},
+{
+"url": "https://newsone.com/6522204/witness-accounts-chicago-ice-shooting-contradict-dhs/",
+"seen": "2025-10-10T16:00Z",
+"source": "newsone.com",
+"title": "Witness Accounts Of Chicago ICE Shooting Contradict DHS",
+"fips": "17031"
+},
+{
+"url": "https://www.local10.com/weather/2025/10/10/coastal-flod-advisory-in-effect-in-south-florida-before-weather-improves-this-weekend/",
+"seen": "2025-10-10T16:00Z",
+"source": "local10.com",
+"title": "Coastal flood advisory in effect in South Florida before weather improves this weekend",
+"fips": "12086"
+},
+{
+"url": "https://www.tivysideadvertiser.co.uk/news/national/25533453.two-powerful-earthquakes-strike-off-southern-philippines-within-hours/",
+"seen": "2025-10-10T16:00Z",
+"source": "tivysideadvertiser.co.uk",
+"title": "Two powerful earthquakes strike off southern Philippines within hours",
+"fips": "15003"
+},
+{
+"url": "https://timesofindia.indiatimes.com/world/us/explosion-at-us-military-explosives-plant-blast-rocks-homes-miles-away-in-tennessee-emergency-services-respond/articleshow/124457940.cms",
+"seen": "2025-10-10T16:00Z",
+"source": "indiatimes.com",
+"title": "Explosion at US  military explosives plant: Blast rocks homes miles away in Tennessee; emergency services respond",
+"fips": "47081"
+},
+{
+"url": "https://www.rhyljournal.co.uk/news/national/25533453.two-powerful-earthquakes-strike-off-southern-philippines-within-hours/",
+"seen": "2025-10-10T16:00Z",
+"source": "rhyljournal.co.uk",
+"title": "Two powerful earthquakes strike off southern Philippines within hours",
+"fips": "15003"
+},
+{
+"url": "https://www.runcornandwidnesworld.co.uk/news/national/25533453.two-powerful-earthquakes-strike-off-southern-philippines-within-hours/",
+"seen": "2025-10-10T16:00Z",
+"source": "runcornandwidnesworld.co.uk",
+"title": "Two powerful earthquakes strike off southern Philippines within hours",
+"fips": "15003"
+},
+{
+"url": "https://cbs6albany.com/news/nation-world/tennessee-explosion-rocks-bucksnorts-accurate-energetic-systems-hickman-county-sherriffs-office-emergency-crews",
+"seen": "2025-10-10T16:00Z",
+"source": "cbs6albany.com",
+"title": "Explosion reported at Accurate Energetic Systems in Bucksnort, Tennessee area",
+"fips": "47081"
+},
+{
+"url": "https://us.cnn.com/2025/10/10/weather/storm-priscilla-raymond-southwest-flood-forecast-arizona-phoenix-climate",
+"seen": "2025-10-10T16:00Z",
+"source": "cnn.com",
+"title": "Arizona and Southwest face a big flood threat thanks to Hurricane Priscilla and Tropical Storm Raymond",
+"fips": "04013"
+},
+{
+"url": "https://www.basingstokegazette.co.uk/news/national/25533453.two-powerful-earthquakes-strike-off-southern-philippines-within-hours/",
+"seen": "2025-10-10T16:00Z",
+"source": "basingstokegazette.co.uk",
+"title": "Two powerful earthquakes strike off southern Philippines within hours",
+"fips": "15003"
+},
+{
+"url": "https://www.ocregister.com/2025/10/10/philippines-earthquakes/",
+"seen": "2025-10-10T16:15Z",
+"source": "ocregister.com",
+"title": "2 powerful quakes strike off southern Philippines, killing at least 7",
+"fips": "15003"
+},
+{
+"url": "https://www.standardspeaker.com/2025/10/10/tropical-storms-atlantic-pacific-coasts/",
+"seen": "2025-10-10T16:15Z",
+"source": "standardspeaker.com",
+"title": "High tides raise flood risk in Carolinas as tropical storms churn",
+"fips": "45019"
+},
+{
+"url": "https://www.standardspeaker.com/2025/10/10/tropical-storms-atlantic-pacific-coasts/",
+"seen": "2025-10-10T16:15Z",
+"source": "standardspeaker.com",
+"title": "High tides raise flood risk in Carolinas as tropical storms churn",
+"fips": "12086"
+},
+{
+"url": "https://www.clickorlando.com/weather/2025/10/10/flash-flood-warning-issued-in-volusia-county-as-heavy-rain-streams-into-coastal-central-florida/",
+"seen": "2025-10-10T16:15Z",
+"source": "clickorlando.com",
+"title": "LIVE RADAR: Flash flood warning issued in Volusia County as heavy rain streams into Central Florida",
+"fips": "12095"
+},
+{
+"url": "https://www.wfmz.com/news/ap/ap-national/powerful-blast-at-a-tennessee-military-explosives-plant-rattles-homes-miles-away/article_bf2a0d82-b816-5321-821c-87da658d3a6e.html",
+"seen": "2025-10-10T16:15Z",
+"source": "wfmz.com",
+"title": "Powerful blast at a Tennessee military explosives plant rattles homes miles away",
+"fips": "47081"
+},
+{
+"url": "https://abc11.com/post/second-powerful-earthquake-strikes-off-southern-philippines-first-kills-least-6/17978003/",
+"seen": "2025-10-10T16:15Z",
+"source": "abc11.com",
+"title": "A second powerful earthquake strikes off southern Philippines after first one kills at least 6",
+"fips": "15003"
+},
+{
+"url": "https://abc7news.com/post/second-powerful-earthquake-strikes-off-southern-philippines-first-kills-least-6/17978003/",
+"seen": "2025-10-10T16:15Z",
+"source": "abc7news.com",
+"title": "A second powerful earthquake strikes off southern Philippines after first one kills at least 6",
+"fips": "15003"
+},
+{
+"url": "https://www.wimbledonguardian.co.uk/news/national/25533453.two-powerful-earthquakes-strike-off-southern-philippines-within-hours/",
+"seen": "2025-10-10T16:15Z",
+"source": "wimbledonguardian.co.uk",
+"title": "Two powerful earthquakes strike off southern Philippines within hours",
+"fips": "15003"
+},
+{
+"url": "https://www.dailymail.co.uk/tvshowbiz/article-15178699/france-rapper-josman-palisades-wildfire-suspect-jonathan-rinderknecht.html",
+"seen": "2025-10-10T16:15Z",
+"source": "dailymail.co.uk",
+"title": "French rapper Josman distances himself from deadly Palisades Fire scandal after suspect fixated on his arson-themed music video",
+"fips": "12095"
+},
+{
+"url": "https://www.mirror.co.uk/news/us-news/tennessee-explosion-plant-bucksnort-live-36049341",
+"seen": "2025-10-10T16:15Z",
+"source": "mirror.co.uk",
+"title": "Tennessee explosion UPDATES: At least 19 missing and one feared dead after blast",
+"fips": "47081"
+},
+{
+"url": "https://santamariatimes.com/ap/national/powerful-blast-at-a-tennessee-military-explosives-plant-rattles-homes-miles-away/article_0ed5fdda-aab0-5b1e-b4d1-9811f5128321.html",
+"seen": "2025-10-10T16:15Z",
+"source": "santamariatimes.com",
+"title": "Powerful blast at a Tennessee military explosives plant rattles homes miles away",
+"fips": "47081"
+},
+{
+"url": "https://abc11.com/post/high-tides-raise-flood-risk-carolinas-tropical-storms-churn-atlantic-pacific/17978015/",
+"seen": "2025-10-10T16:15Z",
+"source": "abc11.com",
+"title": "High tides raise flood risk in Carolinas as tropical storms churn in Atlantic and Pacific",
+"fips": "45019"
+},
+{
+"url": "https://www.kpbs.org/news/politics/2025/10/10/shut-down-but-not-silenced-federal-workers-find-their-voice",
+"seen": "2025-10-10T16:15Z",
+"source": "kpbs.org",
+"title": "Shut down but not silenced: Federal workers find their voice",
+"fips": "02020"
+},
+{
+"url": "https://www.kpbs.org/news/politics/2025/10/10/shut-down-but-not-silenced-federal-workers-find-their-voice",
+"seen": "2025-10-10T16:15Z",
+"source": "kpbs.org",
+"title": "Shut down but not silenced: Federal workers find their voice",
+"fips": "24033"
+},
+{
+"url": "https://www.woonsocketcall.com/news/national_and_world_news/noreaster-without-a-name-to-bring-ocean-flooding-and-high-winds-to-us-east-coast/article_a0376d80-66cc-5138-b6de-c382781c7134.html",
+"seen": "2025-10-10T16:15Z",
+"source": "woonsocketcall.com",
+"title": "Nor'easter without a name to bring ocean flooding and high winds to US East Coast",
+"fips": "12086"
+},
+{
+"url": "https://www.woonsocketcall.com/news/national_and_world_news/noreaster-without-a-name-to-bring-ocean-flooding-and-high-winds-to-us-east-coast/article_a0376d80-66cc-5138-b6de-c382781c7134.html",
+"seen": "2025-10-10T16:15Z",
+"source": "woonsocketcall.com",
+"title": "Nor'easter without a name to bring ocean flooding and high winds to US East Coast",
+"fips": "45019"
+},
+{
+"url": "https://abc7chicago.com/post/washington-park-chicago-shooting-teen-boy-fatally-shot-south-prairie-avenue-idd-kamari-brockman-officials-say/17978091/",
+"seen": "2025-10-10T16:15Z",
+"source": "abc7chicago.com",
+"title": "Washington Park, Chicago shooting: Teen boy fatally shot on South Prairie Avenue ID'd as Kamari Brockman, officials say",
+"fips": "17031"
+},
+{
+"url": "https://www.richmondregister.com/ap/national/powerful-blast-at-a-tennessee-military-explosives-plant-rattles-homes-miles-away/article_ba0f7733-b021-5cbe-80c6-0d743bd9646d.html",
+"seen": "2025-10-10T16:15Z",
+"source": "richmondregister.com",
+"title": "Powerful blast at a Tennessee military explosives plant rattles homes miles away",
+"fips": "47081"
+},
+{
+"url": "https://www.burytimes.co.uk/news/national/25533453.two-powerful-earthquakes-strike-off-southern-philippines-within-hours/",
+"seen": "2025-10-10T16:15Z",
+"source": "burytimes.co.uk",
+"title": "Two powerful earthquakes strike off southern Philippines within hours",
+"fips": "15003"
+},
+{
+"url": "https://www.witneygazette.co.uk/news/national/25533453.two-powerful-earthquakes-strike-off-southern-philippines-within-hours/",
+"seen": "2025-10-10T16:15Z",
+"source": "witneygazette.co.uk",
+"title": "Two powerful earthquakes strike off southern Philippines within hours",
+"fips": "15003"
+},
+{
+"url": "https://www.malverngazette.co.uk/news/national/25533453.two-powerful-earthquakes-strike-off-southern-philippines-within-hours/",
+"seen": "2025-10-10T16:15Z",
+"source": "malverngazette.co.uk",
+"title": "Two powerful earthquakes strike off southern Philippines within hours",
+"fips": "15003"
+},
+{
+"url": "https://abc7chicago.com/post/second-powerful-earthquake-strikes-off-southern-philippines-first-kills-least-6/17978003/",
+"seen": "2025-10-10T16:30Z",
+"source": "abc7chicago.com",
+"title": "A second powerful earthquake strikes off southern Philippines after first one kills at least 6",
+"fips": "15003"
+},
+{
+"url": "https://www.firerescue1.com/fire-chief/the-best-career-in-the-world-minneapolis-fire-chief-to-retire-after-nearly-30-years",
+"seen": "2025-10-10T16:30Z",
+"source": "firerescue1.com",
+"title": "Minneapolis Fire Chief Bryan Tyner to retire, lead Phyllis Wheatley Community Center",
+"fips": "27053"
+},
+{
+"url": "https://mynorthwest.com/national/powerful-blast-at-tennessee-military-explosives-plant-rattles-homes-miles-away/4141585",
+"seen": "2025-10-10T16:30Z",
+"source": "mynorthwest.com",
+"title": "Powerful blast at Tennessee military explosives plant rattles homes miles away",
+"fips": "47081"
+},
+{
+"url": "https://abc7chicago.com/post/powerful-blast-tennessee-military-explosives-plant-rattles-homes-miles-away/17978852/",
+"seen": "2025-10-10T16:30Z",
+"source": "abc7chicago.com",
+"title": "Tennessee explosives plant: Multiple people dead in 'devastating blast' at explosives manufacturer in Tennessee",
+"fips": "47081"
+},
+{
+"url": "https://www.nbcconnecticut.com/news/local/crash-interstate-95-norwalk/3649642/",
+"seen": "2025-10-10T16:30Z",
+"source": "nbcconnecticut.com",
+"title": "Driver hospitalized after crashing into tractor-trailer at full speed on I-95 in Norwalk: fire official",
+"fips": "09001"
+},
+{
+"url": "https://www.13wmaz.com/article/news/nation-world/explosion-bucksnort-tennessee-accurate-energetic-systems-explosives-manufacturer/507-4dd50c52-d1eb-433e-b4dd-15c1d154dca7",
+"seen": "2025-10-10T16:30Z",
+"source": "13wmaz.com",
+"title": "Explosion at Tennessee military explosives plant rattles homes near Nashville",
+"fips": "47081"
+},
+{
+"url": "https://www.fox10phoenix.com/weather/arizona-weather-forecast-101025",
+"seen": "2025-10-10T16:30Z",
+"source": "fox10phoenix.com",
+"title": "Arizona weather forecast: Flood watches in effect as Priscilla, Raymond bring more rain to the state",
+"fips": "04013"
+},
+{
+"url": "https://www.therecord.com/news/world/united-states/powerful-blast-at-a-tennessee-military-explosives-plant-rattles-homes-miles-away/article_3405f5c1-e1e8-57a9-89f3-854e63c7e827.html",
+"seen": "2025-10-10T16:30Z",
+"source": "therecord.com",
+"title": "Powerful blast at a Tennessee military explosives plant rattles homes miles away",
+"fips": "47081"
+},
+{
+"url": "https://fox56.com/news/nation-world/tennessee-explosion-rocks-bucksnorts-accurate-energetic-systems-hickman-county-sherriffs-office-emergency-crews",
+"seen": "2025-10-10T16:30Z",
+"source": "fox56.com",
+"title": "Some dead, several missing in Bucksnort, Tennessee explosion",
+"fips": "47081"
+},
+{
+"url": "https://www.kurv.com/a-second-powerful-earthquake-strikes-off-southern-philippines-after-first-one-kills-at-least-6/",
+"seen": "2025-10-10T16:30Z",
+"source": "kurv.com",
+"title": "A Second Powerful Earthquake Strikes Off Southern Philippines After First One Kills At Least 6 \u2013 710am KURV",
+"fips": "15003"
+},
+{
+"url": "https://www.caledonianrecord.com/news/national/powerful-blast-at-a-tennessee-military-explosives-plant-rattles-homes-miles-away/article_c12c0cb3-6e50-5573-96d8-3cde74a18677.html",
+"seen": "2025-10-10T16:30Z",
+"source": "caledonianrecord.com",
+"title": "Powerful blast at a Tennessee military explosives plant rattles homes miles away",
+"fips": "47081"
+},
+{
+"url": "https://www.fox10phoenix.com/news/hyundai-recall-cars-fire-risk",
+"seen": "2025-10-10T16:30Z",
+"source": "fox10phoenix.com",
+"title": "Hyundai recalling over 135,000 vehicles due to fire risk",
+"fips": "12086"
+},
+{
+"url": "https://www.dailynews.com/2025/10/10/shutdown-could-delay-27-of-southern-california-home-sales/",
+"seen": "2025-10-10T16:30Z",
+"source": "dailynews.com",
+"title": "27% of Southern California home sales at risk of shutdown delay",
+"fips": "06065"
+},
+{
+"url": "https://www.dailynews.com/2025/10/10/shutdown-could-delay-27-of-southern-california-home-sales/",
+"seen": "2025-10-10T16:30Z",
+"source": "dailynews.com",
+"title": "27% of Southern California home sales at risk of shutdown delay",
+"fips": "06059"
+},
+{
+"url": "https://www.dailynews.com/2025/10/10/shutdown-could-delay-27-of-southern-california-home-sales/",
+"seen": "2025-10-10T16:30Z",
+"source": "dailynews.com",
+"title": "27% of Southern California home sales at risk of shutdown delay",
+"fips": "06111"
+},
+{
+"url": "https://www.dailynews.com/2025/10/10/shutdown-could-delay-27-of-southern-california-home-sales/",
+"seen": "2025-10-10T16:30Z",
+"source": "dailynews.com",
+"title": "27% of Southern California home sales at risk of shutdown delay",
+"fips": "06037"
+},
+{
+"url": "https://www.dailynews.com/2025/10/10/shutdown-could-delay-27-of-southern-california-home-sales/",
+"seen": "2025-10-10T16:30Z",
+"source": "dailynews.com",
+"title": "27% of Southern California home sales at risk of shutdown delay",
+"fips": "06073"
+},
+{
+"url": "https://www.dailynews.com/2025/10/10/shutdown-could-delay-27-of-southern-california-home-sales/",
+"seen": "2025-10-10T16:30Z",
+"source": "dailynews.com",
+"title": "27% of Southern California home sales at risk of shutdown delay",
+"fips": "06071"
+},
+{
+"url": "https://www.13newsnow.com/article/news/nation-world/explosion-bucksnort-tennessee-accurate-energetic-systems-explosives-manufacturer/507-4dd50c52-d1eb-433e-b4dd-15c1d154dca7",
+"seen": "2025-10-10T16:30Z",
+"source": "13newsnow.com",
+"title": "Explosion at Tennessee military explosives plant rattles homes near Nashville",
+"fips": "47081"
+},
+{
+"url": "https://www.mauinews.com/news/local-news/2025/10/shutdown-casts-paychecks-into-doubt-for-federal-workers/",
+"seen": "2025-10-10T16:30Z",
+"source": "mauinews.com",
+"title": "Shutdown casts paychecks into doubt for federal workers | News, Sports, Jobs",
+"fips": "48029"
+},
+{
+"url": "https://www.whittierdailynews.com/2025/10/10/shutdown-could-delay-27-of-southern-california-home-sales/",
+"seen": "2025-10-10T16:30Z",
+"source": "whittierdailynews.com",
+"title": "27% of Southern California home sales at risk of shutdown delay",
+"fips": "06065"
+},
+{
+"url": "https://www.whittierdailynews.com/2025/10/10/shutdown-could-delay-27-of-southern-california-home-sales/",
+"seen": "2025-10-10T16:30Z",
+"source": "whittierdailynews.com",
+"title": "27% of Southern California home sales at risk of shutdown delay",
+"fips": "06059"
+},
+{
+"url": "https://www.whittierdailynews.com/2025/10/10/shutdown-could-delay-27-of-southern-california-home-sales/",
+"seen": "2025-10-10T16:30Z",
+"source": "whittierdailynews.com",
+"title": "27% of Southern California home sales at risk of shutdown delay",
+"fips": "06111"
+},
+{
+"url": "https://www.whittierdailynews.com/2025/10/10/shutdown-could-delay-27-of-southern-california-home-sales/",
+"seen": "2025-10-10T16:30Z",
+"source": "whittierdailynews.com",
+"title": "27% of Southern California home sales at risk of shutdown delay",
+"fips": "06037"
+},
+{
+"url": "https://www.whittierdailynews.com/2025/10/10/shutdown-could-delay-27-of-southern-california-home-sales/",
+"seen": "2025-10-10T16:30Z",
+"source": "whittierdailynews.com",
+"title": "27% of Southern California home sales at risk of shutdown delay",
+"fips": "06073"
+},
+{
+"url": "https://www.whittierdailynews.com/2025/10/10/shutdown-could-delay-27-of-southern-california-home-sales/",
+"seen": "2025-10-10T16:30Z",
+"source": "whittierdailynews.com",
+"title": "27% of Southern California home sales at risk of shutdown delay",
+"fips": "06071"
+},
+{
+"url": "https://www.harwichandmanningtreestandard.co.uk/news/national/25533453.two-powerful-earthquakes-strike-off-southern-philippines-within-hours/",
+"seen": "2025-10-10T16:30Z",
+"source": "harwichandmanningtreestandard.co.uk",
+"title": "Two powerful earthquakes strike off southern Philippines within hours",
+"fips": "15003"
+},
+{
+"url": "https://www.firerescue1.com/wildfire-and-wildland-urban-interface/thermal-imaging-not-used-to-detect-embers-before-blaze-grew-to-become-deadly-calif-wildfire",
+"seen": "2025-10-10T16:30Z",
+"source": "firerescue1.com",
+"title": "LAFD skipped thermal imaging after Jan. 1 blaze that later became the Palisades Fire",
+"fips": "06037"
+},
+{
+"url": "https://www.gazettextra.com/news/nation_world/powerful-blast-at-a-tennessee-military-explosives-plant-rattles-homes-miles-away/article_2d304187-b9bc-5e6b-9ea0-e09827104c5a.html",
+"seen": "2025-10-10T16:30Z",
+"source": "gazettextra.com",
+"title": "Powerful blast at a Tennessee military explosives plant rattles homes miles away",
+"fips": "47081"
+},
+{
+"url": "https://www.leighjournal.co.uk/news/national/25533453.two-powerful-earthquakes-strike-off-southern-philippines-within-hours/",
+"seen": "2025-10-10T16:30Z",
+"source": "leighjournal.co.uk",
+"title": "Two powerful earthquakes strike off southern Philippines within hours",
+"fips": "15003"
+},
+{
+"url": "https://www.baltimoresun.com/2025/10/10/philippines-earthquakes/",
+"seen": "2025-10-10T16:30Z",
+"source": "baltimoresun.com",
+"title": "2 powerful quakes strike off southern Philippines, killing at least 7",
+"fips": "15003"
+},
+{
+"url": "https://www.cpapracticeadvisor.com/2025/10/10/air-travel-headaches-add-pressure-to-congress-on-shutdown/170724/",
+"seen": "2025-10-10T16:30Z",
+"source": "cpapracticeadvisor.com",
+"title": "Air Travel Headaches Add Pressure to Congress on Shutdown",
+"fips": "48113"
+},
+{
+"url": "https://www.cpapracticeadvisor.com/2025/10/10/air-travel-headaches-add-pressure-to-congress-on-shutdown/170724/",
+"seen": "2025-10-10T16:30Z",
+"source": "cpapracticeadvisor.com",
+"title": "Air Travel Headaches Add Pressure to Congress on Shutdown",
+"fips": "17031"
+},
+{
+"url": "https://www.cpapracticeadvisor.com/2025/10/10/air-travel-headaches-add-pressure-to-congress-on-shutdown/170724/",
+"seen": "2025-10-10T16:30Z",
+"source": "cpapracticeadvisor.com",
+"title": "Air Travel Headaches Add Pressure to Congress on Shutdown",
+"fips": "34013"
+},
+{
+"url": "https://www.bostonherald.com/2025/10/10/tennessee-explosion/",
+"seen": "2025-10-10T16:45Z",
+"source": "bostonherald.com",
+"title": "Blast at a Tennessee military explosives plant leaves people dead",
+"fips": "47081"
+},
+{
+"url": "https://abcnews4.com/news/local/coastal-flooding-prompts-road-closures-across-charleston-county-friday-wciv-abc-news-4-2025-weather-high-tide-rain-off-shore-system",
+"seen": "2025-10-10T16:45Z",
+"source": "abcnews4.com",
+"title": "Coastal flooding prompts road closures across Charleston County Friday",
+"fips": "06001"
+},
+{
+"url": "https://www.dailystar.co.uk/news/latest-news/breaking-19-missing-one-dead-36049294",
+"seen": "2025-10-10T16:45Z",
+"source": "dailystar.co.uk",
+"title": "19 missing and one dead after explosion at US facility that 'could be felt 40 miles away'",
+"fips": "47081"
+},
+{
+"url": "https://abc7.com/post/powerful-blast-tennessee-military-explosives-plant-rattles-homes-miles-away/17978852/",
+"seen": "2025-10-10T16:45Z",
+"source": "abc7.com",
+"title": "Tennessee explosives plant: Multiple people dead in 'devastating blast' at explosives manufacturer in Tennessee",
+"fips": "47081"
+},
+{
+"url": "https://www.forbes.com/sites/saradorn/2025/10/10/government-shutdown-day-10-betting-odds-predict-it-lasts-28-days-but-consumers-arent-worried-yet/",
+"seen": "2025-10-10T16:45Z",
+"source": "forbes.com",
+"title": "Government Shutdown Tracker: Odds Predict It Lasts Longer Than 28 Days",
+"fips": "17031"
+},
+{
+"url": "https://www.wokv.com/news/powerful-blast/WLPKI2V6ZEZ2VOWP2F7ZC6LZXI/",
+"seen": "2025-10-10T16:45Z",
+"source": "wokv.com",
+"title": "Blast at a Tennessee explosives plant shakes homes miles away",
+"fips": "47081"
+},
+{
+"url": "https://www.redlandsdailyfacts.com/2025/10/10/shutdown-could-delay-27-of-southern-california-home-sales/",
+"seen": "2025-10-10T16:45Z",
+"source": "redlandsdailyfacts.com",
+"title": "27% of Southern California home sales at risk of shutdown delay",
+"fips": "06065"
+},
+{
+"url": "https://www.redlandsdailyfacts.com/2025/10/10/shutdown-could-delay-27-of-southern-california-home-sales/",
+"seen": "2025-10-10T16:45Z",
+"source": "redlandsdailyfacts.com",
+"title": "27% of Southern California home sales at risk of shutdown delay",
+"fips": "06059"
+},
+{
+"url": "https://www.redlandsdailyfacts.com/2025/10/10/shutdown-could-delay-27-of-southern-california-home-sales/",
+"seen": "2025-10-10T16:45Z",
+"source": "redlandsdailyfacts.com",
+"title": "27% of Southern California home sales at risk of shutdown delay",
+"fips": "06111"
+},
+{
+"url": "https://www.redlandsdailyfacts.com/2025/10/10/shutdown-could-delay-27-of-southern-california-home-sales/",
+"seen": "2025-10-10T16:45Z",
+"source": "redlandsdailyfacts.com",
+"title": "27% of Southern California home sales at risk of shutdown delay",
+"fips": "06037"
+},
+{
+"url": "https://www.redlandsdailyfacts.com/2025/10/10/shutdown-could-delay-27-of-southern-california-home-sales/",
+"seen": "2025-10-10T16:45Z",
+"source": "redlandsdailyfacts.com",
+"title": "27% of Southern California home sales at risk of shutdown delay",
+"fips": "06073"
+},
+{
+"url": "https://www.redlandsdailyfacts.com/2025/10/10/shutdown-could-delay-27-of-southern-california-home-sales/",
+"seen": "2025-10-10T16:45Z",
+"source": "redlandsdailyfacts.com",
+"title": "27% of Southern California home sales at risk of shutdown delay",
+"fips": "06071"
+},
+{
+"url": "https://www.wokv.com/news/national/noreaster-without/JCVD6F2VA42Y3LKJX2BYVN2JXQ/",
+"seen": "2025-10-10T16:45Z",
+"source": "wokv.com",
+"title": "High tides raise flood risk in Carolinas as tropical storms churn",
+"fips": "45019"
+},
+{
+"url": "https://economictimes.indiatimes.com/news/international/us/verizon-down-again-heres-what-sos-on-your-iphone-means-and-the-latest-outage-updates/articleshow/124458435.cms",
+"seen": "2025-10-10T16:45Z",
+"source": "indiatimes.com",
+"title": "verizon outage: Verizon down again? Here's what SOS on your iPhone means and the latest outage updates",
+"fips": "48201"
+},
+{
+"url": "https://economictimes.indiatimes.com/news/international/us/verizon-down-again-heres-what-sos-on-your-iphone-means-and-the-latest-outage-updates/articleshow/124458435.cms",
+"seen": "2025-10-10T16:45Z",
+"source": "indiatimes.com",
+"title": "verizon outage: Verizon down again? Here's what SOS on your iPhone means and the latest outage updates",
+"fips": "42101"
+},
+{
+"url": "https://www.journal-advocate.com/2025/10/10/tennessee-explosion/",
+"seen": "2025-10-10T16:45Z",
+"source": "journal-advocate.com",
+"title": "Blast at a Tennessee military explosives plant leaves people dead",
+"fips": "47081"
+},
+{
+"url": "https://www.wokv.com/weather/talking-tropics-wmike-jerry-making-north-turnkaren-ne-atlanticlow-pressure-w-atlantic/5RZ6X5G7FJGWFI4SZBUHLHYZC4/",
+"seen": "2025-10-10T16:45Z",
+"source": "wokv.com",
+"title": "Talking the Tropics With Mike: Last day of the Atlantic hurricane season!",
+"fips": "12031"
+},
+{
+"url": "https://www.wokv.com/weather/talking-tropics-wmike-jerry-making-north-turnkaren-ne-atlanticlow-pressure-w-atlantic/5RZ6X5G7FJGWFI4SZBUHLHYZC4/",
+"seen": "2025-10-10T16:45Z",
+"source": "wokv.com",
+"title": "Talking the Tropics With Mike: Last day of the Atlantic hurricane season!",
+"fips": "12057"
+},
+{
+"url": "https://www.wokv.com/weather/talking-tropics-wmike-jerry-making-north-turnkaren-ne-atlanticlow-pressure-w-atlantic/5RZ6X5G7FJGWFI4SZBUHLHYZC4/",
+"seen": "2025-10-10T16:45Z",
+"source": "wokv.com",
+"title": "Talking the Tropics With Mike: Last day of the Atlantic hurricane season!",
+"fips": "36047"
+},
+{
+"url": "https://abc30.com/post/powerful-blast-tennessee-military-explosives-plant-rattles-homes-miles-away/17978852/",
+"seen": "2025-10-10T16:45Z",
+"source": "abc30.com",
+"title": "Tennessee explosives plant: Multiple people dead in 'devastating blast' at explosives manufacturer in Tennessee",
+"fips": "47081"
+},
+{
+"url": "https://news3lv.com/news/local/cause-strip-mall-fire-unlv-campus-undetermined-clark-county-university-gardens-shopping-center-las-vegas-nevada",
+"seen": "2025-10-10T16:45Z",
+"source": "news3lv.com",
+"title": "Cause of strip mall fire near UNLV campus undetermined, county says",
+"fips": "24033"
+},
+{
+"url": "https://www.journal-advocate.com/2025/10/10/philippines-earthquakes/",
+"seen": "2025-10-10T16:45Z",
+"source": "journal-advocate.com",
+"title": "2 powerful quakes strike off southern Philippines, killing at least 7",
+"fips": "15003"
+},
+{
+"url": "https://www.ksdk.com/article/news/nation-world/explosion-bucksnort-tennessee-accurate-energetic-systems-explosives-manufacturer/507-4dd50c52-d1eb-433e-b4dd-15c1d154dca7",
+"seen": "2025-10-10T16:45Z",
+"source": "ksdk.com",
+"title": "Explosion at Tennessee military explosives plant: Multiple deaths, some missing",
+"fips": "47081"
+},
+{
+"url": "https://www.bostonherald.com/2025/10/10/philippines-earthquakes/",
+"seen": "2025-10-10T16:45Z",
+"source": "bostonherald.com",
+"title": "2 powerful quakes strike off southern Philippines, killing at least 7",
+"fips": "15003"
+},
+{
+"url": "https://nypost.com/2025/10/10/us-news/19-people-missing-after-bomb-factory-explosion-in-tennessee/",
+"seen": "2025-10-10T16:45Z",
+"source": "nypost.com",
+"title": "19 people missing after bomb factory explosion in Tennessee",
+"fips": "47081"
+},
+{
+"url": "https://www.baltimoresun.com/2025/10/10/tennessee-explosion/",
+"seen": "2025-10-10T16:45Z",
+"source": "baltimoresun.com",
+"title": "Blast at a Tennessee military explosives plant leaves people dead",
+"fips": "47081"
+},
+{
+"url": "https://wlec.com/us-news/multiple-people-dead-in-devastating-blast-at-explosives-manufacturer-in-tennessee-sheriff/",
+"seen": "2025-10-10T16:45Z",
+"source": "wlec.com",
+"title": "Multiple people dead in 'devastating blast' at explosives manufacturer in Tennessee: Sheriff",
+"fips": "47081"
+},
+{
+"url": "https://www.independent.co.uk/news/world/americas/explosion-bucksnort-tennessee-plant-death-toll-b2843396.html",
+"seen": "2025-10-10T16:45Z",
+"source": "independent.co.uk",
+"title": "'Multiple people' dead after explosion at Tennessee plant as crews search rubble for missing workers",
+"fips": "47081"
+},
+{
+"url": "https://www.azfamily.com/2025/10/10/authorities-seek-tips-i-10-road-rage-shooting-west-phoenix/",
+"seen": "2025-10-10T17:00Z",
+"source": "azfamily.com",
+"title": "Authorities seek tips on I-10 road rage shooting in west Phoenix",
+"fips": "04013"
+},
+{
+"url": "https://www.kvue.com/article/news/nation-world/explosion-bucksnort-tennessee-accurate-energetic-systems-explosives-manufacturer/507-4dd50c52-d1eb-433e-b4dd-15c1d154dca7",
+"seen": "2025-10-10T17:00Z",
+"source": "kvue.com",
+"title": "Explosion at Tennessee military explosives plant: Multiple deaths, some missing",
+"fips": "47081"
+},
+{
+"url": "https://www.advocate-news.com/2025/10/10/tennessee-explosion/",
+"seen": "2025-10-10T17:00Z",
+"source": "advocate-news.com",
+"title": "Blast at a Tennessee explosives plant leaves multiple people dead",
+"fips": "47081"
+},
+{
+"url": "https://www.yahoo.com/news/articles/powerful-blast-tennessee-military-explosives-150213503.html",
+"seen": "2025-10-10T17:00Z",
+"source": "yahoo.com",
+"title": "Blast at a Tennessee explosives plant leaves multiple people dead and missing, sheriff says",
+"fips": "47081"
+},
+{
+"url": "https://www.sandiegouniontribune.com/2025/10/10/philippines-earthquakes/",
+"seen": "2025-10-10T17:00Z",
+"source": "sandiegouniontribune.com",
+"title": "2 powerful quakes strike off southern Philippines, killing at least 7",
+"fips": "15003"
+},
+{
+"url": "https://nextcity.org/urbanist-news/la-tenants-strikes-forced-a-major-landlord-to-refund-opaque-utility-fees",
+"seen": "2025-10-10T17:00Z",
+"source": "nextcity.org",
+"title": "LA Tenants' Strikes Forced a Major Landlord to Refund Opaque Utility Fees. Their Fight Isn't Over.",
+"fips": "06037"
+},
+{
+"url": "https://www.whqr.org/national/2025-10-10/shut-down-but-not-silenced-federal-workers-find-their-voice",
+"seen": "2025-10-10T17:00Z",
+"source": "whqr.org",
+"title": "Shut down but not silenced: Federal workers find their voice",
+"fips": "02020"
+},
+{
+"url": "https://www.whqr.org/national/2025-10-10/shut-down-but-not-silenced-federal-workers-find-their-voice",
+"seen": "2025-10-10T17:00Z",
+"source": "whqr.org",
+"title": "Shut down but not silenced: Federal workers find their voice",
+"fips": "24033"
+},
+{
+"url": "https://www.sandiegouniontribune.com/2025/10/10/tennessee-explosion/",
+"seen": "2025-10-10T17:00Z",
+"source": "sandiegouniontribune.com",
+"title": "Blast at a Tennessee explosives plant leaves multiple people dead",
+"fips": "47081"
+},
+{
+"url": "https://www.pasadenastarnews.com/2025/10/10/shutdown-could-delay-27-of-southern-california-home-sales/",
+"seen": "2025-10-10T17:00Z",
+"source": "pasadenastarnews.com",
+"title": "27% of Southern California home sales at risk of shutdown delay",
+"fips": "06065"
+},
+{
+"url": "https://www.pasadenastarnews.com/2025/10/10/shutdown-could-delay-27-of-southern-california-home-sales/",
+"seen": "2025-10-10T17:00Z",
+"source": "pasadenastarnews.com",
+"title": "27% of Southern California home sales at risk of shutdown delay",
+"fips": "06059"
+},
+{
+"url": "https://www.pasadenastarnews.com/2025/10/10/shutdown-could-delay-27-of-southern-california-home-sales/",
+"seen": "2025-10-10T17:00Z",
+"source": "pasadenastarnews.com",
+"title": "27% of Southern California home sales at risk of shutdown delay",
+"fips": "06111"
+},
+{
+"url": "https://www.pasadenastarnews.com/2025/10/10/shutdown-could-delay-27-of-southern-california-home-sales/",
+"seen": "2025-10-10T17:00Z",
+"source": "pasadenastarnews.com",
+"title": "27% of Southern California home sales at risk of shutdown delay",
+"fips": "06037"
+},
+{
+"url": "https://www.pasadenastarnews.com/2025/10/10/shutdown-could-delay-27-of-southern-california-home-sales/",
+"seen": "2025-10-10T17:00Z",
+"source": "pasadenastarnews.com",
+"title": "27% of Southern California home sales at risk of shutdown delay",
+"fips": "06073"
+},
+{
+"url": "https://www.pasadenastarnews.com/2025/10/10/shutdown-could-delay-27-of-southern-california-home-sales/",
+"seen": "2025-10-10T17:00Z",
+"source": "pasadenastarnews.com",
+"title": "27% of Southern California home sales at risk of shutdown delay",
+"fips": "06071"
+},
+{
+"url": "https://www.orlandosentinel.com/2025/10/10/tennessee-explosion/",
+"seen": "2025-10-10T17:00Z",
+"source": "orlandosentinel.com",
+"title": "Blast at a Tennessee explosives plant leaves multiple people dead",
+"fips": "47081"
+},
+{
+"url": "https://www.winnipegfreepress.com/world/2025/10/10/what-to-know-about-the-blast-at-a-tennessee-explosives-plant-that-claimed-lives",
+"seen": "2025-10-10T17:00Z",
+"source": "winnipegfreepress.com",
+"title": "What to know about the blast at a Tennessee explosives plant that claimed lives \u2013 Winnipeg Free Press",
+"fips": "47081"
+},
+{
+"url": "https://www.goskagit.com/news/nation/noreaster-without-a-name-to-bring-ocean-flooding-and-high-winds-to-us-east-coast/article_52715207-d62d-5e3b-bb00-2b1f3a254327.html",
+"seen": "2025-10-10T17:00Z",
+"source": "goskagit.com",
+"title": "Nor'easter without a name to bring ocean flooding and high winds to US East Coast",
+"fips": "45019"
+},
+{
+"url": "https://www.theguardian.com/us-news/2025/oct/10/tennessee-military-explosives-plant-explosion",
+"seen": "2025-10-10T17:00Z",
+"source": "theguardian.com",
+"title": "Multiple people dead or missing after powerful blast at Tennessee military explosives plant",
+"fips": "47081"
+},
+{
+"url": "https://www.cbsnews.com/news/explosion-tennessee-accurate-energetic-systems/",
+"seen": "2025-10-10T17:00Z",
+"source": "cbsnews.com",
+"title": "Deadly blast rips through military explosives facility in Tennessee",
+"fips": "47081"
+},
+{
+"url": "https://www.reporterherald.com/2025/10/10/tennessee-explosion/",
+"seen": "2025-10-10T17:00Z",
+"source": "reporterherald.com",
+"title": "Blast at a Tennessee explosives plant leaves multiple people dead",
+"fips": "47081"
+},
+{
+"url": "https://abc7ny.com/post/powerful-blast-tennessee-military-explosives-plant-rattles-homes-miles-away/17978852/",
+"seen": "2025-10-10T17:00Z",
+"source": "abc7ny.com",
+"title": "Tennessee explosives plant: Multiple people dead in 'devastating blast' at explosives manufacturer in Tennessee",
+"fips": "47081"
+},
+{
+"url": "https://www.sun-sentinel.com/2025/10/10/philippines-earthquakes/",
+"seen": "2025-10-10T17:00Z",
+"source": "sun-sentinel.com",
+"title": "2 powerful quakes strike off southern Philippines, killing at least 7",
+"fips": "15003"
+},
+{
+"url": "https://www.washingtonexaminer.com/news/investigations/3845661/pressure-mounts-investigations-mismanagement-lachman-palisades-fires-california/",
+"seen": "2025-10-10T17:00Z",
+"source": "washingtonexaminer.com",
+"title": "Pressure mounts for investigations into LA fire mismanagement",
+"fips": "06037"
+},
+{
+"url": "https://abcnews.go.com/US/wireStory/powerful-blast-tennessee-military-explosives-plant-rattles-homes-126404194",
+"seen": "2025-10-10T17:00Z",
+"source": "go.com",
+"title": "Powerful blast at a Tennessee military explosives plant rattles homes miles away",
+"fips": "47081"
+},
+{
+"url": "https://gringogazette.com/2025/10/10/a-second-powerful-earthquake-strikes-off-southern-philippines-after-first-one-kills-at-least-6/",
+"seen": "2025-10-10T17:00Z",
+"source": "gringogazette.com",
+"title": "A second powerful earthquake strikes off southern Philippines after first one kills at least 6",
+"fips": "15003"
+},
+{
+"url": "https://eladelantado.com/en/tsa-agents-shutdown/",
+"seen": "2025-10-10T17:15Z",
+"source": "eladelantado.com",
+"title": "US airports in collapse - more than 400 TSA agents miss work in New York and Philadelphia for not being paid during the shutdown",
+"fips": "42101"
+},
+{
+"url": "https://www.wmal.com/2025/10/10/michael-whatley-to-newsmax-dems-playing-politics-with-shutdown/",
+"seen": "2025-10-10T17:15Z",
+"source": "wmal.com",
+"title": "Michael Whatley to Newsmax: Dems Playing Politics With Shutdown",
+"fips": "37119"
+},
+{
+"url": "https://www.wmtw.com/article/tennessee-explosion-military-explosives-company/69000403",
+"seen": "2025-10-10T17:15Z",
+"source": "wmtw.com",
+"title": "Tennessee explosion reported at military explosives company",
+"fips": "47081"
+},
+{
+"url": "https://www.butlereagle.com/20251010/two-powerful-quakes-strike-off-southern-philippines-killing-at-least-7-people/",
+"seen": "2025-10-10T17:15Z",
+"source": "butlereagle.com",
+"title": "Two powerful quakes strike off southern Philippines, killing at least 7 people",
+"fips": "15003"
+},
+{
+"url": "https://www.nbcnews.com/politics/congress/government-shutdown-how-end-paychecks-air-traffic-obamacare-rcna236632",
+"seen": "2025-10-10T17:15Z",
+"source": "nbcnews.com",
+"title": "How the government shutdown could end: 3 big pressure points",
+"fips": "51059"
+},
+{
+"url": "https://www.nbcnews.com/politics/congress/government-shutdown-how-end-paychecks-air-traffic-obamacare-rcna236632",
+"seen": "2025-10-10T17:15Z",
+"source": "nbcnews.com",
+"title": "How the government shutdown could end: 3 big pressure points",
+"fips": "08031"
+},
+{
+"url": "https://92moose.fm/ixp/494/p/maine-county-most-flood-ready/",
+"seen": "2025-10-10T17:15Z",
+"source": "92moose.fm",
+"title": "This Maine County Ranks Among the Nation's Most Flood-Ready",
+"fips": "23023"
+},
+{
+"url": "https://thehill.com/homenews/state-watch/5549639-19-unaccounted-for-casualties-reported-after-explosion-at-tennessee-manufacturing-plant/",
+"seen": "2025-10-10T17:15Z",
+"source": "thehill.com",
+"title": "19 unaccounted for, casualties reported after explosion at Tennessee manufacturing plant",
+"fips": "47081"
+},
+{
+"url": "https://www.stripes.com/theaters/us/2025-10-10/tennessee-military-explosives-plant-explosion-19381983.html",
+"seen": "2025-10-10T17:15Z",
+"source": "stripes.com",
+"title": "Blast at a Tennessee explosives plant leaves multiple people dead and missing, sheriff says",
+"fips": "47081"
+},
+{
+"url": "https://www.aol.co.uk/articles/multiple-people-dead-explosion-tennessee-162824201.html",
+"seen": "2025-10-10T17:15Z",
+"source": "aol.co.uk",
+"title": "'Multiple people' dead after explosion at Tennessee plant as crews search rubble for missing workers",
+"fips": "47081"
+},
+{
+"url": "https://www.wcsufm.org/latest-from-npr/2025-10-10/shut-down-but-not-silenced-federal-workers-find-their-voice",
+"seen": "2025-10-10T17:15Z",
+"source": "wcsufm.org",
+"title": "Shut down but not silenced: Federal workers find their voice",
+"fips": "02020"
+},
+{
+"url": "https://www.wcsufm.org/latest-from-npr/2025-10-10/shut-down-but-not-silenced-federal-workers-find-their-voice",
+"seen": "2025-10-10T17:15Z",
+"source": "wcsufm.org",
+"title": "Shut down but not silenced: Federal workers find their voice",
+"fips": "24033"
+},
+{
+"url": "https://urbanmilwaukee.com/pressrelease/fema-individual-assistance-for-milwaukee-county-flood-survivors-tops-80-million-with-one-month-left-to-apply/",
+"seen": "2025-10-10T17:15Z",
+"source": "urbanmilwaukee.com",
+"title": "FEMA Individual Assistance for Milwaukee County Flood Survivors Tops $80 Million with One Month Left to Apply",
+"fips": "55079"
+},
+{
+"url": "https://www.wnep.com/article/news/nation-world/explosion-bucksnort-tennessee-accurate-energetic-systems-explosives-manufacturer/507-4dd50c52-d1eb-433e-b4dd-15c1d154dca7",
+"seen": "2025-10-10T17:15Z",
+"source": "wnep.com",
+"title": "Explosion at Tennessee military explosives plant: Multiple deaths, some missing",
+"fips": "47081"
+},
+{
+"url": "https://www.hometownstations.com/news/national/two-powerful-quakes-strike-off-southern-philippines-killing-at-least-7-people/article_0d720394-5a7c-5b4e-b3b5-5f9d1c30cd5b.html",
+"seen": "2025-10-10T17:15Z",
+"source": "hometownstations.com",
+"title": "Two powerful quakes strike off southern Philippines, killing at least 7 people",
+"fips": "15003"
+},
+{
+"url": "https://mymotherlode.com/news/national/10052669/powerful-blast-at-a-tennessee-military-explosives-plant-rattles-homes-miles-away.html",
+"seen": "2025-10-10T17:15Z",
+"source": "mymotherlode.com",
+"title": "Blast at a Tennessee explosives plant leaves multiple people dead and missing, sheriff says",
+"fips": "47081"
+},
+{
+"url": "https://ktbb.com/post/?p=1448348",
+"seen": "2025-10-10T17:15Z",
+"source": "ktbb.com",
+"title": "Multiple people dead in 'devastating blast' at explosives manufacturer in Tennessee: Sheriff \u2013 KTBB News, Weather, Talk",
+"fips": "47081"
+},
+{
+"url": "https://www.cnn.com/2025/10/10/us/hickman-county-explosion-tennessee",
+"seen": "2025-10-10T17:15Z",
+"source": "cnn.com",
+"title": "Accurate Energetic Systems, LLS: Explosion reported at military explosives company in Tennessee",
+"fips": "47081"
+},
+{
+"url": "https://www.dailybulletin.com/2025/10/10/shutdown-could-delay-27-of-southern-california-home-sales/",
+"seen": "2025-10-10T17:15Z",
+"source": "dailybulletin.com",
+"title": "27% of Southern California home sales at risk of shutdown delay",
+"fips": "06065"
+},
+{
+"url": "https://www.dailybulletin.com/2025/10/10/shutdown-could-delay-27-of-southern-california-home-sales/",
+"seen": "2025-10-10T17:15Z",
+"source": "dailybulletin.com",
+"title": "27% of Southern California home sales at risk of shutdown delay",
+"fips": "06059"
+},
+{
+"url": "https://www.dailybulletin.com/2025/10/10/shutdown-could-delay-27-of-southern-california-home-sales/",
+"seen": "2025-10-10T17:15Z",
+"source": "dailybulletin.com",
+"title": "27% of Southern California home sales at risk of shutdown delay",
+"fips": "06111"
+},
+{
+"url": "https://www.dailybulletin.com/2025/10/10/shutdown-could-delay-27-of-southern-california-home-sales/",
+"seen": "2025-10-10T17:15Z",
+"source": "dailybulletin.com",
+"title": "27% of Southern California home sales at risk of shutdown delay",
+"fips": "06037"
+},
+{
+"url": "https://www.dailybulletin.com/2025/10/10/shutdown-could-delay-27-of-southern-california-home-sales/",
+"seen": "2025-10-10T17:15Z",
+"source": "dailybulletin.com",
+"title": "27% of Southern California home sales at risk of shutdown delay",
+"fips": "06073"
+},
+{
+"url": "https://www.dailybulletin.com/2025/10/10/shutdown-could-delay-27-of-southern-california-home-sales/",
+"seen": "2025-10-10T17:15Z",
+"source": "dailybulletin.com",
+"title": "27% of Southern California home sales at risk of shutdown delay",
+"fips": "06071"
+},
+{
+"url": "https://www.cbs19.tv/article/news/nation-world/explosion-bucksnort-tennessee-accurate-energetic-systems-explosives-manufacturer/507-4dd50c52-d1eb-433e-b4dd-15c1d154dca7",
+"seen": "2025-10-10T17:15Z",
+"source": "cbs19.tv",
+"title": "Explosion at Tennessee military explosives plant: Multiple deaths, some missing",
+"fips": "47081"
+},
+{
+"url": "https://www.cbs8.com/article/news/nation-world/explosion-bucksnort-tennessee-accurate-energetic-systems-explosives-manufacturer/507-4dd50c52-d1eb-433e-b4dd-15c1d154dca7",
+"seen": "2025-10-10T17:15Z",
+"source": "cbs8.com",
+"title": "Explosion at Tennessee military explosives plant: Multiple deaths, some missing",
+"fips": "47081"
+},
+{
+"url": "https://www.smdailyjournal.com/news/national/what-to-know-about-the-blast-at-a-tennessee-explosives-plant-that-claimed-lives/article_caf65479-b79e-5131-8cff-6b031905bc4f.html",
+"seen": "2025-10-10T17:15Z",
+"source": "smdailyjournal.com",
+"title": "What to know about the blast at a Tennessee explosives plant that claimed lives",
+"fips": "47081"
+},
+{
+"url": "https://www.smdailyjournal.com/news/national/blast-at-a-tennessee-explosives-plant-leaves-multiple-people-dead-and-missing-sheriff-says/article_b53a5086-dab4-58e1-9ad6-cdfdcbc493da.html",
+"seen": "2025-10-10T17:15Z",
+"source": "smdailyjournal.com",
+"title": "Blast at a Tennessee explosives plant leaves multiple people dead and missing, sheriff says",
+"fips": "47081"
+},
+{
+"url": "https://www.kunm.org/kunm-news-update/2025-10-10/fri-tropical-storm-priscilla-to-drench-southwest-us-raising-deadly-flash-flood-risk-more",
+"seen": "2025-10-10T17:15Z",
+"source": "kunm.org",
+"title": "FRI: Tropical Storm Priscilla to drench Southwest US, raising deadly flash flood risk, + More",
+"fips": "04013"
+},
+{
+"url": "https://www.kunm.org/kunm-news-update/2025-10-10/fri-tropical-storm-priscilla-to-drench-southwest-us-raising-deadly-flash-flood-risk-more",
+"seen": "2025-10-10T17:15Z",
+"source": "kunm.org",
+"title": "FRI: Tropical Storm Priscilla to drench Southwest US, raising deadly flash flood risk, + More",
+"fips": "35001"
+},
+{
+"url": "https://www.kunm.org/kunm-news-update/2025-10-10/fri-tropical-storm-priscilla-to-drench-southwest-us-raising-deadly-flash-flood-risk-more",
+"seen": "2025-10-10T17:15Z",
+"source": "kunm.org",
+"title": "FRI: Tropical Storm Priscilla to drench Southwest US, raising deadly flash flood risk, + More",
+"fips": "35013"
+},
+{
+"url": "https://www.newsweek.com/eastern-radiologist-pay-325-million-settlement-cyberattack-lawsuit-2135121",
+"seen": "2025-10-10T17:15Z",
+"source": "newsweek.com",
+"title": "Eastern Radiologist to Pay $3.25 Million Settlement in Cyberattack Lawsuit",
+"fips": "37119"
+},
+{
+"url": "https://www.wbaltv.com/article/tennessee-explosion-military-explosives-company/69000403",
+"seen": "2025-10-10T17:15Z",
+"source": "wbaltv.com",
+"title": "Tennessee explosion reported at military explosives company",
+"fips": "47081"
+},
+{
+"url": "https://www.gulfcoastnewsnow.com/article/tennessee-explosion-military-explosives-company/69000403",
+"seen": "2025-10-10T17:15Z",
+"source": "gulfcoastnewsnow.com",
+"title": "Tennessee explosion reported at military explosives company",
+"fips": "47081"
+},
+{
+"url": "https://www.sungazette.com/news/top-news/2025/10/blast-at-a-tennessee-explosives-plant-leaves-multiple-people-dead-and-missing-sheriff-says/",
+"seen": "2025-10-10T17:15Z",
+"source": "sungazette.com",
+"title": "Blast at a Tennessee explosives plant leaves multiple people dead and missing, sheriff says | News, Sports, Jobs",
+"fips": "47081"
+},
+{
+"url": "https://www.pilotonline.com/2025/10/10/tennessee-explosion/",
+"seen": "2025-10-10T17:15Z",
+"source": "pilotonline.com",
+"title": "Blast at a Tennessee explosives plant leaves multiple people dead",
+"fips": "47081"
+},
+{
+"url": "https://www.yahoo.com/news/articles/military-wife-confronts-mike-johnson-163630710.html",
+"seen": "2025-10-10T17:30Z",
+"source": "yahoo.com",
+"title": "Military wife confronts Mike Johnson as shutdown drags on, says her kids 'could die'",
+"fips": "36119"
+},
+{
+"url": "https://www.yahoo.com/news/articles/military-wife-confronts-mike-johnson-163630710.html",
+"seen": "2025-10-10T17:30Z",
+"source": "yahoo.com",
+"title": "Military wife confronts Mike Johnson as shutdown drags on, says her kids 'could die'",
+"fips": "51059"
+},
+{
+"url": "https://www.king5.com/article/news/nation-world/explosion-bucksnort-tennessee-accurate-energetic-systems-explosives-manufacturer/507-4dd50c52-d1eb-433e-b4dd-15c1d154dca7",
+"seen": "2025-10-10T17:30Z",
+"source": "king5.com",
+"title": "Explosion at Tennessee military explosives plant: Multiple deaths, some missing",
+"fips": "47081"
+},
+{
+"url": "https://www.masslive.com/news/2025/10/mass-legislator-files-bill-to-crack-down-on-explosion-of-violent-street-takeovers.html",
+"seen": "2025-10-10T17:30Z",
+"source": "masslive.com",
+"title": "Mass. legislator files bill to crack down on explosion of violent street takeovers",
+"fips": "25025"
+},
+{
+"url": "https://www.krmg.com/news/local/man-charged-highway-169-road-rage-shooting/OAHS22OAGVGJRPVBYHUMYQWLRE/",
+"seen": "2025-10-10T17:30Z",
+"source": "krmg.com",
+"title": "Man charged in Highway 169 road rage shooting",
+"fips": "40143"
+},
+{
+"url": "https://www.the-independent.com/news/world/americas/crime/tennessee-bucksnort-plant-explosion-death-toll-live-updates-b2843406.html",
+"seen": "2025-10-10T17:30Z",
+"source": "the-independent.com",
+"title": "Tennessee plant explosion live updates: Massive blast kills 'multiple people' as emergency crews respond",
+"fips": "47081"
+},
+{
+"url": "https://toronto.citynews.ca/2025/10/10/blast-at-a-tennessee-explosives-plant-leaves-multiple-people-dead-and-missing-sheriff-says/",
+"seen": "2025-10-10T17:30Z",
+"source": "toronto.citynews.ca",
+"title": "Blast at a Tennessee explosives plant leaves multiple people dead and missing, sheriff says",
+"fips": "47081"
+},
+{
+"url": "https://www.wcvb.com/article/vehicles-catch-fire-power-lines-down-in-waltham-parking-lot/69000178",
+"seen": "2025-10-10T17:30Z",
+"source": "wcvb.com",
+"title": "Vehicles catch fire, power lines down in Waltham parking lot",
+"fips": "25017"
+},
+{
+"url": "https://www.whio.com/news/local/family-files-wrongful-death-lawsuit-against-miami-twp-police-shooting-death-21-year-old/I54DAMCQ45BRFBAS5RMV5GBI54/",
+"seen": "2025-10-10T17:30Z",
+"source": "whio.com",
+"title": "Family files wrongful death lawsuit against Miami Twp. Police in shooting death of 21-year-old",
+"fips": "12086"
+},
+{
+"url": "https://www.kedm.org/npr-national-news/2025-10-10/shut-down-but-not-silenced-federal-workers-find-their-voice",
+"seen": "2025-10-10T17:30Z",
+"source": "kedm.org",
+"title": "Shut down but not silenced: Federal workers find their voice",
+"fips": "02020"
+},
+{
+"url": "https://www.kedm.org/npr-national-news/2025-10-10/shut-down-but-not-silenced-federal-workers-find-their-voice",
+"seen": "2025-10-10T17:30Z",
+"source": "kedm.org",
+"title": "Shut down but not silenced: Federal workers find their voice",
+"fips": "24033"
+},
+{
+"url": "https://www.kgw.com/article/news/nation-world/explosion-bucksnort-tennessee-accurate-energetic-systems-explosives-manufacturer/507-4dd50c52-d1eb-433e-b4dd-15c1d154dca7",
+"seen": "2025-10-10T17:30Z",
+"source": "kgw.com",
+"title": "Explosion at Tennessee military explosives plant: Multiple deaths, some missing",
+"fips": "47081"
+},
+{
+"url": "https://www.dailymail.co.uk/news/article-15181657/bomb-factory-explosion-tennessee-bucksnort-hickman-county-accurate-arms-energetic-systems.html",
+"seen": "2025-10-10T17:30Z",
+"source": "dailymail.co.uk",
+"title": "Tennessee bomb factory explosion feared to have killed 19 was felt TWENTY ONE miles away: Live updates",
+"fips": "47081"
+},
+{
+"url": "https://www.yoursourceone.com/news/national_news/powerful-blast-at-tennessee-military-explosives-plant-rattles-homes-miles-away/article_7d4c7d42-f40d-5638-a691-af05a71dc39c.html",
+"seen": "2025-10-10T17:30Z",
+"source": "yoursourceone.com",
+"title": "Powerful blast at Tennessee military explosives plant rattles homes miles away",
+"fips": "47081"
+},
+{
+"url": "https://www.wcvb.com/article/tennessee-explosion-military-explosives-company/69000403",
+"seen": "2025-10-10T17:30Z",
+"source": "wcvb.com",
+"title": "Tennessee explosion reported at military explosives company",
+"fips": "47081"
+},
+{
+"url": "https://www.wxii12.com/article/tennessee-explosion-military-explosives-company/69000403",
+"seen": "2025-10-10T17:30Z",
+"source": "wxii12.com",
+"title": "Tennessee explosion reported at military explosives company",
+"fips": "47081"
+},
+{
+"url": "https://www.krmg.com/news/blast-tennessee/WLPKI2V6ZEZ2VOWP2F7ZC6LZXI/",
+"seen": "2025-10-10T17:30Z",
+"source": "krmg.com",
+"title": "Tennessee explosives plant blast leaves multiple people dead and missing",
+"fips": "47081"
+},
+{
+"url": "https://www.ocregister.com/2025/10/10/tennessee-explosion/",
+"seen": "2025-10-10T17:30Z",
+"source": "ocregister.com",
+"title": "Blast at a Tennessee explosives plant leaves multiple people dead",
+"fips": "47081"
+},
+{
+"url": "https://abc17news.com/news/national-world/cnn-national/2025/10/10/people-unaccounted-for-after-explosion-reported-at-military-explosives-company-in-tennessee/",
+"seen": "2025-10-10T17:30Z",
+"source": "abc17news.com",
+"title": "Massive blast at military explosives plant in Tennessee leaves multiple people dead, several 'unaccounted for'",
+"fips": "47081"
+},
+{
+"url": "https://www.timesnews.net/ap/national/powerful-blast-at-tennessee-military-explosives-plant-rattles-homes-miles-away/article_a9879916-34ac-5907-80d3-d471d35b047b.html",
+"seen": "2025-10-10T17:30Z",
+"source": "timesnews.net",
+"title": "Powerful blast at Tennessee military explosives plant rattles homes miles away",
+"fips": "47081"
+},
+{
+"url": "https://www.nbcnews.com/news/us-news/explosion-rocks-tennessee-plant-rcna236904",
+"seen": "2025-10-10T17:30Z",
+"source": "nbcnews.com",
+"title": "Deadly explosion rocks Tennessee plant, leaving 'several people unaccounted for'",
+"fips": "47081"
+},
+{
+"url": "https://www.wisn.com/article/tennessee-explosion-military-explosives-company/69000403",
+"seen": "2025-10-10T17:30Z",
+"source": "wisn.com",
+"title": "Tennessee explosion reported at military explosives company",
+"fips": "47081"
+},
+{
+"url": "https://www.wwaytv3.com/blast-at-a-tennessee-military-explosives-plant-leaves-multiple-people-dead-and-missing-sheriff-says/",
+"seen": "2025-10-10T17:30Z",
+"source": "wwaytv3.com",
+"title": "Blast at a Tennessee military explosives plant leaves multiple people dead and missing, sheriff says",
+"fips": "47081"
+},
+{
+"url": "https://kissfm969.com/how-shutdown-hurts-amarillo/",
+"seen": "2025-10-10T17:30Z",
+"source": "kissfm969.com",
+"title": "Shutdown Hits Amarillo: Aid, WIC, Travel at Risk",
+"fips": "48375"
+},
+{
+"url": "https://abc17news.com/news/national-world/cnn-national/2025/10/10/people-unaccounted-for-after-explosion-reported-at-military-explosives-company-in-tennessee-2/",
+"seen": "2025-10-10T17:30Z",
+"source": "abc17news.com",
+"title": "Massive blast at military explosives plant in Tennessee leaves multiple people dead, several 'unaccounted for'",
+"fips": "47081"
+},
+{
+"url": "https://www.wlky.com/article/tennessee-explosion-military-explosives-company/69000403",
+"seen": "2025-10-10T17:30Z",
+"source": "wlky.com",
+"title": "Tennessee explosion reported at military explosives company",
+"fips": "47081"
+},
+{
+"url": "https://www.breitbart.com/crime/2025/10/10/deputy-mayor-absent-during-ca-wildfires-because-he-called-fake-bomb-threat-receives-light-sentence/",
+"seen": "2025-10-10T17:45Z",
+"source": "breitbart.com",
+"title": "Dep. Mayor on Suspension During CA Fires for Fake Bomb Threat Gets Probation",
+"fips": "06037"
+},
+{
+"url": "https://wchstv.com/news/nation-world/blast-at-a-tennessee-explosives-plant-leaves-multiple-people-dead-or-missing-sheriff-says",
+"seen": "2025-10-10T17:45Z",
+"source": "wchstv.com",
+"title": "Blast at a Tennessee explosives plant leaves multiple people dead or missing, sheriff says",
+"fips": "47081"
+},
+{
+"url": "https://www.el-balad.com/6728894",
+"seen": "2025-10-10T17:45Z",
+"source": "el-balad.com",
+"title": "Explosion Rocks Tennessee Military Explosives Firm, Accurate Energetic Systems",
+"fips": "47081"
+},
+{
+"url": "https://www.cbc.ca/news/world/tennessee-explosion-9.6934873",
+"seen": "2025-10-10T17:45Z",
+"source": "cbc.ca",
+"title": "Multiple people dead after blast levels Tennessee military explosives plant",
+"fips": "47081"
+},
+{
+"url": "https://www.latimes.com/world-nation/story/2025-10-10/powerful-blast-at-a-tennessee-military-explosives-plant-rattles-homes-miles-away",
+"seen": "2025-10-10T17:45Z",
+"source": "latimes.com",
+"title": "Blast at a Tennessee explosives plant leaves multiple people dead and missing, sheriff says",
+"fips": "47081"
+},
+{
+"url": "https://foxsanantonio.com/newsletter-daily/poll-should-federal-workers-and-military-get-back-pay-after-government-shutdown-ends-san-antonio-texas-soldiers-airmen-president-donald-trump-republicans-democrats",
+"seen": "2025-10-10T17:45Z",
+"source": "foxsanantonio.com",
+"title": "POLL: Should federal workers and military get back pay after government shutdown ends?",
+"fips": "48029"
+},
+{
+"url": "https://foxsanantonio.com/newsletter-daily/poll-should-federal-workers-and-military-get-back-pay-after-government-shutdown-ends-san-antonio-texas-soldiers-airmen-president-donald-trump-republicans-democrats",
+"seen": "2025-10-10T17:45Z",
+"source": "foxsanantonio.com",
+"title": "POLL: Should federal workers and military get back pay after government shutdown ends?",
+"fips": "08041"
+},
+{
+"url": "https://www.brandonsun.com/world/2025/10/10/blast-at-a-tennessee-military-explosives-plant-leaves-multiple-people-dead-and-missing-sheriff-says",
+"seen": "2025-10-10T17:45Z",
+"source": "brandonsun.com",
+"title": "Blast at a Tennessee explosives plant leaves multiple people dead and missing, sheriff says \u2013 Brandon Sun",
+"fips": "47081"
+},
+{
+"url": "https://www.brandonsun.com/world/2025/10/10/blast-at-a-tennessee-military-explosives-plant-leaves-multiple-people-dead-and-missing-sheriff-says",
+"seen": "2025-10-10T17:45Z",
+"source": "brandonsun.com",
+"title": "Blast at a Tennessee explosives plant leaves multiple people dead and missing, sheriff says \u2013 Brandon Sun",
+"fips": "24005"
+},
+{
+"url": "https://www.nvdaily.com/associated_press_national/noreaster-without-a-name-to-bring-ocean-flooding-and-high-winds-to-us-east-coast/article_340dcb02-272a-5fd4-b741-1783b9b579da.html",
+"seen": "2025-10-10T17:45Z",
+"source": "nvdaily.com",
+"title": "Nor'easter without a name to bring ocean flooding and high winds to US East Coast",
+"fips": "45019"
+},
+{
+"url": "https://tucson.com/ap/national/article_14f542dc-12f4-5ea9-99c4-d163618f47f8.html",
+"seen": "2025-10-10T17:45Z",
+"source": "tucson.com",
+"title": "What to know: Tropical Storm Priscilla to drench Southwest US, raising deadly flash flood risk",
+"fips": "04013"
+},
+{
+"url": "https://yellowhammernews.com/7-things-shutdown-will-go-on-until-tuesday-deshler-hs-case-not-over-according-to-father-and-more/",
+"seen": "2025-10-10T17:45Z",
+"source": "yellowhammernews.com",
+"title": "7 Things: Shutdown will go on until Tuesday; Deshler HS case 'not over,' according to father; and more ...",
+"fips": "01089"
+},
+{
+"url": "https://www.wmur.com/article/tennessee-explosion-military-explosives-company/69000403",
+"seen": "2025-10-10T17:45Z",
+"source": "wmur.com",
+"title": "Tennessee explosion at military explosives company",
+"fips": "47081"
+},
+{
+"url": "https://globalnews.ca/news/11473525/tennessee-explosives-plant-blast/",
+"seen": "2025-10-10T17:45Z",
+"source": "globalnews.ca",
+"title": "Multiple dead following blast at Tennessee explosive plant, sheriff says - National",
+"fips": "47081"
+},
+{
+"url": "http://theitem.com/stories/powerful-blast-at-a-tennessee-military-explosives-plant-rattles-homes-miles-away,434968",
+"seen": "2025-10-10T17:45Z",
+"source": "theitem.com",
+"title": "Powerful blast at a Tennessee military explosives plant rattles homes miles away",
+"fips": "47081"
+},
+{
+"url": "https://www.aol.co.uk/articles/multiple-killed-blast-military-explosives-170423229.html",
+"seen": "2025-10-10T17:45Z",
+"source": "aol.co.uk",
+"title": "Multiple killed in blast at military explosives factory in Tennessee",
+"fips": "47081"
+},
+{
+"url": "https://www.theboneonline.com/news/national/multiple-people-dead-devastating-blast-explosives-manufacturer-tennessee-sheriff/4ZB3CML54E33BDEMVLQLSOJCVE/",
+"seen": "2025-10-10T17:45Z",
+"source": "theboneonline.com",
+"title": "Multiple people dead in 'devastating blast' at explosives manufacturer in Tennessee: Sheriff",
+"fips": "47081"
+},
+{
+"url": "https://www.bozemandailychronicle.com/ap_news/what-to-know-about-the-blast-at-a-tennessee-explosives-plant-that-claimed-lives/article_5ad36e23-fd9e-5a57-a6cf-3dcbf601002e.html",
+"seen": "2025-10-10T17:45Z",
+"source": "bozemandailychronicle.com",
+"title": "What to know about the blast at a Tennessee explosives plant that claimed lives",
+"fips": "47081"
+},
+{
+"url": "http://theitem.com/stories/blast-at-a-tennessee-explosives-plant-leaves-multiple-people-dead-and-missing-sheriff-says,434973",
+"seen": "2025-10-10T17:45Z",
+"source": "theitem.com",
+"title": "Blast at a Tennessee explosives plant leaves multiple people dead and missing, sheriff says",
+"fips": "47081"
+},
+{
+"url": "https://www.wjbc.com/2025/10/10/michael-whatley-to-newsmax-dems-playing-politics-with-shutdown/",
+"seen": "2025-10-10T17:45Z",
+"source": "wjbc.com",
+"title": "Michael Whatley to Newsmax: Dems Playing Politics With Shutdown",
+"fips": "37119"
+},
+{
+"url": "https://www.stcatharinesstandard.ca/news/world/united-states/what-to-know-about-the-blast-at-a-tennessee-explosives-plant-that-claimed-lives/article_07173cac-b6f7-58c1-9b25-478081e1a253.html",
+"seen": "2025-10-10T17:45Z",
+"source": "stcatharinesstandard.ca",
+"title": "What to know about the blast at a Tennessee explosives plant that claimed lives",
+"fips": "47081"
+},
+{
+"url": "https://www.kbtt.fm/syndicated-article/?id=1640927",
+"seen": "2025-10-10T18:00Z",
+"source": "kbtt.fm",
+"title": "Multiple people dead in 'devastating blast' at explosives manufacturer in Tennessee: Sheriff",
+"fips": "47081"
+},
+{
+"url": "https://localnews8.com/news/national-world/cnn-national/2025/10/10/people-unaccounted-for-after-explosion-reported-at-military-explosives-company-in-tennessee/",
+"seen": "2025-10-10T18:00Z",
+"source": "localnews8.com",
+"title": "Massive blast at military explosives plant in Tennessee leaves multiple people dead, several 'unaccounted for' - LocalNews8.com",
+"fips": "47081"
+},
+{
+"url": "https://www.foxla.com/news/hyundai-recall-cars-fire-risk",
+"seen": "2025-10-10T18:00Z",
+"source": "foxla.com",
+"title": "Hyundai recalling over 135,000 vehicles due to fire risk",
+"fips": "12086"
+},
+{
+"url": "https://www.moneycontrol.com/world/deadly-explosion-rocks-tennessee-munitions-plant-multiple-casualties-reported-article-13610095.html",
+"seen": "2025-10-10T18:00Z",
+"source": "moneycontrol.com",
+"title": "Deadly explosion rocks Tennessee munitions plant; multiple casualties reported",
+"fips": "47081"
+},
+{
+"url": "https://justthenews.com/government/local/multiple-people-missing-after-explosion-tennessee-military-explosives-facility",
+"seen": "2025-10-10T18:00Z",
+"source": "justthenews.com",
+"title": "At least 19 people unaccounted for after explosion at Tennessee military explosives facility",
+"fips": "47081"
+},
+{
+"url": "https://www.koco.com/article/tennessee-explosion-military-explosives-company/69000403",
+"seen": "2025-10-10T18:00Z",
+"source": "koco.com",
+"title": "Tennessee explosion at military explosives company",
+"fips": "47081"
+},
+{
+"url": "https://www.fox29.com/news/hyundai-recall-cars-fire-risk",
+"seen": "2025-10-10T18:00Z",
+"source": "fox29.com",
+"title": "Hyundai recalling over 135,000 vehicles due to fire risk",
+"fips": "12086"
+},
+{
+"url": "http://www.sitkasentinel.com/stories/powerful-blast-at-a-tennessee-military-explosives-plant-rattles-homes-miles-away,80641",
+"seen": "2025-10-10T18:00Z",
+"source": "sitkasentinel.com",
+"title": "Powerful blast at a Tennessee military explosives plant rattles homes miles away",
+"fips": "47081"
+},
+{
+"url": "http://www.morningsun.net/stories/what-to-know-about-the-blast-at-a-tennessee-explosives-plant-that-claimed-lives,258184",
+"seen": "2025-10-10T18:00Z",
+"source": "morningsun.net",
+"title": "What to know about the blast at a Tennessee explosives plant that claimed lives",
+"fips": "47081"
+},
+{
+"url": "https://www.foxla.com/news/southern-philippines-earthquakes",
+"seen": "2025-10-10T18:00Z",
+"source": "foxla.com",
+"title": "Powerful back-to-back earthquakes strike off southern Philippines",
+"fips": "15003"
+},
+{
+"url": "https://www.braintreeandwithamtimes.co.uk/news/national/25535239.multiple-people-dead-missing-blast-tennessee-military-explosives-plant/",
+"seen": "2025-10-10T18:00Z",
+"source": "braintreeandwithamtimes.co.uk",
+"title": "Multiple people dead or missing in blast at Tennessee military explosives plant",
+"fips": "47081"
+},
+{
+"url": "https://www.wcax.com/2025/10/10/noreaster-without-name-bring-ocean-flooding-high-winds-us-east-coast/",
+"seen": "2025-10-10T18:00Z",
+"source": "wcax.com",
+"title": "Nor'easter without a name to bring ocean flooding and high winds to US East Coast",
+"fips": "45019"
+},
+{
+"url": "https://www.wcax.com/2025/10/10/noreaster-without-name-bring-ocean-flooding-high-winds-us-east-coast/",
+"seen": "2025-10-10T18:00Z",
+"source": "wcax.com",
+"title": "Nor'easter without a name to bring ocean flooding and high winds to US East Coast",
+"fips": "12086"
+},
+{
+"url": "https://kgnu.org/nederland-structure-fire-cu-fan-behavior-flavored-tobacco-vote-longmont-air-traffic-control-pattern/",
+"seen": "2025-10-10T18:00Z",
+"source": "kgnu.org",
+"title": "Nederland fire update; the family of Pearl Street attack suspect is still detained in Texas immigration facility; Indigenous Peoples Day is Monday, CU Boulder launches new safety app, \u2013 KGNU Community Radio",
+"fips": "08013"
+},
+{
+"url": "https://kgnu.org/nederland-structure-fire-cu-fan-behavior-flavored-tobacco-vote-longmont-air-traffic-control-pattern/",
+"seen": "2025-10-10T18:00Z",
+"source": "kgnu.org",
+"title": "Nederland fire update; the family of Pearl Street attack suspect is still detained in Texas immigration facility; Indigenous Peoples Day is Monday, CU Boulder launches new safety app, \u2013 KGNU Community Radio",
+"fips": "08031"
+},
+{
+"url": "https://localnews8.com/news/national-world/cnn-national/2025/10/10/people-unaccounted-for-after-explosion-reported-at-military-explosives-company-in-tennessee-2/",
+"seen": "2025-10-10T18:00Z",
+"source": "localnews8.com",
+"title": "Massive blast at military explosives plant in Tennessee leaves multiple people dead, several 'unaccounted for' - LocalNews8.com",
+"fips": "47081"
+},
+{
+"url": "https://www.wfdd.org/weather/2025-10-10/high-tides-raise-flood-risk-in-carolinas-as-tropical-storms-churn-in-atlantic-and-pacific",
+"seen": "2025-10-10T18:00Z",
+"source": "wfdd.org",
+"title": "High tides raise flood risk in Carolinas as tropical storms churn in Atlantic and Pacific",
+"fips": "45019"
+},
+{
+"url": "https://www.perthnow.com.au/news/disaster-and-emergency/deaths-reported-after-blast-at-us-army-explosives-plant-c-20311918",
+"seen": "2025-10-10T18:00Z",
+"source": "perthnow.com.au",
+"title": "Deaths reported after blast at US army explosives plant",
+"fips": "47081"
+},
+{
+"url": "https://www.thestar.com.my/news/world/2025/10/11/blast-at-tennessee-explosives-plant-leaves-multiple-dead-others-missing",
+"seen": "2025-10-10T18:00Z",
+"source": "thestar.com.my",
+"title": "Blast at Tennessee explosives plant leaves multiple dead, others missing",
+"fips": "47081"
+},
+{
+"url": "https://www.dudleynews.co.uk/news/national/25535239.multiple-people-dead-missing-blast-tennessee-military-explosives-plant/",
+"seen": "2025-10-10T18:00Z",
+"source": "dudleynews.co.uk",
+"title": "Multiple people dead or missing in blast at Tennessee military explosives plant",
+"fips": "47081"
+},
+{
+"url": "https://www.yourlocalguardian.co.uk/news/national/25535239.multiple-people-dead-missing-blast-tennessee-military-explosives-plant/",
+"seen": "2025-10-10T18:00Z",
+"source": "yourlocalguardian.co.uk",
+"title": "Multiple people dead or missing in blast at Tennessee military explosives plant",
+"fips": "47081"
+},
+{
+"url": "https://dailycaller.com/2025/10/10/heres-whats-in-major-defense-bill-the-senate-just-passed-during-shutdown/",
+"seen": "2025-10-10T18:00Z",
+"source": "dailycaller.com",
+"title": "Here's What's In Major Defense Bill The Senate Just Passed During Shutdown",
+"fips": "17031"
+},
+{
+"url": "https://www.aol.com/articles/deadly-blast-rips-military-explosives-162804506.html",
+"seen": "2025-10-10T18:00Z",
+"source": "aol.com",
+"title": "Deadly blast rips through military explosives facility in Tennessee",
+"fips": "47081"
+},
+{
+"url": "https://www.kiiitv.com/article/news/nation-world/explosion-bucksnort-tennessee-accurate-energetic-systems-explosives-manufacturer/507-4dd50c52-d1eb-433e-b4dd-15c1d154dca7",
+"seen": "2025-10-10T18:00Z",
+"source": "kiiitv.com",
+"title": "Explosion at Tennessee military explosives plant: Multiple deaths, some missing",
+"fips": "47081"
+},
+{
+"url": "https://www.chesterstandard.co.uk/news/national/25535239.multiple-people-dead-missing-blast-tennessee-military-explosives-plant/",
+"seen": "2025-10-10T18:00Z",
+"source": "chesterstandard.co.uk",
+"title": "Multiple people dead or missing in blast at Tennessee military explosives plant",
+"fips": "47081"
+},
+{
+"url": "https://www.cravenherald.co.uk/news/national/25535239.multiple-people-dead-missing-blast-tennessee-military-explosives-plant/",
+"seen": "2025-10-10T18:00Z",
+"source": "cravenherald.co.uk",
+"title": "Multiple people dead or missing in blast at Tennessee military explosives plant",
+"fips": "47081"
+},
+{
+"url": "https://www.eastidahonews.com/2025/10/massive-blast-at-military-explosives-plant-in-tennessee-leaves-multiple-people-dead-several-unaccounted-for/",
+"seen": "2025-10-10T18:00Z",
+"source": "eastidahonews.com",
+"title": "Massive blast at military explosives plant in Tennessee leaves multiple people dead, several 'unaccounted for'",
+"fips": "47081"
+},
+{
+"url": "https://thebeatofthecapital.com/2025/10/10/19-unaccounted-for-casualties-reported-after-explosion-at-tennessee-manufacturing-plant/",
+"seen": "2025-10-10T18:00Z",
+"source": "thebeatofthecapital.com",
+"title": "19 unaccounted for, casualties reported after explosion at Tennessee manufacturing plant",
+"fips": "47081"
+},
+{
+"url": "https://www.12news.com/article/news/nation-world/explosion-bucksnort-tennessee-accurate-energetic-systems-explosives-manufacturer/507-4dd50c52-d1eb-433e-b4dd-15c1d154dca7",
+"seen": "2025-10-10T18:00Z",
+"source": "12news.com",
+"title": "Explosion at Tennessee military explosives plant: Multiple deaths, some missing",
+"fips": "47081"
+},
+{
+"url": "https://www.yahoo.com/news/articles/president-trump-begins-mass-layoffs-171813208.html",
+"seen": "2025-10-10T18:00Z",
+"source": "yahoo.com",
+"title": "President Trump begins mass layoffs of federal workers amid government shutdown",
+"fips": "36119"
+},
+{
+"url": "https://www.dw.com/en/tennessee-deadly-explosion-hits-military-munitions-plant/a-74314679",
+"seen": "2025-10-10T18:00Z",
+"source": "dw.com",
+"title": "Tennessee: Deadly explosion hits military munitions plant \u2013 DW \u2013 10/10/2025",
+"fips": "47081"
+},
+{
+"url": "https://www.countypress.co.uk/news/national/25535239.multiple-people-dead-missing-blast-tennessee-military-explosives-plant/",
+"seen": "2025-10-10T18:00Z",
+"source": "countypress.co.uk",
+"title": "Multiple people dead or missing in blast at Tennessee military explosives plant",
+"fips": "47081"
+},
+{
+"url": "https://www.eppingforestguardian.co.uk/news/national/25535239.multiple-people-dead-missing-blast-tennessee-military-explosives-plant/",
+"seen": "2025-10-10T18:00Z",
+"source": "eppingforestguardian.co.uk",
+"title": "Multiple people dead or missing in blast at Tennessee military explosives plant",
+"fips": "47081"
+},
+{
+"url": "https://www.belfasttelegraph.co.uk/news/world-news/multiple-people-dead-or-missing-in-blast-at-tennessee-military-explosives-plant/a1574787504.html",
+"seen": "2025-10-10T18:00Z",
+"source": "belfasttelegraph.co.uk",
+"title": "Multiple people dead or missing in blast at Tennessee military explosives plant",
+"fips": "47081"
+},
+{
+"url": "https://www.kens5.com/article/news/local/san-antonio-texas-safd-city-assessment-budget-response-time-funding-district-2-jalen-mckee-rodriguez-staffing/273-b9b2b175-88e7-49d6-8fbc-e45b8675840a",
+"seen": "2025-10-10T18:00Z",
+"source": "kens5.com",
+"title": "San Antonio City Council approves $1.4M fire department needs assessment",
+"fips": "48029"
+},
+{
+"url": "https://mix941kmxj.com/ixp/194/p/how-shutdown-hurts-amarillo/",
+"seen": "2025-10-10T18:00Z",
+"source": "mix941kmxj.com",
+"title": "Shutdown Hits Amarillo: Aid, WIC, Travel at Risk",
+"fips": "48375"
+},
+{
+"url": "https://people.com/multiple-people-dead-missing-blast-tennessee-explosives-plant-11828104",
+"seen": "2025-10-10T18:00Z",
+"source": "people.com",
+"title": "Multiple People Dead After Blast at Tennessee Explosives Plant",
+"fips": "47081"
+},
+{
+"url": "https://www.investmentnews.com/equities/shutdown-pain-ripples-through-us-economy-with-no-deal-in-sight/262496",
+"seen": "2025-10-10T18:00Z",
+"source": "investmentnews.com",
+"title": "Shutdown pain ripples through US economy with no deal in sight",
+"fips": "48113"
+},
+{
+"url": "https://www.kens5.com/article/news/nation-world/explosion-bucksnort-tennessee-accurate-energetic-systems-explosives-manufacturer/507-4dd50c52-d1eb-433e-b4dd-15c1d154dca7",
+"seen": "2025-10-10T18:00Z",
+"source": "kens5.com",
+"title": "Explosion at Tennessee military explosives plant: Multiple deaths, some missing",
+"fips": "47081"
+},
+{
+"url": "https://www.durangoherald.com/articles/powerful-blast-at-a-tennessee-military-explosives-plant-rattles-homes-miles-away/",
+"seen": "2025-10-10T18:00Z",
+"source": "durangoherald.com",
+"title": "Powerful blast at a Tennessee military explosives plant rattles homes miles away",
+"fips": "47081"
+},
+{
+"url": "https://www.durangoherald.com/articles/powerful-blast-at-a-tennessee-military-explosives-plant-rattles-homes-miles-away/",
+"seen": "2025-10-10T18:00Z",
+"source": "durangoherald.com",
+"title": "Powerful blast at a Tennessee military explosives plant rattles homes miles away",
+"fips": "24005"
+},
+{
+"url": "https://www.bangordailynews.com/2025/10/10/nation/blast-at-a-tennessee-explosives-plant-leaves-multiple-people-dead-and-missing-sheriff-says/",
+"seen": "2025-10-10T18:00Z",
+"source": "bangordailynews.com",
+"title": "Blast at a Tennessee explosives plant leaves multiple people dead and missing, sheriff says",
+"fips": "47081"
+},
+{
+"url": "https://www.stroudnewsandjournal.co.uk/news/national/25535239.multiple-people-dead-missing-blast-tennessee-military-explosives-plant/",
+"seen": "2025-10-10T18:00Z",
+"source": "stroudnewsandjournal.co.uk",
+"title": "Multiple people dead or missing in blast at Tennessee military explosives plant",
+"fips": "47081"
+},
+{
+"url": "https://www.citizensvoice.com/2025/10/10/tennessee-explosion/",
+"seen": "2025-10-10T18:00Z",
+"source": "citizensvoice.com",
+"title": "Blast at a Tennessee explosives plant leaves multiple people dead",
+"fips": "47081"
+},
+{
+"url": "https://www.kilburntimes.co.uk/news/national/25535239.multiple-people-dead-missing-blast-tennessee-military-explosives-plant/",
+"seen": "2025-10-10T18:00Z",
+"source": "kilburntimes.co.uk",
+"title": "Multiple people dead or missing in blast at Tennessee military explosives plant",
+"fips": "47081"
+},
+{
+"url": "https://thebeatofthecapital.com/2025/10/10/man-pleads-guilty-to-fatal-shooting-at-jackson-gas-station/",
+"seen": "2025-10-10T18:00Z",
+"source": "thebeatofthecapital.com",
+"title": "Man pleads guilty to fatal shooting at Jackson gas station",
+"fips": "28049"
+},
+{
+"url": "https://www.portlandmercury.com/good-morning-news/2025/10/10/48066082/good-morning-news-oregon-state-rep-hoa-nguyn-has-died-at-41-portland-man-asks-restorative-justice-one-bottle-of-baja-blast-mountain-dew",
+"seen": "2025-10-10T18:00Z",
+"source": "portlandmercury.com",
+"title": "Good Morning, News: Oregon State Rep. H\u00f2a Nguy\u1ec5n Has Died at 41, Portland Man Asks Restorative Justice: One Bottle of Baja Blast Mountain Dew",
+"fips": "41005"
+},
+{
+"url": "https://www.portlandmercury.com/good-morning-news/2025/10/10/48066082/good-morning-news-oregon-state-rep-hoa-nguyn-has-died-at-41-portland-man-asks-restorative-justice-one-bottle-of-baja-blast-mountain-dew",
+"seen": "2025-10-10T18:00Z",
+"source": "portlandmercury.com",
+"title": "Good Morning, News: Oregon State Rep. H\u00f2a Nguy\u1ec5n Has Died at 41, Portland Man Asks Restorative Justice: One Bottle of Baja Blast Mountain Dew",
+"fips": "17031"
+},
+{
+"url": "https://www.portlandmercury.com/good-morning-news/2025/10/10/48066082/good-morning-news-oregon-state-rep-hoa-nguyn-has-died-at-41-portland-man-asks-restorative-justice-one-bottle-of-baja-blast-mountain-dew",
+"seen": "2025-10-10T18:00Z",
+"source": "portlandmercury.com",
+"title": "Good Morning, News: Oregon State Rep. H\u00f2a Nguy\u1ec5n Has Died at 41, Portland Man Asks Restorative Justice: One Bottle of Baja Blast Mountain Dew",
+"fips": "41051"
+},
+{
+"url": "https://www.borehamwoodtimes.co.uk/news/national/25535239.multiple-people-dead-missing-blast-tennessee-military-explosives-plant/",
+"seen": "2025-10-10T18:00Z",
+"source": "borehamwoodtimes.co.uk",
+"title": "Multiple people dead or missing in blast at Tennessee military explosives plant",
+"fips": "47081"
+}
+]
+}

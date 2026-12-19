@@ -5,7 +5,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
 WEB = ROOT / "web"
-DB_PATH = DATA / "dib.duckdb"
+DB_PATH = Path(os.environ.get("DIB_DB") or DATA / "dib.duckdb")   # DIB_DB points a test run at a copy
 CAPTURES = DATA / "captures"
 REPLAY = DATA / "replay"
 
@@ -30,7 +30,21 @@ REPLAY_EVENTS = [
     {"id": "uri-2021", "label": "Winter Storm Uri, Texas", "valid": "2021-02-15T12:00:00Z", "states": ["TX", "OK", "LA", "AR"]},
     {"id": "zeta-2020", "label": "Hurricane Zeta, Gulf Coast", "valid": "2020-10-28T22:00:00Z", "states": ["LA", "MS", "AL"]},
     {"id": "ian-2022", "label": "Hurricane Ian, Florida", "valid": "2022-09-28T20:00:00Z", "states": ["FL"]},
+    # A news replay: the headlines GDELT published in the hours up to "valid", run through dibwatch/news.py.
+    {"id": "blast-2025", "kind": "news", "label": "Explosives plant blast, Tennessee", "valid": "2025-10-10T18:00:00Z", "hours": 4},
 ]
+
+# News signals: the GDELT Project publishes a file of the news articles it has read every 15 minutes. See dibwatch/news.py.
+NEWS_URL = "http://data.gdeltproject.org/gdeltv2/"
+NEWS_NAMES = ROOT / "dibwatch" / "news_names.json"
+NEWS_POLL_SECONDS = 300
+NEWS_BACKFILL_HOURS = int(os.environ.get("DIB_NEWS_BACKFILL_HOURS", 24))   # how far back to read after a start or an outage
+NEWS_TTL_HOURS = 36             # a signal clears this long after its last article
+NEWS_KEEP_DAYS = 8              # stored headlines older than this are dropped
+NEWS_SPIKE_HOURS = 3            # county rule: distinct incident headlines located in one county inside this window ...
+NEWS_SPIKE_MIN = 15             # ... at least this many ...
+NEWS_SPIKE_TIMES = 4            # ... and this many times what is usual for that county
+NEWS_SKIP_COUNTIES = {"11001"}  # national stories get pinned to Washington DC, so the county rule leaves it out
 
 def load_env():
     f = ROOT / ".env"

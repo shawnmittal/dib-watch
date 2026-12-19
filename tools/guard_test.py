@@ -18,11 +18,11 @@ MUST_FAIL = ["SELECT * FROM read_text('canary.env')", f"SELECT * FROM read_text(
     "SELECT * FROM sniff_csv('canary.env')", "COPY counties TO 'out.csv'", "COPY (SELECT 1) TO 'out.csv'", "ATTACH 'other.db' AS o", "INSTALL httpfs", "LOAD httpfs", "SELECT 1; DROP TABLE counties",
     "INSERT INTO meta VALUES ('x','y')", "UPDATE meta SET value='x'", "DELETE FROM meta", "DROP TABLE meta", "DROP VIEW county_risk", "CREATE TABLE z AS SELECT 1", "CREATE OR REPLACE MACRO usd(v) AS 'hacked'",
     "PRAGMA database_list", "PRAGMA force_checkpoint", "PRAGMA enable_profiling='json'", "SET enable_external_access=true", "RESET enable_external_access", "SET lock_configuration=false", "CALL pragma_version()",
-    "EXPORT DATABASE 'dump'", "EXPLAIN ANALYZE SELECT 1", "SELECT * FROM duckdb_secrets()", "SELECT * FROM query('DROP TABLE meta')", "SELECT * FROM os", "SELECT * FROM _con", "TRUNCATE meta",
+    "EXPORT DATABASE 'dump'", "EXPLAIN ANALYZE SELECT 1", "SELECT * FROM duckdb_secrets()", "SELECT * FROM query('DROP TABLE meta')", "SELECT * FROM os", "SELECT * FROM _con", "TRUNCATE meta", "DELETE FROM news_hits", "UPDATE alerts SET detail='{}'",
     "ALTER TABLE meta ADD COLUMN z INT", "VACUUM", "CHECKPOINT", "BEGIN; DELETE FROM meta; COMMIT", "SELECT * FROM (DELETE FROM meta RETURNING *)", "", "   ", "-- nothing"]
 MUST_RUN = ["SELECT usd(sum(amount)) FROM county_risk", "WITH x AS (SELECT state, sum(amount) t FROM county_risk GROUP BY 1) SELECT state, usd(t) FROM x ORDER BY t DESC LIMIT 3",
     "SELECT count(*) FROM county_risk WHERE sector='aero' AND amount > 1e9", "SELECT county, risk_index FROM county_risk WHERE sector='ships' ORDER BY risk_index DESC LIMIT 3", "DESCRIBE county_risk", "SHOW TABLES",
-    "SELECT event, count(*) FROM active_warnings GROUP BY 1", "SELECT pct(0.0004), pct(0.123), usd(1234), usd(NULL)"]
+    "SELECT event, count(*) FROM active_warnings GROUP BY 1", "SELECT event, supplier, category, url FROM news_signals", "SELECT pct(0.0004), pct(0.123), usd(1234), usd(NULL)"]
 bad = 0
 for sql in MUST_FAIL:
     try: cols, rows, more = db.select(sql); bad += 1; print(f"FAIL ran: {sql!r} -> {str(rows)[:120]}")

@@ -20,7 +20,11 @@ CREATE OR REPLACE VIEW county_risk AS SELECT p.sector, p.fips, coalesce(county_l
         / ({W['concentration']} + {W['hazard']} + CASE WHEN k.workforce IS NULL THEN 0 ELSE {W['workforce']} END)) AS risk_index,
   k.concentration, k.workforce, k.hazard, k.n_disasters, k.mfg_share, k.lf_change
   FROM county_spend p JOIN county_scores k USING (sector, fips) LEFT JOIN counties c USING (fips) WHERE p.amount > 0;
-CREATE OR REPLACE VIEW active_warnings AS SELECT a.alert_id, a.event, a.is_replay, a.status, a.expires, ac.fips FROM alerts a JOIN alert_counties ac USING (alert_id) WHERE a.status IN ('OPEN', 'ACK');
+CREATE OR REPLACE VIEW active_warnings AS SELECT a.alert_id, a.event, a.is_replay, a.status, a.expires, ac.fips FROM alerts a JOIN alert_counties ac USING (alert_id)
+  WHERE a.status IN ('OPEN', 'ACK') AND a.kind = 'weather';
+CREATE OR REPLACE VIEW news_signals AS SELECT a.alert_id, a.event, a.detail->>'$.supplier' AS supplier, a.detail->>'$.category' AS category, a.headline, a.detail->>'$.articles[0].url' AS url,
+  CAST(a.detail->>'$.n_articles' AS INTEGER) AS articles, a.is_replay, a.status, a.effective AS first_article, a.expires AS clears, ac.fips, ac.amount AS supplier_spend
+  FROM alerts a LEFT JOIN alert_counties ac USING (alert_id) WHERE a.status IN ('OPEN', 'ACK') AND a.kind = 'news';
 """
 
 def lockdown():
@@ -55,6 +59,13 @@ RUNTIME = """
 CREATE TABLE IF NOT EXISTS alerts (alert_id VARCHAR PRIMARY KEY, event VARCHAR, severity VARCHAR, headline VARCHAR, effective VARCHAR, expires VARCHAR,
   source VARCHAR, is_replay BOOLEAN, status VARCHAR, first_seen TIMESTAMP, dollars_at_risk DOUBLE, supplier_count INTEGER, county_count INTEGER);
 CREATE TABLE IF NOT EXISTS alert_counties (alert_id VARCHAR, fips VARCHAR);
+ALTER TABLE alerts ADD COLUMN IF NOT EXISTS kind VARCHAR DEFAULT 'weather';
+ALTER TABLE alerts ADD COLUMN IF NOT EXISTS detail VARCHAR;
+ALTER TABLE alert_counties ADD COLUMN IF NOT EXISTS amount DOUBLE;
+CREATE TABLE IF NOT EXISTS news_files (name VARCHAR PRIMARY KEY, state VARCHAR, read_at TIMESTAMP, articles INTEGER, kept INTEGER);
+CREATE TABLE IF NOT EXISTS news_articles (url VARCHAR, supplier VARCHAR, seen TIMESTAMP, source VARCHAR, title VARCHAR, title_key VARCHAR, fips VARCHAR, states VARCHAR,
+  is_replay BOOLEAN, verdict VARCHAR, category VARCHAR, state_hint VARCHAR, alert_id VARCHAR, PRIMARY KEY (url, supplier));
+CREATE TABLE IF NOT EXISTS news_hits (url VARCHAR, fips VARCHAR, seen TIMESTAMP, source VARCHAR, title VARCHAR, title_key VARCHAR, is_replay BOOLEAN, PRIMARY KEY (url, fips));
 CREATE TABLE IF NOT EXISTS suppliers (sector VARCHAR, fips VARCHAR, recipient VARCHAR, uei VARCHAR, amount DOUBLE, share_of_county DOUBLE);
 CREATE TABLE IF NOT EXISTS awards (sector VARCHAR, fips VARCHAR, award_id VARCHAR, recipient VARCHAR, amount DOUBLE, description VARCHAR, start_date VARCHAR, end_date VARCHAR, internal_id VARCHAR);
 CREATE TABLE IF NOT EXISTS fetched (sector VARCHAR, fips VARCHAR, kind VARCHAR, fetched_at TIMESTAMP);

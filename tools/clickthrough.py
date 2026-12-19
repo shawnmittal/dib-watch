@@ -1,8 +1,9 @@
-"""Drive the dashboard in headless Chromium and save screenshots. Usage: clickthrough.py <outdir> [main county replay search ask]"""
-import sys, json
+"""Drive the dashboard in headless Chromium and save screenshots. Usage: clickthrough.py <outdir> [main county replay news search ask]
+Set DIB_URL to test a server other than http://127.0.0.1:8600."""
+import os, sys, json
 from playwright.sync_api import sync_playwright
 out = sys.argv[1]; steps = sys.argv[2:] or ["main"]
-B = "http://127.0.0.1:8600"
+B = os.environ.get("DIB_URL", "http://127.0.0.1:8600")
 with sync_playwright() as p:
     b = p.chromium.launch()
     pg = b.new_page(viewport={"width": 1600, "height": 950})
@@ -19,6 +20,11 @@ with sync_playwright() as p:
         pg.click(".mapctl button:nth-child(3)"); pg.click("#sectors button[data-id=ships]"); pg.wait_for_timeout(1200)
         pg.select_option("#replaySel", "zeta-2020"); pg.click("#replayBtn"); pg.wait_for_timeout(3500); pg.screenshot(path=f"{out}/3-replay.png")
         pg.click("#alerts .is-replay a[data-f]"); pg.wait_for_timeout(4000); pg.screenshot(path=f"{out}/4-replay-county.png")
+        pg.click("#drawer .close"); pg.click("#replayClear"); pg.wait_for_timeout(1000)
+    if "news" in steps:   # news replay: the local model sorts the headlines, so wait for the card
+        pg.click(".mapctl button:nth-child(3)"); pg.click("#sectors button[data-id=munitions]"); pg.wait_for_timeout(1200)
+        pg.select_option("#replaySel", "blast-2025"); pg.click("#replayBtn"); pg.wait_for_selector("#news .alert.news.is-replay", timeout=120000); pg.wait_for_timeout(1500); pg.screenshot(path=f"{out}/3n-news-replay.png")
+        pg.click("#news .alert.news.is-replay a[data-f]"); pg.wait_for_timeout(4000); pg.screenshot(path=f"{out}/4n-news-county.png")
         pg.click("#drawer .close"); pg.click("#replayClear"); pg.wait_for_timeout(1000)
     if "search" in steps:
         pg.fill("#search", "huntington"); pg.wait_for_timeout(900); pg.screenshot(path=f"{out}/5-search.png")

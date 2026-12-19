@@ -6,7 +6,7 @@ const pct = (v, d = 1) => v == null ? "n/a" : `${(100 * v).toFixed(d)}%`;
 const api = (p, opt) => fetch(p, opt).then((r) => { if (!r.ok) throw new Error(`${p}: ${r.status}`); return r.json(); });
 const LABEL = { concentration: "Concentration", workforce: "Workforce", hazard: "Hazard" };
 
-const S = { meta: null, sector: null, rows: [], byFips: new Map(), weights: {}, alerts: [], alertFips: new Set(), selected: null, rankBy: "score", mapReady: false, scored: new Set() };
+const S = { meta: null, sector: null, rows: [], byFips: new Map(), weights: {}, alerts: [], alertFips: new Set(), newsFips: new Set(), news: null, selected: null, rankBy: "score", mapReady: false, scored: new Set() };
 
 function total(r) {
   let sum = 0, wsum = 0;
@@ -19,8 +19,15 @@ async function init() {
   S.weights = { ...S.meta.weights };
   $("#sectors").innerHTML = S.meta.sectors.map((s) => `<button data-id="${s.id}" title="${esc(s.label)} (NAICS ${s.naics.join(", ")})">${esc(s.short)}</button>`).join("");
   $("#sectors").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) setSector(b.dataset.id); });
-  $("#replaySel").innerHTML = S.meta.replays.map((r) => `<option value="${r.id}">${esc(r.label)} (${r.valid.slice(0, 10)})</option>`).join("");
-  $("#replayBtn").onclick = () => api(`/api/replay/${$("#replaySel").value}`, { method: "POST" }).then(showReplay);
+  $("#replaySel").innerHTML = S.meta.replays.map((r) => `<option value="${r.id}">${esc(r.label)} (${r.valid.slice(0, 10)})${r.kind === "news" ? " · news" : ""}</option>`).join("");
+  $("#replayBtn").onclick = async () => {   // a news replay waits on the local model for a few seconds
+    const b = $("#replayBtn"); b.disabled = true; b.textContent = "Loading replay";
+    try {
+      const r = await fetch(`/api/replay/${$("#replaySel").value}`, { method: "POST" }), d = await r.json();
+      if (r.ok) showReplay(d); else toast({ event: "Replay failed", note: d.detail || `error ${r.status}` });
+    } catch (e) { toast({ event: "Replay failed", note: e.message }); }
+    b.disabled = false; b.textContent = "Replay real event";
+  };
   $("#replayClear").onclick = () => api("/api/replay", { method: "DELETE" }).then(() => showReplay(null));
   $("#byScore").onclick = () => { S.rankBy = "score"; renderRank(); };
   $("#byShare").onclick = () => { S.rankBy = "share"; renderRank(); };
@@ -38,11 +45,11 @@ async function init() {
 /* ---------- map ---------- */
 async function initMap() {
   $("#legend").innerHTML = `<div>Risk index</div><div class="ramp"></div><div class="ends"><span>0</span><span>50</span><span>100</span></div>
-    <div class="key"><span class="ring"></span>ring size: spend in sector</div><div class="key"><span class="al"></span>active weather warning</div>`;
+    <div class="key"><span class="ring"></span>ring size: spend in sector</div><div class="key"><span class="al"></span>active weather warning</div><div class="key"><span class="nw"></span>news signal, unverified</div>`;
   await MapView.init($("#map"), {
     hover(p, x, y) {
       const tip = $("#tip"); if (!p) { tip.hidden = true; return; }
-      const r = S.byFips.get(p.fips), al = S.alertFips.has(p.fips) ? `<br><span style="color:#ff8a84">Active weather warning</span>` : "";
+      const r = S.byFips.get(p.fips), al = (S.alertFips.has(p.fips) ? `<br><span style="color:#ff8a84">Active weather warning</span>` : "") + (S.newsFips.has(p.fips) ? `<br><span style="color:#c9b1ff">News signal, unverified</span>` : "");
       tip.innerHTML = `<b>${esc(p.name)}, ${p.state}</b>` + (r ? `${money(r.amount)} · ${pct(r.share)} of sector<br>Risk index ${total(r).toFixed(0)}` : "No spend in this sector") + al;
       const w = $("#mapwrap").clientWidth; tip.style.left = Math.min(x + 14, w - 250) + "px"; tip.style.top = y + 14 + "px"; tip.hidden = false;
     },
@@ -57,8 +64,9 @@ function paintMap() {
     S.rows.slice(0, 40).filter((r) => r.lon != null).map((r) => ({ lon: r.lon, lat: r.lat, state: r.state, r: 3 + 25 * Math.sqrt(r.amount / max) })));
 }
 function paintAlerts() {
-  S.alertFips = new Set(S.alerts.filter((a) => a.status === "OPEN").flatMap((a) => a.counties.map((c) => c.fips)));
-  if (S.mapReady) MapView.setAlerts(S.alertFips);
+  const fips = (kind) => new Set(S.alerts.filter((a) => a.status === "OPEN" && a.kind === kind).flatMap((a) => a.counties.map((c) => c.fips)));
+  S.alertFips = fips("weather"); S.newsFips = fips("news");
+  if (S.mapReady) MapView.setAlerts(S.alertFips, S.newsFips);
 }
 
 /* ---------- left panel ---------- */
@@ -74,21 +82,22 @@ function rescore() { renderRank(); renderKpis(); paintMap(); }
 function renderKpis() {
   const m = S.meta, s = m.sectors.find((x) => x.id === S.sector);
   const high = S.rows.filter((r) => total(r) >= 70).length;
-  const open = S.alerts.filter((a) => a.status === "OPEN");
+  const open = S.alerts.filter((a) => a.status === "OPEN" && a.kind === "weather"), nw = S.alerts.filter((a) => a.status === "OPEN" && a.kind === "news").length;
   const atRisk = new Map(); open.forEach((a) => a.counties.forEach((c) => atRisk.set(c.fips, c.total)));
   const sum = [...atRisk.values()].reduce((a, b) => a + (b || 0), 0);
   $("#kpis").innerHTML = `
     <div class="kpi"><b class="num">${money(m.monitored_total)}</b><span>monitored DoD obligations, ${esc(m.window)}</span></div>
     <div class="kpi"><b class="num">${money(s.total)}</b><span>in this sector, ${s.counties} counties</span></div>
     <div class="kpi"><b class="num">${high}</b><span>counties at risk index 70 or more</span></div>
-    <div class="kpi ${open.length ? "hot" : ""}"><b class="num">${open.length ? money(sum) : "none"}</b><span>${open.length ? `under ${open.length} active warning${open.length > 1 ? "s" : ""}` : "active weather warnings"}</span></div>`;
+    <div class="kpi ${open.length ? "hot" : ""}"><b class="num">${open.length ? money(sum) : "none"}</b><span>${open.length ? `under ${open.length} active weather warning${open.length > 1 ? "s" : ""}` : "active weather warnings"}</span></div>
+    ${nw ? `<div class="kpi nw wide"><b class="num">${nw}</b><span>open news signal${nw > 1 ? "s" : ""}, unverified</span></div>` : ""}`;
 }
 function renderRank() {
   $("#byScore").classList.toggle("on", S.rankBy === "score"); $("#byShare").classList.toggle("on", S.rankBy === "share");
   const rows = [...S.rows].sort((a, b) => S.rankBy === "score" ? total(b) - total(a) : b.share - a.share).slice(0, 14);
   $("#rankTitle").textContent = S.rankBy === "score" ? "Highest risk index" : "Largest share of sector";
   $("#rank").innerHTML = rows.map((r, i) => `<li tabindex="0" data-f="${r.fips}" class="${r.fips === S.selected ? "sel" : ""}"><span class="n num">${i + 1}</span>
-    <span class="nm">${esc(r.name)}, ${r.state}${S.alertFips.has(r.fips) ? "<i title='Active weather warning'>!</i>" : ""}</span><span class="sh num">${pct(r.share)}</span><span class="sc num">${total(r).toFixed(0)}</span></li>`).join("");
+    <span class="nm">${esc(r.name)}, ${r.state}${S.alertFips.has(r.fips) ? "<i title='Active weather warning'>!</i>" : ""}${S.newsFips.has(r.fips) ? "<i class='nw' title='News signal, unverified'>N</i>" : ""}</span><span class="sh num">${pct(r.share)}</span><span class="sc num">${total(r).toFixed(0)}</span></li>`).join("");
   $("#rank").onclick = (e) => { const li = e.target.closest("li"); if (li) openCounty(li.dataset.f, true); };
   $("#rank").onkeydown = (e) => { if (e.key === "Enter") e.target.click(); };
 }
@@ -103,7 +112,7 @@ function renderWeights() {
 /* ---------- alerts ---------- */
 async function loadAlerts(fresh = []) {
   const d = await api("/api/alerts");
-  S.alerts = d.alerts.sort((a, b) => (b.is_replay - a.is_replay) || (b.dollars_at_risk - a.dollars_at_risk)); S.meta.poll = d.poll;
+  S.alerts = d.alerts.sort((a, b) => (b.is_replay - a.is_replay) || (b.dollars_at_risk - a.dollars_at_risk)); S.meta.poll = d.poll; S.news = d.news;
   const live = $("#live"), p = d.poll;
   live.className = "live " + (p.error ? "err" : p.last ? "ok" : "");
   live.querySelector("span").textContent = p.error ? `Weather feed error: ${p.error.slice(0, 60)}` : p.last ? `Live · polled ${p.last.slice(11)} · ${p.warnings} county warnings nationwide` : "waiting for first poll";
@@ -111,24 +120,52 @@ async function loadAlerts(fresh = []) {
   $("#replayClear").hidden = !replaying;
   if (!replaying) $("#replayBar").hidden = true;
   paintAlerts(); renderAlerts(); renderKpis(); renderRank();
-  const got = fresh.map((id) => S.alerts.find((x) => x.alert_id === id)).filter(Boolean);
+  const all = fresh.map((id) => S.alerts.find((x) => x.alert_id === id)).filter(Boolean), got = all.filter((a) => a.kind === "weather");
+  all.filter((a) => a.kind === "news").forEach(toast);
   if (got.length > 2) {
     const fips = new Map(); got.forEach((a) => a.counties.forEach((c) => fips.set(c.fips, c.total || 0)));
     toast({ is_replay: got[0].is_replay, event: `${got.length} new warnings`, dollars_at_risk: [...fips.values()].reduce((x, y) => x + y, 0), county_count: fips.size });
   } else got.forEach(toast);
-  if (got.length && got[0].is_replay && S.mapReady) MapView.fitTo([...new Set(got.flatMap((a) => a.counties.map((c) => c.fips)))]);
+  if (all.length && all[0].is_replay && S.mapReady) MapView.fitTo([...new Set(all.flatMap((a) => a.counties.map((c) => c.fips)))]);
+}
+const link = (url, text) => /^https?:\/\//i.test(url || "") ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${text}</a>` : text;
+const utc = (t) => esc((t || "").slice(0, 16).replace("T", " ")) + " UTC";
+function newsWhy(a) {
+  const n = a.news;
+  if (n.basis === "county") return `${n.n_titles} incident headlines were located in this county within ${n.hours} hours; the usual number is ${Math.round(n.usual)}. Dollars are the county's monitored spend.`;
+  return a.counties.length ? `The headline names a tracked supplier. Dollars are ${esc(n.supplier)}'s own obligations in the counties shown.`
+    : `The headline names a tracked supplier but no tracked site. ${esc(n.supplier)} has work in ${n.sites} ${n.sites > 1 ? "counties" : "county"} (${money(n.sites_total)}).`;
+}
+function newsCard(a) {
+  const n = a.news, arts = n.articles || [], more = arts.slice(1);
+  return `<div class="alert news ${a.is_replay ? "is-replay" : ""} ${a.status === "ACK" ? "ack" : ""}">
+    <div class="top"><b>${a.is_replay ? '<span class="tag">REPLAY</span>' : ""}<span class="tag nw">NEWS</span>${esc(a.event)}</b><span class="risk num">${a.counties.length ? money(a.dollars_at_risk) : ""}</span></div>
+    <div class="hl">${link(arts[0]?.url, esc(arts[0]?.title || a.headline))} <span class="cos">${esc(arts[0]?.source || "")}</span></div>
+    ${more.length ? `<details><summary>${more.length} more headline${more.length > 1 ? "s" : ""}</summary>${more.map((x) => `<div class="hl sm">${link(x.url, esc(x.title))} <span class="cos">${esc(x.source)}</span></div>`).join("")}</details>` : ""}
+    ${a.counties.length ? `<div class="cos">${a.counties.slice(0, 4).map((c) => `<a data-f="${c.fips}">${esc(c.name)}, ${c.state}</a> ${money(c.total)}`).join(" · ")}${a.counties.length > 4 ? ` · and ${a.counties.length - 4} more` : ""}</div>` : ""}
+    <div class="cos">${n.n_articles} article${n.n_articles > 1 ? "s" : ""}, ${n.n_titles} distinct headline${n.n_titles > 1 ? "s" : ""} · first ${utc(n.first)} · ${a.is_replay ? `last ${utc(n.last)}` : `clears ${utc(a.expires)}`}</div>
+    <div class="cos why">Not verified. ${newsWhy(a)}</div>
+    <div class="act">${a.status === "OPEN" ? `<button data-ack="${esc(a.alert_id)}">Acknowledge</button>` : "<span class='cos'>Acknowledged</span>"}
+      <a href="/api/brief/${encodeURIComponent(a.alert_id)}" target="_blank" rel="noopener">Brief</a></div></div>`;
 }
 function renderAlerts() {
-  const open = S.alerts.filter((a) => a.status === "OPEN").length;
-  $("#alertSummary").textContent = `Counted only where a county holds ${money(S.meta.spend_floor)} or more of monitored spend. ${open} open, ${S.alerts.length - open} acknowledged.`;
-  $("#alerts").innerHTML = S.alerts.length ? S.alerts.map((a) => `<div class="alert ${a.is_replay ? "is-replay" : ""} ${a.status === "ACK" ? "ack" : ""}">
+  const wx = S.alerts.filter((a) => a.kind === "weather"), nw = S.alerts.filter((a) => a.kind === "news"), nd = S.news || {};
+  const open = wx.filter((a) => a.status === "OPEN").length;
+  $("#alertSummary").textContent = `Counted only where a county holds ${money(S.meta.spend_floor)} or more of monitored spend. ${open} open, ${wx.length - open} acknowledged.`;
+  $("#alerts").innerHTML = wx.length ? wx.map((a) => `<div class="alert ${a.is_replay ? "is-replay" : ""} ${a.status === "ACK" ? "ack" : ""}">
       <div class="top"><b>${a.is_replay ? '<span class="tag">REPLAY</span>' : '<span class="tag live">LIVE</span>'}${esc(a.event)}</b><span class="risk num">${money(a.dollars_at_risk)}</span></div>
       <div class="cos">${a.counties.slice(0, 4).map((c) => `<a data-f="${c.fips}">${esc(c.name)}, ${c.state}</a> ${money(c.total)}`).join(" · ")}${a.counties.length > 4 ? ` · and ${a.counties.length - 4} more` : ""}</div>
       <div class="cos">${a.county_count} monitored ${a.county_count > 1 ? "counties" : "county"} · ${a.supplier_count} known suppliers · until ${esc((a.expires || "").slice(0, 16).replace("T", " "))}</div>
       <div class="act">${a.status === "OPEN" ? `<button data-ack="${esc(a.alert_id)}">Acknowledge</button>` : "<span class='cos'>Acknowledged</span>"}
         <a href="/api/brief/${encodeURIComponent(a.alert_id)}" target="_blank" rel="noopener">Brief</a></div></div>`).join("")
     : `<div class="empty">No active warnings over monitored counties. Use <b>Replay real event</b> to run a past storm through the same pipeline.</div>`;
-  $("#alerts").onclick = (e) => {
+  const feed = nd.error ? esc(nd.error) : nd.behind ? `Catching up: ${nd.behind} files still to read.`
+    : nd.last ? `Read to ${nd.last.slice(11)} · ${nd.read_24h.toLocaleString()} articles in the last 24 hours${nd.waiting ? ` · ${nd.waiting} headlines waiting for the model` : ""}.` : "Waiting for the first file.";
+  $("#newsSummary").innerHTML = `Headlines that name a tracked supplier, or pile up in one monitored county, sorted by the local model. ${feed}
+    News data: <a href="https://www.gdeltproject.org/" target="_blank" rel="noopener noreferrer">the GDELT Project</a>.`;
+  $("#news").innerHTML = nw.length ? nw.map(newsCard).join("")
+    : `<div class="empty">No open news signals. A signal clears ${nd.ttl_hours || 36} hours after its last article. To see one, pick the replay marked news.</div>`;
+  $("#right").onclick = (e) => {
     const f = e.target.closest("a[data-f]"); if (f) return openCounty(f.dataset.f, true);
     const b = e.target.closest("button[data-ack]"); if (b) api(`/api/alerts/${encodeURIComponent(b.dataset.ack)}/ack`, { method: "POST" });
   };
@@ -136,12 +173,15 @@ function renderAlerts() {
 function showReplay(r) {
   const bar = $("#replayBar");
   if (!r) { bar.hidden = true; return; }
-  bar.hidden = false;
-  bar.textContent = `REPLAY: real warnings in effect on ${r.valid.slice(0, 16).replace("T", " ")} UTC during ${r.label}, applied to today's spending. Source: ${r.source}.`;
+  bar.hidden = false; const at = r.valid.slice(0, 16).replace("T", " ");
+  bar.textContent = r.kind === "news" ? `REPLAY: real headlines published up to ${at} UTC, ${r.label}, sorted and matched the same way as live news, against today's spending. Source: ${r.source}.`
+    : `REPLAY: real warnings in effect on ${at} UTC during ${r.label}, applied to today's spending. Source: ${r.source}.`;
 }
 function toast(a) {
-  const t = document.createElement("div"); t.className = "toast";
-  t.innerHTML = `<b>${a.is_replay ? "REPLAY · " : ""}${esc(a.event)}</b><br>${money(a.dollars_at_risk)} of monitored spend in ${a.county_count} ${a.county_count > 1 ? "counties" : "county"}`;
+  const t = document.createElement("div"); t.className = "toast" + (a.kind === "news" ? " nw" : "");
+  t.innerHTML = a.note ? `<b>${esc(a.event)}</b><br>${esc(a.note)}`
+    : a.kind === "news" ? `<b>${a.is_replay ? "REPLAY · " : ""}NEWS, not verified · ${esc(a.event)}</b><br>${esc(a.headline || "")}`
+    : `<b>${a.is_replay ? "REPLAY · " : ""}${esc(a.event)}</b><br>${money(a.dollars_at_risk)} of monitored spend in ${a.county_count} ${a.county_count > 1 ? "counties" : "county"}`;
   $("#toasts").appendChild(t); setTimeout(() => t.remove(), 9000);
   while ($("#toasts").children.length > 4) $("#toasts").firstChild.remove();
 }
@@ -178,7 +218,9 @@ async function openCounty(fips, fly = false) {
   const tot = sec ? total(sec) : null;
   dr.innerHTML = `
     <header><div><h1>${esc(c.name)}, ${c.state}</h1><small>County FIPS ${c.fips}${st.Count_Person ? ` · population ${Math.round(st.Count_Person.value).toLocaleString()} (${st.Count_Person.date})` : ""}</small></div><button class="close">Close</button></header>
-    ${d.alerts.map((a) => `<div class="alert ${a.is_replay ? "is-replay" : ""}"><div class="top"><b>${a.is_replay ? '<span class="tag">REPLAY</span>' : '<span class="tag live">LIVE</span>'}${esc(a.event)}</b></div><div class="cos">${esc(a.headline || "")}</div></div>`).join("")}
+    ${d.alerts.map((a) => a.kind === "news"
+      ? `<div class="alert news"><div class="top"><b>${a.is_replay ? '<span class="tag">REPLAY</span>' : ""}<span class="tag nw">NEWS</span>${esc(a.event)}</b></div><div class="hl">${link(a.news.articles[0]?.url, esc(a.headline || ""))}</div><div class="cos why">Not verified. ${newsWhy(a)}</div></div>`
+      : `<div class="alert ${a.is_replay ? "is-replay" : ""}"><div class="top"><b>${a.is_replay ? '<span class="tag">REPLAY</span>' : '<span class="tag live">LIVE</span>'}${esc(a.event)}</b></div><div class="cos">${esc(a.headline || "")}</div></div>`).join("")}
     ${d.notes.map((n) => `<div class="empty">${esc(n)}</div>`).join("")}
     ${sec ? `<section><div class="sechead"><h2>${esc(lab(d.sector))}</h2></div>
       <div class="big"><div class="kpi"><b class="num">${money(sec.amount)}</b><span>obligated, ${esc(S.meta.window)}</span></div>
@@ -238,7 +280,8 @@ function initSearch() {
 const HINTS = ["Which shipbuilding counties are under a weather warning right now?",
   "Where does Huntington Ingalls do its work, and is any of it under a warning?",
   "Which munitions county is the biggest single point of failure, and who is the supplier?",
-  "Compare unemployment and household income in York County PA and Macomb County MI"];
+  "Compare unemployment and household income in York County PA and Macomb County MI",
+  "Are there any news signals about suppliers right now?"];
 function md(src, streaming) {
   if (streaming) src = src.replace(/\[[^\]]*(\]\([^)]*)?$/, "");   // hold back a link that is still arriving
   const inline = (t) => esc(t)

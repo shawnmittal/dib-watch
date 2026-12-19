@@ -1,7 +1,8 @@
 # DIB-Watch prototype
 
 A local prototype of the DIB-Watch concept: Defense contract spending by county, joined with workforce
-data, disaster history and live weather warnings. Every figure is real public data keyed by 5-digit county FIPS.
+data, disaster history, live weather warnings and unverified news signals. Every figure is real public data keyed by
+5-digit county FIPS.
 
 ## Run
 
@@ -12,7 +13,7 @@ data, disaster history and live weather warnings. Every figure is real public da
 
 The question bar needs an OpenAI-compatible model server with tool calling. Defaults are `http://airig:8000/v1` and
 `qwen3.8-27b`; override with `DIB_LLM_URL`, `DIB_LLM_MODEL` and (optional) `DIB_LLM_KEY` in `.env`. Without a model the
-rest of the dashboard works and the bar shows as offline.
+rest of the dashboard works and the bar shows as offline. The news feed uses the same model to sort headlines.
 
 Open http://localhost:8600. On ainuc it runs as a user service: `systemctl --user restart dib-watch`
 (unit file in `deploy/`). Stop the service before rerunning the seed job, because one process owns the database.
@@ -24,11 +25,15 @@ Open http://localhost:8600. On ainuc it runs as a user service: `systemctl --use
   USAspending.gov), workforce trends from Data Commons with source and date, and federal disaster declarations.
 - **Live warnings:** polls the Weather Service every 5 minutes, keeps warnings over counties with at least $25M of
   monitored spend, and pushes new ones to open browsers. Every raw response is saved under `data/captures/`.
+- **News signals:** reads the GDELT Project's file of news articles every 15 minutes, keeps headlines that name a
+  tracked supplier or pile up in one monitored county, and has the local model sort disruptions from ordinary news.
+  What survives is shown as a violet NEWS alert with the headlines linked. These are unverified; see below.
 - **Replay:** runs real warnings from a past storm (Iowa Environmental Mesonet archive) through the same matching
-  code, applied to today's spending. Replayed alerts are labelled REPLAY everywhere.
+  code, applied to today's spending. One replay is a news event instead: the headlines GDELT published on the day
+  of a 2025 explosives plant blast in Tennessee. Replayed alerts are labelled REPLAY everywhere.
 - **Search:** counties, suppliers and contract descriptions.
 - **Question bar:** plain-English questions answered by a local model (Qwen 3.8 27B on airig by default) that calls
-  read-only tools over this database and the hosted Data Commons MCP server. One tool lets the model write its own
+  read-only tools over this database (including the open news signals) and the hosted Data Commons MCP server. One tool lets the model write its own
   SQL query for counts, totals and filters; the query is shown under the answer. The answer streams in with the lookups
   it made, its sources, and county names that open the county panel. Follow-up questions keep the last three answers.
 
@@ -42,6 +47,7 @@ Open http://localhost:8600. On ainuc it runs as a user service: `systemctl --use
 | OpenFEMA | Disaster declarations since FY2016, COVID-19 left out | `DisasterDeclarationsSummaries` |
 | National Weather Service | Active warnings | `api.weather.gov/alerts/active` |
 | Iowa Environmental Mesonet | Past warnings for replay | `api/1/vtec/county_zone.geojson` |
+| The GDELT Project | News headlines with the places they mention, every 15 minutes | `data.gdeltproject.org/gdeltv2/<time>.gkg.csv.zip` (Global Knowledge Graph 2.1) |
 | us-atlas (Census boundaries) | County and state shapes | `us-atlas@3.0.1/counties-10m.json` |
 
 ## Risk index
@@ -52,7 +58,40 @@ Three sub-scores, each 0 to 100, mixed with adjustable weights (default 60 / 20 
 - **Workforce:** percentile of a thin manufacturing workforce and a shrinking labor force. Context only, not validated.
 - **Hazard:** percentile of distinct federal disaster declarations since FY2016.
 
-Weather warnings are a separate flag and do not change the index.
+Weather warnings and news signals are separate flags and do not change the index.
+
+## News signals
+
+`dibwatch/news.py` reads each 15-minute GDELT file (about 4.5 MB zipped, 600 to 1,500 articles) and keeps two kinds
+of headline. Nothing else from the file is stored.
+
+- **Supplier rule:** the headline names a tracked supplier. Names come from `dibwatch/news_names.json` (everyday names
+  such as "Bath Iron Works" mapped to USAspending legal names) and, for every other supplier, the legal name minus its
+  suffix; that second kind must also appear in an article that mentions a state where the supplier works. The model
+  marks each headline as a disruption or not, with a category and the state the headline names. One alert is kept per
+  supplier and category. Its dollars are that supplier's own obligations in the counties the coverage points to; if
+  the coverage names no tracked site, the alert says so and shows no dollars.
+- **County rule:** at least 15 distinct incident headlines are located in one monitored county within 3 hours, and
+  that is at least 4 times the county's usual count. The model then reads the headlines and decides whether they
+  describe one incident at an industrial site there. This catches suppliers the system does not know by name. Its
+  dollars are the county's monitored spend. Washington DC is left out because national stories get pinned to it.
+
+Limits to keep in mind:
+
+- It is news, not an official warning. Nothing is confirmed, and there is no severity or end time. A signal clears 36
+  hours after its last article.
+- GDELT lags the event. In the one past event tested, the first usable headlines appeared roughly two to three hours
+  after the blast.
+- The model can be wrong in both directions. Its reply is read as a few fixed fields, so a hostile headline can at
+  most raise a false signal.
+- If the local model is down, headlines wait unsorted (the panel says how many) and no news alert is raised.
+- Supplier lists are held only for the top 25 counties per sector plus counties opened since, so the supplier rule
+  knows about 490 names today. The list grows as counties are opened.
+- Location comes from GDELT's automatic tagging and is sometimes wrong.
+
+Settings are in `dibwatch/config.py` (`NEWS_*`). The feed downloads about 450 MB a day and uses a few seconds of one
+core per file. GDELT data is free to use with attribution: the dashboard and every news brief cite the GDELT Project
+(https://www.gdeltproject.org/).
 
 ## Model-written queries
 
@@ -72,9 +111,10 @@ changes) against a temporary copy of the database and exits non-zero if any gets
 
 - `dibwatch/config.py`: sectors, window, weights, spend floor, replay events
 - `dibwatch/seed.py`: seed job, one function per step (`shapes spend suppliers dc fema scores replay`)
-- `dibwatch/app.py`: API, poller, alert stream; `dibwatch/alerts.py`: alert matching, shared by live and replay
-- `dibwatch/ask.py`: question bar: the eight tools, the system prompt and the model loop
-- `tools/guard_test.py`: guard test for model-written queries
+- `dibwatch/app.py`: API, pollers, alert stream; `dibwatch/alerts.py`: alert matching, shared by live and replay
+- `dibwatch/news.py`: news signals from GDELT; `dibwatch/news_names.json`: everyday names for suppliers
+- `dibwatch/ask.py`: question bar: the nine tools, the system prompt and the model loop
+- `tools/guard_test.py`: guard test for model-written queries; `tools/news_test.py`: offline checks of the news matching rules
 - `web/`: dashboard in plain JavaScript; `web/map.js` draws the map on a 2D canvas (no WebGL, no map library)
 - `tools/clickthrough.py`: headless-browser walk through the demo path, saves screenshots (needs Playwright)
 
