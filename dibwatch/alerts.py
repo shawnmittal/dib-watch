@@ -3,7 +3,7 @@
 Dollars are counted in one of two scopes. "focus" is the five sectors added up, and is what the sector views show.
 "all" is every Defense prime contract, and is what the All DIB view shows. A warning is stored once, with every county
 that counts in either scope; which counties and dollars appear is worked out when it is read."""
-import datetime, gzip, json
+import gzip, json
 from . import config as C
 from .db import q, w, tables
 
@@ -36,7 +36,8 @@ def ingest(alerts, source, is_replay=False):
         hit = [f for f in a["fips"] if f in wide]
         if not hit: continue
         if a["id"] in known:
-            w("UPDATE alerts SET expires=?, status=CASE WHEN status='ENDED' THEN 'OPEN' ELSE status END WHERE alert_id=?", [a["expires"], a["id"]])
+            w("""UPDATE alerts SET expires=?, acked_by=CASE WHEN status='ENDED' THEN NULL ELSE acked_by END, acked_at=CASE WHEN status='ENDED' THEN NULL ELSE acked_at END,
+                 status=CASE WHEN status='ENDED' THEN 'OPEN' ELSE status END WHERE alert_id=?""", [a["expires"], a["id"]])
         else:   # the three stored figures are the five-sector ones; current() works out the figures for the scope being read
             focus = [f for f in hit if f in spend]
             nsup = q("SELECT count(DISTINCT recipient) n FROM suppliers WHERE fips IN (SELECT unnest(?::VARCHAR[]))", [focus])[0]["n"]
@@ -55,7 +56,7 @@ def ingest_live(payload):
 
 def save_capture(payload):
     C.CAPTURES.mkdir(parents=True, exist_ok=True)
-    name = datetime.datetime.utcnow().strftime("%Y%m%dT%H%M%SZ") + ".json.gz"
+    name = C.utcnow().strftime("%Y%m%dT%H%M%SZ") + ".json.gz"
     with gzip.open(C.CAPTURES / name, "wt") as f: json.dump(payload, f)
     files = sorted(C.CAPTURES.glob("*.json.gz"))
     for old in files[:-3000]: old.unlink()
@@ -92,7 +93,7 @@ def current(scope="focus"):
                                                  WHERE ac.fips IN (SELECT unnest(?::VARCHAR[])) GROUP BY 1""", [list(spend)])}
     out = []
     for r in q("SELECT * FROM alerts WHERE status IN ('OPEN','ACK')"):
-        r["counties"] = sorted(cos.get(r["alert_id"], []), key=lambda c: -(c["total"] or 0)); r["first_seen"] = str(r["first_seen"])
+        r["counties"] = sorted(cos.get(r["alert_id"], []), key=lambda c: -(c["total"] or 0)); r["first_seen"] = str(r["first_seen"]); r["acked_at"] = r["acked_at"] and r["acked_at"].strftime("%Y-%m-%dT%H:%M:%SZ")
         d = json.loads(r.pop("detail") or "null")
         r["news"] = {k: v for k, v in d.items() if k not in ("titles", "votes")} if d else None
         if r["kind"] == "weather":

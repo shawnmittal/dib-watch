@@ -1,12 +1,12 @@
 [Unit]
-Description=DIB-Watch prototype (API, alert poller, dashboard)
+Description=DIB-Watch (API, alert poller, dashboard)
 After=network-online.target
 
 [Service]
-# Change the two paths below to where the repository is cloned. 0.0.0.0 serves the dashboard to the whole network; it has
-# no login, so use 127.0.0.1 unless the network is trusted.
+# Change the two paths below to where the repository is cloned. 127.0.0.1 serves this machine only; put a TLS proxy
+# in front (and set DIB_COOKIE_SECURE=1 in .env) before serving a network, because sign-in sends a password.
 WorkingDirectory=%h/Documents/dib-watch
-ExecStart=%h/Documents/dib-watch/.venv/bin/uvicorn dibwatch.app:app --host 0.0.0.0 --port 8600
+ExecStart=%h/Documents/dib-watch/.venv/bin/uvicorn dibwatch.app:app --host 127.0.0.1 --port 8600
 Restart=on-failure
 RestartSec=5
 

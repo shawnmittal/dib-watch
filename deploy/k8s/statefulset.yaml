@@ -1,0 +1,106 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: dib-watch
+  namespace: dib-watch
+  labels: &labels
+    app.kubernetes.io/name: dib-watch
+spec:
+  serviceName: dib-watch
+  # Exactly one. The process owns the DuckDB file, and holds the alert stream and the sign-in throttle in memory.
+  # A StatefulSet never starts a second pod on the volume while the first is still going down.
+  replicas: 1
+  selector:
+    matchLabels: *labels
+  template:
+    metadata:
+      labels: *labels
+    spec:
+      automountServiceAccountToken: false   # the app never talks to the Kubernetes API
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        # Seeds a new volume once (about 5 minutes of downloads from USAspending, Data Commons and FEMA) and does
+        # nothing on a volume that is already seeded. It finishes before the app opens the database.
+        - name: seed
+          image: ghcr.io/shawnmittal/dib-watch:0.2.0
+          imagePullPolicy: IfNotPresent
+          command: ["python", "-m", "dibwatch.seed", "--if-empty"]
+          env:
+            - name: DC_API_KEY
+              valueFrom:
+                secretKeyRef: {name: dib-watch, key: DC_API_KEY}
+          securityContext: &locked
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
+          resources:
+            requests: {cpu: 100m, memory: 512Mi}
+            limits: {cpu: "2", memory: 2Gi}
+          volumeMounts: &mounts
+            - {name: data, mountPath: /data}
+            - {name: tmp, mountPath: /tmp}
+      containers:
+        - name: app
+          image: ghcr.io/shawnmittal/dib-watch:0.2.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - {name: http, containerPort: 8600}
+          envFrom:
+            - configMapRef: {name: dib-watch}
+          env:
+            - name: DC_API_KEY
+              valueFrom:
+                secretKeyRef: {name: dib-watch, key: DC_API_KEY}
+            - name: DIB_ADMIN_USER
+              valueFrom:
+                secretKeyRef: {name: dib-watch, key: DIB_ADMIN_USER, optional: true}
+            - name: DIB_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: dib-watch, key: DIB_ADMIN_PASSWORD, optional: true}
+            - name: DIB_LLM_KEY
+              valueFrom:
+                secretKeyRef: {name: dib-watch, key: DIB_LLM_KEY, optional: true}
+          startupProbe:
+            httpGet: {path: /readyz, port: http}
+            periodSeconds: 3
+            failureThreshold: 40
+          readinessProbe:
+            httpGet: {path: /readyz, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 3
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 20
+            timeoutSeconds: 3
+            failureThreshold: 3
+          securityContext: *locked
+          resources:
+            requests: {cpu: 100m, memory: 512Mi}
+            limits: {cpu: "2", memory: 2Gi}
+          volumeMounts: *mounts
+      volumes:
+        - name: tmp
+          emptyDir: {sizeLimit: 256Mi}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 5Gi   # the database is about 20 MB; most of this is headroom for saved weather responses

@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Accounts · DIB-Watch</title>
+<link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="page wide">
+<header>
+  <div class="brand"><img src="/static/logo.svg" alt="" width="26" height="26"><b>DIB-Watch</b><span>accounts</span></div>
+  <div class="user"><span id="who"></span><a href="/">Dashboard</a></div>
+</header>
+<div class="sheet">
+  <p id="msg" class="err" role="alert" hidden></p>
+  <div id="once" class="once" hidden></div>
+  <section>
+    <div class="sechead"><h2>Accounts</h2></div>
+    <table id="users"></table>
+    <p class="fine">Viewers read the dashboard and ask questions. Analysts also acknowledge alerts and run replays. Admins also manage accounts.
+      Disabling an account signs it out at once and keeps its name in the audit log.</p>
+  </section>
+  <section>
+    <div class="sechead"><h2>Add an account</h2></div>
+    <form id="add" class="row">
+      <input id="newUser" placeholder="username" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="Username" required pattern="[a-z0-9][a-z0-9._\-]{1,31}">
+      <input id="newName" placeholder="Full name" autocomplete="off" aria-label="Full name">
+      <select id="newRole" aria-label="Role"></select>
+      <button class="primary">Add</button>
+    </form>
+    <p class="fine">The account gets a one-time password, shown once above. Pass it on by a private channel; it has to be changed at the first sign-in.</p>
+  </section>
+  <section>
+    <div class="sechead"><h2>Audit log</h2><button id="reload" class="link">refresh</button></div>
+    <table id="audit"></table>
+  </section>
+</div>
+<script src="/static/admin.js"></script>
+</body>
+</html>

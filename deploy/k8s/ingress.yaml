@@ -1,0 +1,24 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: dib-watch
+  namespace: dib-watch
+  annotations:
+    # ingress-nginx only: keep the live alert stream and long answers open. Other controllers ignore these.
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-body-size: "64k"
+spec:
+  # ingressClassName: nginx        # leave out to use the cluster's default controller
+  tls:
+    - hosts: [dib-watch.example.com]
+      secretName: dib-watch-tls     # a certificate for the host, for example from cert-manager
+  rules:
+    - host: dib-watch.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: dib-watch
+                port: {name: http}

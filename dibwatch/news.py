@@ -21,7 +21,7 @@ from .db import q, tx, w
 HOUR = datetime.timedelta(hours=1)
 CATEGORIES = ["explosion", "fire", "accident", "strike", "layoffs", "closure", "cyberattack", "outage", "bankruptcy", "other"]
 STATUS = {"behind": 0, "error": None}
-def utcnow(): return datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None)   # plain UTC times throughout
+utcnow = C.utcnow   # plain UTC times throughout
 def iso(t): return t.strftime("%Y-%m-%dT%H:%MZ")
 def when(text): return datetime.datetime.strptime(text[:16].replace(" ", "T"), "%Y-%m-%dT%H:%M")
 

@@ -1,18 +1,37 @@
-"""DIB-Watch prototype server: API, alert poller, alert stream and the static dashboard.
+"""DIB-Watch server: API, sign-in, alert poller, alert stream and the static dashboard.
 
-Run:  .venv/bin/uvicorn dibwatch.app:app --host 0.0.0.0 --port 8600
+Run:  .venv/bin/uvicorn dibwatch.app:app --host 127.0.0.1 --port 8600
+One process only: it owns the DuckDB file and keeps the alert stream and sign-in throttle in memory.
 """
-import asyncio, datetime, json
+import asyncio, collections, contextlib, json, os, threading, time
 from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import urlsplit
 from fastapi import Body, Depends, FastAPI, HTTPException, Query, Request
-from fastapi.responses import HTMLResponse, PlainTextResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
-from . import alerts as A, ask as Q, config as C, news as N, seed, sources as S
+from starlette.datastructures import MutableHeaders
+from . import alerts as A, ask as Q, auth as U, config as C, news as N, seed, sources as S
 from .db import connect, lockdown, q, tables, w
 
 C.load_env()
-app = FastAPI(title="DIB-Watch prototype")
+ready = False
+@contextlib.asynccontextmanager
+async def lifespan(_):
+    global ready
+    connect()
+    have = {r["table_name"] for r in q("SELECT table_name FROM information_schema.tables")}
+    if not seed.SEEDED <= have:   # a seed that never ran, or stopped part way
+        raise RuntimeError("No seeded data, or the seed job did not finish. Run: .venv/bin/python -m dibwatch.seed")
+    U.init()
+    lockdown()
+    tasks = [asyncio.create_task(poller()), asyncio.create_task(news_poller())]
+    ready = True
+    yield
+    ready = False
+    for t in tasks: t.cancel()
+    for qu in list(clients): qu.put_nowait(None)   # end the open alert streams so the server can stop
+    await asyncio.to_thread(lambda: connect().close())   # writes the DuckDB log into the main file
+app = FastAPI(title="DIB-Watch", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)   # no API explorer: it would be a page anyone could open without signing in
 clients = set()
 poll = {"last": None, "warnings": 0, "error": None, "polls": 0}
 
@@ -20,14 +39,59 @@ def broadcast(msg):
     """Tell every open dashboard to refresh. Call it from the event loop only (the queues are not thread-safe)."""
     for qu in list(clients): qu.put_nowait(msg)
 
+# ---------- who may call what ----------
 def same_site(request: Request):
-    """There is no login, so at least refuse a change sent by some other web page the viewer happens to have open:
-    a browser names the page it came from in Origin, and that must be this dashboard. Used on every route that changes
-    something or spends model time."""
+    """Refuse a change sent by some other web page the viewer happens to have open: a browser names the page it came
+    from in Origin, and that must be this dashboard. The session cookie is SameSite=Strict and every change also needs
+    the CSRF header, so this is the third check, not the only one."""
     origin = request.headers.get("origin")
     if origin and urlsplit(origin).netloc not in {request.headers.get("host", ""), request.headers.get("x-forwarded-host", "")}:
         raise HTTPException(403, "Request came from another site.")
-SAME_SITE = [Depends(same_site)]
+READ = [Depends(U.active)]                                    # any signed-in account
+CHANGE = [Depends(same_site), Depends(U.csrf)]                # added to every route that changes something or spends model time
+ANALYST = CHANGE + [Depends(U.role("analyst"))]
+ADMIN = CHANGE + [Depends(U.role("admin"))]
+
+@app.exception_handler(U.Refused)
+async def refused(request, e): return JSONResponse({"detail": str(e)}, status_code=e.status)
+
+# ---------- headers and request size, as plain ASGI so the two streaming routes are left alone ----------
+CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+HEADERS = {"Content-Security-Policy": CSP, "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Referrer-Policy": "same-origin",
+           "Cross-Origin-Opener-Policy": "same-origin", "Cross-Origin-Resource-Policy": "same-origin", "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=()"}
+MAX_BODY = 64 * 1024   # the largest honest request is a question with three earlier answers
+
+class TooLarge(Exception): pass
+
+class Hardening:
+    def __init__(self, inner): self.inner = inner
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http": return await self.inner(scope, receive, send)
+        hsts = os.environ.get("DIB_HSTS") == "1"   # off by default: the rule binds the whole host name, every port, so it is the TLS proxy's call
+        seen, started, over = 0, False, False
+        async def body():   # count what actually arrives, so a request that hides its length is held to the same limit
+            nonlocal seen, over
+            msg = await receive()
+            if msg["type"] == "http.request":
+                seen += len(msg.get("body") or b"")
+                if seen > MAX_BODY: over = True; raise TooLarge()
+            return msg
+        async def out(msg):
+            nonlocal started
+            if msg["type"] == "http.response.start":
+                started = True
+                if over: msg["status"] = 413   # the framework turns the stopped read into its own error; say what really happened
+                h = MutableHeaders(scope=msg)
+                for k, v in HEADERS.items(): h.setdefault(k, v)
+                if scope["path"].startswith("/api/"): h.setdefault("Cache-Control", "no-store")
+                if hsts: h.setdefault("Strict-Transport-Security", "max-age=31536000")
+            await send(msg)
+        try: await self.inner(scope, body, out)
+        except TooLarge:
+            if not started:
+                await send({"type": "http.response.start", "status": 413, "headers": [(b"content-type", b"text/plain"), (b"connection", b"close")]})
+                await send({"type": "http.response.body", "body": b"Request too large."})
+app.add_middleware(Hardening)
 
 async def poller():
     while True:
@@ -35,7 +99,7 @@ async def poller():
             payload = await asyncio.to_thread(S.nws_active)
             await asyncio.to_thread(A.save_capture, payload)
             new, n = await asyncio.to_thread(A.ingest_live, payload)
-            poll.update(last=datetime.datetime.utcnow().strftime("%Y-%m-%d %H:%M UTC"), warnings=n, error=None, polls=poll["polls"] + 1)
+            poll.update(last=C.utcnow().strftime("%Y-%m-%d %H:%M UTC"), warnings=n, error=None, polls=poll["polls"] + 1)
             broadcast({"type": "refresh", "new": new})
         except Exception as e:  # keep polling; the dashboard shows the error
             poll["error"] = str(e)[:200]; broadcast({"type": "refresh", "new": []})
@@ -50,14 +114,69 @@ async def news_poller():
             N.STATUS["error"] = f"News feed error: {str(e)[:160]}"
         await asyncio.sleep(2 if N.STATUS["behind"] else C.NEWS_POLL_SECONDS)
 
-@app.on_event("startup")
-async def startup():
-    connect()
-    have = {r["table_name"] for r in q("SELECT table_name FROM information_schema.tables")}
-    if not {"counties", "county_spend", "county_scores", "county_stats", "hazards"} <= have:   # a seed that never ran, or stopped part way
-        raise RuntimeError("No seeded data, or the seed job did not finish. Run: .venv/bin/python -m dibwatch.seed")
-    lockdown()
-    asyncio.create_task(poller()); asyncio.create_task(news_poller())
+# ---------- health, for a process supervisor or Kubernetes; no sign-in and nothing worth hiding ----------
+@app.get("/healthz")
+def healthz(): return {"ok": True}
+
+@app.get("/readyz")
+def readyz():
+    if not ready: raise HTTPException(503, "starting")
+    q("SELECT 1"); return {"ok": True}
+
+# ---------- sign-in and accounts ----------
+@app.post("/api/login", dependencies=[Depends(same_site)])
+def login(request: Request, body: dict = Body(...)):
+    token, u = U.sign_in(body.get("username"), body.get("password"), U.client_ip(request))
+    r = JSONResponse(me_view(u)); U.set_cookie(r, request, token); return r
+
+@app.post("/api/logout", dependencies=CHANGE)
+def logout(request: Request, u: dict = Depends(U.user)):
+    U.sign_out(U.token_of(request)); U.audit(u["username"], "sign_out", "", U.client_ip(request))
+    r = JSONResponse({"ok": True}); U.clear_cookie(r, request); return r
+
+def me_view(u): return {k: u[k] for k in ("username", "name", "role", "must_change", "prefs", "csrf")}
+
+@app.get("/api/me")
+def me(u: dict = Depends(U.user)): return me_view(u)
+
+@app.post("/api/password", dependencies=CHANGE)
+def password(request: Request, body: dict = Body(...), u: dict = Depends(U.user)):
+    U.change_password(u, body.get("current"), body.get("new"), U.token_of(request))
+    U.audit(u["username"], "password_changed", "", U.client_ip(request)); return {"ok": True}
+
+@app.put("/api/prefs", dependencies=CHANGE)
+def prefs(body: dict = Body(...), u: dict = Depends(U.active)): return U.set_prefs(u["id"], body)
+
+@app.get("/api/users", dependencies=[Depends(U.role("admin"))])
+def users(): return {"users": U.list_users(), "roles": U.ROLES}
+
+@app.post("/api/users", dependencies=ADMIN)
+def user_add(request: Request, body: dict = Body(...), u: dict = Depends(U.active)):
+    pw = U.create_user(body.get("username"), body.get("name"), body.get("role") or "viewer")
+    name = str(body.get("username")).strip().lower()
+    U.audit(u["username"], "account_created", f"{name} as {body.get('role') or 'viewer'}", U.client_ip(request))
+    return {"username": name, "one_time_password": pw}
+
+@app.patch("/api/users/{user_id}", dependencies=ADMIN)
+def user_change(user_id: int, request: Request, body: dict = Body(...), u: dict = Depends(U.active)):
+    change = {k: body[k] for k in ("role", "disabled", "name") if k in body}
+    if "disabled" in change: change["disabled"] = bool(change["disabled"])
+    out = U.update_user(user_id, u["id"], **change)
+    U.audit(u["username"], "account_changed", f"{out['username']}: " + ", ".join(f"{k}={v}" for k, v in change.items()), U.client_ip(request)); return out
+
+@app.post("/api/users/{user_id}/reset", dependencies=ADMIN)
+def user_reset(user_id: int, request: Request, u: dict = Depends(U.active)):
+    name = U.get_user(user_id)["username"]; pw = U.reset_password(user_id)
+    U.audit(u["username"], "password_reset", name, U.client_ip(request)); return {"username": name, "one_time_password": pw}
+
+@app.delete("/api/users/{user_id}", dependencies=ADMIN)
+def user_delete(user_id: int, request: Request, u: dict = Depends(U.active)):
+    gone = U.delete_user(user_id, u["id"]); U.audit(u["username"], "account_deleted", gone["username"], U.client_ip(request)); return {"ok": True}
+
+@app.get("/api/audit", dependencies=[Depends(U.role("admin"))])
+def audit(limit: int = 200): return {"entries": U.audit_log(limit)}
+
+# ---------- data ----------
 
 def scope_of(view): return "all" if view == "all" else "focus"
 
@@ -81,10 +200,10 @@ def meta_dict():
             "monitored_total": q("SELECT sum(amount) t FROM county_spend WHERE amount>0")[0]["t"],
             "focus_tracked": len(A.monitored())}
 
-@app.get("/api/meta")
+@app.get("/api/meta", dependencies=READ)
 def meta(): return meta_dict()
 
-@app.get("/api/sector/{sid}")
+@app.get("/api/sector/{sid}", dependencies=READ)
 def sector(sid: str):
     t = tables(sid)
     return q(f"""SELECT p.fips, coalesce(c.name, p.usa_name) AS name, c.state, c.lon, c.lat, p.amount, p.share, p.rank, k.concentration, k.workforce, k.hazard, k.n_disasters,
@@ -93,7 +212,7 @@ def sector(sid: str):
                 LEFT JOIN (SELECT sector, fips, arg_max(recipient, amount) recipient, max(share_of_county) share_of_county FROM {t['suppliers']} GROUP BY 1, 2) s USING (sector, fips)
                 WHERE p.sector = ? AND p.amount > 0 ORDER BY p.rank""", [sid])
 
-@app.get("/api/county/{fips}")
+@app.get("/api/county/{fips}", dependencies=READ)
 def county(fips: str, sector: str = ""):
     co = q("SELECT * FROM counties WHERE fips=?", [fips])
     if not co: raise HTTPException(404, "Unknown county")
@@ -121,7 +240,7 @@ def county(fips: str, sector: str = ""):
             "hazards": q("SELECT disaster_number, incident_type, declaration_type, fy, title, declared FROM hazards WHERE fips=? ORDER BY declared DESC", [fips]),
             "alerts": [a for a in A.current(scope_of(sid)) if any(c["fips"] == fips for c in a["counties"])]}   # the scope of the view actually shown
 
-@app.get("/api/search")
+@app.get("/api/search", dependencies=READ)
 def search(term: str = Query("", alias="q"), view: str = ""):
     term = term.strip()
     if len(term) < 2: return {"counties": [], "suppliers": [], "awards": []}
@@ -133,58 +252,105 @@ def search(term: str = Query("", alias="q"), view: str = ""):
             "awards": q(f"""SELECT a.award_id, a.recipient, a.description, a.fips, c.name, c.state, a.sector, a.amount FROM {t['awards']} a JOIN counties c USING (fips)
                            WHERE a.description ILIKE ? OR a.award_id ILIKE ? ORDER BY a.amount DESC LIMIT 6""", [like, like])}
 
-@app.get("/api/ask/status")
+@app.get("/api/ask/status", dependencies=READ)
 def ask_status(): return Q.status()
 
-@app.post("/api/ask", dependencies=SAME_SITE)
-def ask(body: dict = Body(...)):
+ASK_PER_HOUR = int(os.environ.get("DIB_ASK_PER_HOUR") or 60)   # questions one account may ask in an hour; the model is shared
+asked, asking, ASK_LOCK = collections.defaultdict(collections.deque), set(), threading.Lock()   # asking: accounts with a question being answered right now
+
+@app.post("/api/ask", dependencies=CHANGE)
+async def ask(request: Request, body: dict = Body(...), u: dict = Depends(U.active)):
     question = str(body.get("question", "")).strip()
     if len(question) < 3: raise HTTPException(400, "Ask a question")
     history = body.get("history")
     history = [h for h in history if isinstance(h, dict)] if isinstance(history, list) else []
-    def gen():   # one JSON event per line, sent as the model works
-        for ev in Q.answer(question, history): yield json.dumps(ev) + "\n"
+    name = u["username"]
+    with ASK_LOCK:
+        mine = asked[name]
+        while mine and mine[0] < time.time() - 3600: mine.popleft()
+        if name in asking: raise HTTPException(429, "Your earlier question is still being answered.")
+        if len(mine) >= ASK_PER_HOUR: raise HTTPException(429, f"You have asked {ASK_PER_HOUR} questions in the last hour. Try again later.")
+        mine.append(time.time()); asking.add(name)
+    loop, events, stop = asyncio.get_running_loop(), asyncio.Queue(), threading.Event()
+    def work():   # the model loop runs in a thread and hands each event to the response
+        try:
+            U.audit(name, "question", question[:200], U.client_ip(request))
+            for ev in Q.answer(question, history):
+                loop.call_soon_threadsafe(events.put_nowait, ev)
+                if stop.is_set(): break   # the browser went away: stop spending model time
+        finally:
+            with ASK_LOCK: asking.discard(name)   # only now may this account ask again
+            loop.call_soon_threadsafe(events.put_nowait, None)
+    loop.run_in_executor(None, work)
+    async def gen():   # one JSON event per line, sent as the model works
+        try:
+            while True:
+                ev = await events.get()
+                if ev is None: break
+                yield json.dumps(ev) + "\n"
+        finally: stop.set()
     return StreamingResponse(gen(), media_type="application/x-ndjson", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
-@app.get("/api/alerts")
+@app.get("/api/alerts", dependencies=READ)
 def alerts(scope: str = "focus"): return {"alerts": A.current(scope_of(scope)), "scope": scope_of(scope), "poll": poll, "news": N.status()}
 
-@app.post("/api/alerts/{alert_id:path}/ack", dependencies=SAME_SITE)
-async def ack(alert_id: str):
-    await asyncio.to_thread(w, "UPDATE alerts SET status='ACK' WHERE alert_id=? AND status='OPEN'", [alert_id])   # an alert that has ended stays ended
+@app.post("/api/alerts/{alert_id:path}/ack", dependencies=ANALYST)
+async def ack(alert_id: str, request: Request, u: dict = Depends(U.active)):
+    # an alert that has ended stays ended, and the first person to acknowledge is the one recorded
+    await asyncio.to_thread(w, "UPDATE alerts SET status='ACK', acked_by=?, acked_at=? WHERE alert_id=? AND status='OPEN'", [u["username"], C.utcnow(), alert_id])
+    await asyncio.to_thread(U.audit, u["username"], "alert_acknowledged", alert_id, U.client_ip(request))
     broadcast({"type": "refresh", "new": []}); return {"ok": True}
 
-@app.get("/api/brief/{alert_id:path}", response_class=PlainTextResponse)
+@app.get("/api/brief/{alert_id:path}", response_class=PlainTextResponse, dependencies=READ)
 def brief(alert_id: str, scope: str = "focus"):
     b = A.brief(alert_id, scope_of(scope))
     if b is None: raise HTTPException(404, "Unknown alert")
     return b
 
-@app.post("/api/replay/{event_id}", dependencies=SAME_SITE)
-async def replay(event_id: str):
+@app.post("/api/replay/{event_id}", dependencies=ANALYST)
+async def replay(event_id: str, request: Request, u: dict = Depends(U.active)):
     try: r = await asyncio.to_thread(A.start_replay, event_id)
     except (OSError, ValueError) as e:   # a news replay needs the local model to sort its headlines
         await asyncio.to_thread(A.clear_replay); raise HTTPException(503, f"The replay needs the local model, which did not answer: {str(getattr(e, 'reason', e))[:120]}")
     if r is None: raise HTTPException(404, "Unknown replay event")
-    broadcast({"type": "refresh", "new": r["new"], "replay": {k: r[k] for k in ("label", "valid", "source", "kind")}}); return r
+    await asyncio.to_thread(U.audit, u["username"], "replay_started", event_id, U.client_ip(request))
+    r["by"] = u["username"]   # a replay is shared: everyone signed in sees it until someone clears it
+    broadcast({"type": "refresh", "new": r["new"], "replay": {k: r[k] for k in ("label", "valid", "source", "kind", "by")}}); return r
 
-@app.delete("/api/replay", dependencies=SAME_SITE)
-async def replay_clear():
-    await asyncio.to_thread(A.clear_replay); broadcast({"type": "refresh", "new": []}); return {"ok": True}
+@app.delete("/api/replay", dependencies=ANALYST)
+async def replay_clear(request: Request, u: dict = Depends(U.active)):
+    await asyncio.to_thread(A.clear_replay); await asyncio.to_thread(U.audit, u["username"], "replay_cleared", "", U.client_ip(request))
+    broadcast({"type": "refresh", "new": []}); return {"ok": True}
 
 @app.get("/api/stream")
-async def stream():
-    qu = asyncio.Queue(); clients.add(qu)
+async def stream(request: Request, u: dict = Depends(U.active)):
+    qu = asyncio.Queue(); clients.add(qu); token = U.token_of(request)
     async def gen():
         try:
             yield "retry: 3000\n\n"
             while True:
-                try: msg = await asyncio.wait_for(qu.get(), timeout=20); yield f"data: {json.dumps(msg)}\n\n"
-                except asyncio.TimeoutError: yield ": keepalive\n\n"
+                try:
+                    msg = await asyncio.wait_for(qu.get(), timeout=20)
+                    if msg is None: break   # the server is stopping
+                    yield f"data: {json.dumps(msg)}\n\n"
+                except asyncio.TimeoutError:
+                    if not await asyncio.to_thread(U.session_user, token): break   # signed out, timed out or disabled since the stream opened
+                    yield ": keepalive\n\n"
         finally: clients.discard(qu)
     return StreamingResponse(gen(), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
+# ---------- pages. They are empty shells: every figure comes from the API, which needs a session ----------
+def page(name): return FileResponse(C.WEB / name, headers={"Cache-Control": "no-store"})
+
 @app.get("/")
-def index():
-    return HTMLResponse((C.WEB / "index.html").read_text(), headers={"Cache-Control": "no-store"})
+def index(): return page("index.html")
+
+@app.get("/login")
+def login_page(): return page("login.html")
+
+@app.get("/admin")
+def admin_page(): return page("admin.html")
+
+C.GEO.mkdir(parents=True, exist_ok=True)
+app.mount("/static/data", StaticFiles(directory=str(C.GEO)), name="geo")   # county and state shapes from the seed job: public Census boundaries
 app.mount("/static", StaticFiles(directory=str(C.WEB)), name="static")

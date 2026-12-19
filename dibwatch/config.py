@@ -3,11 +3,15 @@ import os
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-DATA = ROOT / "data"
 WEB = ROOT / "web"
+# Everything the app writes sits under DATA. DIB_DATA moves it out of the code folder, which is how the container image
+# works: the code is read-only and DIB_DATA is a mounted volume.
+DATA = Path(os.environ.get("DIB_DATA") or ROOT / "data")
 DB_PATH = Path(os.environ.get("DIB_DB") or DATA / "dib.duckdb")   # DIB_DB points a test run at a copy
+USERS_DB = Path(os.environ.get("DIB_USERS_DB") or DATA / "users.sqlite")   # accounts, sessions and the audit log; kept out of the DuckDB file so no model-written query can read it
 CAPTURES = DATA / "captures"
-REPLAY = DATA / "replay"
+GEO = DATA / "geo" if os.environ.get("DIB_DATA") else WEB / "data"   # county and state shapes written by the seed job, served at /static/data
+REPLAY = ROOT / "data" / "replay"                                    # replay files ship with the code
 
 # Each sector is a set of NAICS codes; a 4-digit code matches every 6-digit code under it.
 SECTORS = [
@@ -53,6 +57,11 @@ NEWS_SPIKE_HOURS = 3            # county rule: distinct incident headlines locat
 NEWS_SPIKE_MIN = 15             # ... at least this many ...
 NEWS_SPIKE_TIMES = 4            # ... and this many times what is usual for that county
 NEWS_SKIP_COUNTIES = {"11001"}  # national stories get pinned to Washington DC, so the county rule leaves it out
+
+def utcnow():
+    """The time now as a plain UTC value, which is how every time in the database is kept."""
+    import datetime
+    return datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None)
 
 def load_env():
     f = ROOT / ".env"

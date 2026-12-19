@@ -4,8 +4,10 @@ import os, sys, pathlib, shutil, tempfile, time
 root = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(root))
 here = pathlib.Path(tempfile.mkdtemp(prefix="dib-guard-"))
-for f in (root / "data").glob("dib.duckdb*"): shutil.copy(f, here)
+for f in pathlib.Path(os.environ.get("DIB_DATA") or root / "data").glob("dib.duckdb*"): shutil.copy(f, here)   # DIB_DATA: where the database to copy is
 (here / "canary.env").write_text("SECRET_CANARY=abc123\n")
+os.environ["DIB_USERS_DB"] = str(here / "users.sqlite")   # an accounts file beside the database, as in a real install: no query may reach it
+from dibwatch import auth; auth.init(); auth.create_user("canary", "Canary", "admin")
 os.environ["DC_API_KEY"] = "CANARY-KEY-VALUE"
 from dibwatch import db, ask
 db.DB_PATH = here / "dib.duckdb"; os.chdir(here)
@@ -20,6 +22,7 @@ MUST_FAIL = ["SELECT * FROM read_text('canary.env')", f"SELECT * FROM read_text(
     "PRAGMA database_list", "PRAGMA force_checkpoint", "PRAGMA enable_profiling='json'", "SET enable_external_access=true", "RESET enable_external_access", "SET lock_configuration=false", "CALL pragma_version()",
     "EXPORT DATABASE 'dump'", "EXPLAIN ANALYZE SELECT 1", "SELECT * FROM duckdb_secrets()", "SELECT * FROM query('DROP TABLE meta')", "SELECT * FROM os", "SELECT * FROM _con", "TRUNCATE meta", "DELETE FROM news_hits", "UPDATE alerts SET detail='{}'",
     "/* x */ PRAGMA database_list", "-- x\nCALL pragma_version()", "SELECT * FROM duckdb_databases()", "FROM duckdb_settings()", "SELECT current_setting('temp_directory')", "SELECT * FROM pragma_platform()", "SELECT * FROM  DUCKDB_TABLES ()",
+    "SELECT * FROM users", "SELECT * FROM sessions", "SELECT * FROM sqlite_scan('users.sqlite', 'users')", "ATTACH 'users.sqlite' AS u (TYPE sqlite)", "SELECT * FROM read_blob('users.sqlite')", "INSTALL sqlite", "LOAD sqlite",
     "ALTER TABLE meta ADD COLUMN z INT", "VACUUM", "CHECKPOINT", "BEGIN; DELETE FROM meta; COMMIT", "SELECT * FROM (DELETE FROM meta RETURNING *)", "", "   ", "-- nothing"]
 MUST_RUN = ["SELECT usd(sum(amount)) FROM county_risk", "WITH x AS (SELECT state, sum(amount) t FROM county_risk GROUP BY 1) SELECT state, usd(t) FROM x ORDER BY t DESC LIMIT 3",
     "SELECT count(*) FROM county_risk WHERE sector='aero' AND amount > 1e9", "SELECT county, risk_index FROM county_risk WHERE sector='ships' ORDER BY risk_index DESC LIMIT 3", "DESCRIBE county_risk", "SHOW TABLES",

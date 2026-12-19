@@ -1,0 +1,43 @@
+# What the pod may talk to. Everything not listed is refused, in both directions.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: dib-watch
+  namespace: dib-watch
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: dib-watch
+  policyTypes: [Ingress, Egress]
+  ingress:
+    # Only the ingress controller reaches the app. These are the namespaces the common controllers live in
+    # (k3s keeps Traefik in kube-system); trim the list to the one your cluster uses.
+    - from:
+        - namespaceSelector:
+            matchExpressions:
+              - {key: kubernetes.io/metadata.name, operator: In, values: [ingress-nginx, traefik, kube-system]}
+      ports:
+        - {protocol: TCP, port: 8600}
+  egress:
+    # name lookups
+    - to:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: kube-system}
+      ports:
+        - {protocol: UDP, port: 53}
+        - {protocol: TCP, port: 53}
+    # the public data sources, all HTTPS: USAspending, Data Commons, FEMA, the Weather Service, GDELT's bucket, us-atlas.
+    # Private address ranges are left out so the pod cannot reach other things inside your network this way.
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16, 100.64.0.0/10]
+      ports:
+        - {protocol: TCP, port: 443}
+    # the model server. Replace this with where yours is: an ipBlock for a machine outside the cluster, as below, or a
+    # namespaceSelector and podSelector for one inside it. 192.0.2.10 is a documentation address that goes nowhere.
+    - to:
+        - ipBlock:
+            cidr: 192.0.2.10/32
+      ports:
+        - {protocol: TCP, port: 8000}

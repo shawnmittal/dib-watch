@@ -17,12 +17,12 @@ def arrow(pts, col=ACC, label=None, lx=None, ly=None, dash=False, anchor="middle
     o.append(f'<path d="{d}" fill="none" stroke="{col}" stroke-width="1.8" {da} marker-end="url(#h{m})" {ms}/>')
     if label:
         for i, l in enumerate(label.split("\n")): t(lx, ly + 14 * i, l, 11, col, 500, anchor)
-o.append(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img" aria-label="DIB-Watch architecture: a seed job and two pollers write public data into one DuckDB file; a FastAPI app serves it to a browser dashboard; a local language model sorts news headlines and answers questions through read-only tools." font-family="Segoe UI, Helvetica Neue, Arial, system-ui, sans-serif">')
+o.append(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" role="img" aria-label="DIB-Watch architecture: a seed job and two pollers write public data into one DuckDB file; a FastAPI app serves it to a signed-in browser dashboard, with accounts and sessions held in a separate SQLite file; a local language model sorts news headlines and answers questions through read-only tools." font-family="Segoe UI, Helvetica Neue, Arial, system-ui, sans-serif">')
 o.append("<defs>" + "".join(f'<marker id="h{k}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="{c}"/></marker><marker id="s{k}" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" fill="{c}"/></marker>' for k, c in (("a", ACC), ("r", ALERT), ("n", NEWS), ("w", WARN), ("m", MUTED))) + "</defs>")
 o.append(f'<rect width="{W}" height="{H}" rx="12" fill="{BG}"/>')
 C1, C2, C3, C4 = 24, 330, 640, 910          # column left edges
 W1, W2, W3, W4 = 236, 232, 200, 226
-for x, w, s in ((C1, W1, "PUBLIC DATA"), (C2, W2, "PYTHON (FASTAPI APP + SEED JOB)"), (C3, W3, "ONE DATABASE FILE"), (C4, W4, "BROWSER")):
+for x, w, s in ((C1, W1, "PUBLIC DATA"), (C2, W2, "PYTHON (FASTAPI APP + SEED JOB)"), (C3, W3, "DATA FILES"), (C4, W4, "BROWSER")):
     t(x, 34, s, 11, MUTED, 600, extra='letter-spacing="1.2"')
 # column 1: sources
 box(C1, 52, W1, 120, "Seeded once", ["USAspending.gov: DoD contracts", "Data Commons: workforce, income", "OpenFEMA: disaster declarations", "us-atlas: county shapes"])
@@ -42,9 +42,11 @@ for i, (head, sub, col) in enumerate((("Spend and risk scores", "per county: fiv
     y = 92 + 70 * i
     o.append(f'<rect x="{C3 + 12}" y="{y}" width="{W3 - 24}" height="58" rx="6" fill="{PANEL2}" stroke="{col}" stroke-opacity="0.55"/>')
     t(C3 + 24, y + 24, head, 12.5, FG, 600); t(C3 + 24, y + 42, sub, 11, MUTED)
+box(C3, 464, W3, 54, "Accounts and sessions", [], stroke=ACC)
+t(C3 + 14, 505, "data/users.sqlite", 11, MUTED, extra='font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"')
 # column 4: browser
 box(C4, 52, W4, 528, "Dashboard", [], mono="web/")
-for i, (head, sub) in enumerate((("Map and ranking", "risk index per county, canvas map"), ("County panel", "suppliers, contracts, workforce"), ("Warnings and news", "dollars under each, with a brief"), ("Replay", "past storms and one news event"))):
+for i, (head, sub) in enumerate((("Map and ranking", "risk index per county, canvas map"), ("County panel", "suppliers, contracts, workforce"), ("Warnings and news", "dollars under each, with a brief"), ("Replay", "past storms and one news event"), ("Sign-in and accounts", "viewer, analyst and admin roles"))):
     y = 92 + 70 * i
     o.append(f'<rect x="{C4 + 12}" y="{y}" width="{W4 - 24}" height="58" rx="6" fill="{PANEL2}" stroke="{LINE}"/>')
     t(C4 + 24, y + 24, head, 12.5, FG, 600); t(C4 + 24, y + 42, sub, 11, MUTED)
@@ -63,11 +65,12 @@ arrow([(C2 + W2, 330), (C3 - 4, 330)], NEWS, "signals", (C2 + W2 + C3) / 2, 322)
 arrow([(C2 + 70, 366), (C2 + 70, 400)], WARN, "sorts disruption\nfrom ordinary news", C2 + 82, 380, anchor="start", both=True)
 arrow([(C2 + 70, 508), (C2 + 70, 476)], WARN, "picks tools,\nwrites the answer", C2 + 82, 488, anchor="start", both=True)
 # question bar -> database (guarded read) and browser
-arrow([(C2 + W2, 530), (C3 + 100, 530), (C3 + 100, 460)], ACC, "read-only, guarded SQL", C2 + W2 + 12, 522, dash=True, anchor="start")
+arrow([(C2 + W2, 530), (C3 - 22, 530), (C3 - 22, 443), (C3 - 4, 443)], ACC, "read-only,\nguarded SQL", C3 - 30, 486, dash=True, anchor="end")
+arrow([(C3 + W3 + 4, 491), (C4 - 4, 491)], ACC, "sign-in", (C3 + W3 + C4) / 2, 483, both=True)
 arrow([(C4 - 2, 562), (C2 + W2 + 4, 562)], ACC, "question in, streamed answer out", (C2 + W2 + C4) / 2, 580, both=True)
 # database -> browser
 arrow([(C3 + W3, 200), (C4 - 4, 200)], ACC, "JSON API", (C3 + W3 + C4) / 2, 192)
 arrow([(C3 + W3, 300), (C4 - 4, 300)], ACC, "live stream", (C3 + W3 + C4) / 2, 292)
-t(W / 2, 618, "Everything is joined on the 5-digit county FIPS code. Weather warnings and news signals are flags beside the risk index and never change it.", 11.5, MUTED, 400, "middle")
+t(W / 2, 618, "Everything is joined on the 5-digit county FIPS code. Accounts sit in their own file, which no model-written query can reach.", 11.5, MUTED, 400, "middle")
 o.append("</svg>")
 open(sys.argv[1], "w").write("\n".join(o) + "\n")

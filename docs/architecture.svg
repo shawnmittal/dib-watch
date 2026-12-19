@@ -1,9 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 640" width="1160" height="640" role="img" aria-label="DIB-Watch architecture: a seed job and two pollers write public data into one DuckDB file; a FastAPI app serves it to a browser dashboard; a local language model sorts news headlines and answers questions through read-only tools." font-family="Segoe UI, Helvetica Neue, Arial, system-ui, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 640" width="1160" height="640" role="img" aria-label="DIB-Watch architecture: a seed job and two pollers write public data into one DuckDB file; a FastAPI app serves it to a signed-in browser dashboard, with accounts and sessions held in a separate SQLite file; a local language model sorts news headlines and answers questions through read-only tools." font-family="Segoe UI, Helvetica Neue, Arial, system-ui, sans-serif">
 <defs><marker id="ha" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#4fd1c5"/></marker><marker id="sa" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" fill="#4fd1c5"/></marker><marker id="hr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#ff5a52"/></marker><marker id="sr" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" fill="#ff5a52"/></marker><marker id="hn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#b99cff"/></marker><marker id="sn" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" fill="#b99cff"/></marker><marker id="hw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#f0a44b"/></marker><marker id="sw" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" fill="#f0a44b"/></marker><marker id="hm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#8a9bb0"/></marker><marker id="sm" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" fill="#8a9bb0"/></marker></defs>
 <rect width="1160" height="640" rx="12" fill="#0a0f16"/>
 <text x="24" y="34" font-size="11" fill="#8a9bb0" font-weight="600" text-anchor="start" letter-spacing="1.2">PUBLIC DATA</text>
 <text x="330" y="34" font-size="11" fill="#8a9bb0" font-weight="600" text-anchor="start" letter-spacing="1.2">PYTHON (FASTAPI APP + SEED JOB)</text>
-<text x="640" y="34" font-size="11" fill="#8a9bb0" font-weight="600" text-anchor="start" letter-spacing="1.2">ONE DATABASE FILE</text>
+<text x="640" y="34" font-size="11" fill="#8a9bb0" font-weight="600" text-anchor="start" letter-spacing="1.2">DATA FILES</text>
 <text x="910" y="34" font-size="11" fill="#8a9bb0" font-weight="600" text-anchor="start" letter-spacing="1.2">BROWSER</text>
 <rect x="24" y="52" width="236" height="120" rx="8" fill="#101823" stroke="#2a3b52" stroke-width="1.5"/>
 <text x="38" y="75" font-size="14" fill="#e4ebf3" font-weight="600" text-anchor="start" >Seeded once</text>
@@ -57,6 +57,9 @@
 <rect x="652" y="372" width="176" height="58" rx="6" fill="#152030" stroke="#b99cff" stroke-opacity="0.55"/>
 <text x="664" y="396" font-size="12.5" fill="#e4ebf3" font-weight="600" text-anchor="start" >News signals</text>
 <text x="664" y="414" font-size="11" fill="#8a9bb0" font-weight="400" text-anchor="start" >headlines, marked unverified</text>
+<rect x="640" y="464" width="200" height="54" rx="8" fill="#101823" stroke="#4fd1c5" stroke-width="1.5"/>
+<text x="654" y="487" font-size="14" fill="#e4ebf3" font-weight="600" text-anchor="start" >Accounts and sessions</text>
+<text x="654" y="505" font-size="11" fill="#8a9bb0" font-weight="400" text-anchor="start" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">data/users.sqlite</text>
 <rect x="910" y="52" width="226" height="528" rx="8" fill="#101823" stroke="#2a3b52" stroke-width="1.5"/>
 <text x="924" y="75" font-size="14" fill="#e4ebf3" font-weight="600" text-anchor="start" >Dashboard</text>
 <text x="1124" y="75" font-size="11" fill="#8a9bb0" font-weight="400" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">web/</text>
@@ -72,6 +75,9 @@
 <rect x="922" y="302" width="202" height="58" rx="6" fill="#152030" stroke="#2a3b52"/>
 <text x="934" y="326" font-size="12.5" fill="#e4ebf3" font-weight="600" text-anchor="start" >Replay</text>
 <text x="934" y="344" font-size="11" fill="#8a9bb0" font-weight="400" text-anchor="start" >past storms and one news event</text>
+<rect x="922" y="372" width="202" height="58" rx="6" fill="#152030" stroke="#2a3b52"/>
+<text x="934" y="396" font-size="12.5" fill="#e4ebf3" font-weight="600" text-anchor="start" >Sign-in and accounts</text>
+<text x="934" y="414" font-size="11" fill="#8a9bb0" font-weight="400" text-anchor="start" >viewer, analyst and admin roles</text>
 <rect x="922" y="512" width="202" height="56" rx="6" fill="#152030" stroke="#4fd1c5" stroke-opacity="0.7"/>
 <text x="934" y="536" font-size="12.5" fill="#e4ebf3" font-weight="600" text-anchor="start" >Question bar</text>
 <text x="934" y="554" font-size="11" fill="#8a9bb0" font-weight="400" text-anchor="start" >plain-English questions</text>
@@ -91,13 +97,16 @@
 <path d="M400,508 L400,476" fill="none" stroke="#f0a44b" stroke-width="1.8"  marker-end="url(#hw)" marker-start="url(#sw)"/>
 <text x="412" y="488" font-size="11" fill="#f0a44b" font-weight="500" text-anchor="start" >picks tools,</text>
 <text x="412" y="502" font-size="11" fill="#f0a44b" font-weight="500" text-anchor="start" >writes the answer</text>
-<path d="M562,530 L740,530 L740,460" fill="none" stroke="#4fd1c5" stroke-width="1.8" stroke-dasharray="5 4" marker-end="url(#ha)" />
-<text x="574" y="522" font-size="11" fill="#4fd1c5" font-weight="500" text-anchor="start" >read-only, guarded SQL</text>
+<path d="M562,530 L618,530 L618,443 L636,443" fill="none" stroke="#4fd1c5" stroke-width="1.8" stroke-dasharray="5 4" marker-end="url(#ha)" />
+<text x="610" y="486" font-size="11" fill="#4fd1c5" font-weight="500" text-anchor="end" >read-only,</text>
+<text x="610" y="500" font-size="11" fill="#4fd1c5" font-weight="500" text-anchor="end" >guarded SQL</text>
+<path d="M844,491 L906,491" fill="none" stroke="#4fd1c5" stroke-width="1.8"  marker-end="url(#ha)" marker-start="url(#sa)"/>
+<text x="875.0" y="483" font-size="11" fill="#4fd1c5" font-weight="500" text-anchor="middle" >sign-in</text>
 <path d="M908,562 L566,562" fill="none" stroke="#4fd1c5" stroke-width="1.8"  marker-end="url(#ha)" marker-start="url(#sa)"/>
 <text x="736.0" y="580" font-size="11" fill="#4fd1c5" font-weight="500" text-anchor="middle" >question in, streamed answer out</text>
 <path d="M840,200 L906,200" fill="none" stroke="#4fd1c5" stroke-width="1.8"  marker-end="url(#ha)" />
 <text x="875.0" y="192" font-size="11" fill="#4fd1c5" font-weight="500" text-anchor="middle" >JSON API</text>
 <path d="M840,300 L906,300" fill="none" stroke="#4fd1c5" stroke-width="1.8"  marker-end="url(#ha)" />
 <text x="875.0" y="292" font-size="11" fill="#4fd1c5" font-weight="500" text-anchor="middle" >live stream</text>
-<text x="580.0" y="618" font-size="11.5" fill="#8a9bb0" font-weight="400" text-anchor="middle" >Everything is joined on the 5-digit county FIPS code. Weather warnings and news signals are flags beside the risk index and never change it.</text>
+<text x="580.0" y="618" font-size="11.5" fill="#8a9bb0" font-weight="400" text-anchor="middle" >Everything is joined on the 5-digit county FIPS code. Accounts sit in their own file, which no model-written query can reach.</text>
 </svg>

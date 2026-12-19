@@ -1,0 +1,16 @@
+# kubectl apply -k deploy/k8s      (after creating the secret; see README "Kubernetes")
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: dib-watch
+resources:
+  - namespace.yaml
+  - configmap.yaml
+  - statefulset.yaml
+  - service.yaml
+  - ingress.yaml
+  - networkpolicy.yaml
+images:
+  # Point this at the image you built and pushed, with its tag or digest. Never "latest".
+  - name: ghcr.io/shawnmittal/dib-watch
+    newName: ghcr.io/shawnmittal/dib-watch
+    newTag: "0.2.0"

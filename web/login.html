@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign in · DIB-Watch</title>
+<link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="page">
+<div class="card">
+  <div class="brand"><img src="/static/logo.svg" alt="" width="34" height="34"><b>DIB-Watch</b></div>
+  <form id="signin">
+    <h1>Sign in</h1>
+    <label for="username">Username</label>
+    <input id="username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+    <label for="password">Password</label>
+    <input id="password" name="password" type="password" autocomplete="current-password" required>
+    <button class="primary">Sign in</button>
+    <p class="fine">Accounts are created by an administrator. There is no self sign-up.</p>
+  </form>
+  <form id="change" hidden>
+    <h1>Choose a new password</h1>
+    <p class="fine" id="changeWhy"></p>
+    <input id="chUser" name="username" autocomplete="username" hidden>
+    <label for="current" id="currentLabel">Current password</label>
+    <input id="current" type="password" autocomplete="current-password" required>
+    <label for="new1">New password</label>
+    <input id="new1" type="password" autocomplete="new-password" minlength="12" required>
+    <label for="new2">New password again</label>
+    <input id="new2" type="password" autocomplete="new-password" minlength="12" required>
+    <button class="primary">Save password</button>
+    <p class="fine">At least 12 characters. A few unrelated words work well.</p>
+  </form>
+  <p id="msg" class="err" role="alert" hidden></p>
+</div>
+<script src="/static/login.js"></script>
+</body>
+</html>

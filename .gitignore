@@ -7,3 +7,6 @@ web/data/
 *.log
 demo/build/
 demo/*.mp4
+secret.env
+data/users.sqlite*
+data/geo/

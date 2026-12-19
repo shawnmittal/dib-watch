@@ -3,15 +3,22 @@ Set DIB_URL to use a server other than http://127.0.0.1:8600. It starts and clea
 import os, sys
 from playwright.sync_api import sync_playwright
 out = sys.argv[1]; B = os.environ.get("DIB_URL", "http://127.0.0.1:8600")
+def until(pg, js, timeout=30000):
+    """Wait for a JavaScript condition. The page's content policy forbids eval, which Playwright's own wait_for_function relies on, so poll instead."""
+    for _ in range(timeout // 250):
+        if pg.evaluate(js): return
+        pg.wait_for_timeout(250)
+    raise TimeoutError(js)
 with sync_playwright() as p:
     b = p.chromium.launch(); pg = b.new_page(viewport={"width": 1600, "height": 950})
     shot = lambda name: pg.screenshot(path=f"{out}/{name}.jpg", type="jpeg", quality=88)
-    quiet = lambda: pg.wait_for_function("document.querySelector('#toasts').children.length === 0", timeout=30000)   # let pop-up notices clear
-    pg.goto(B + "/#sector=all", wait_until="load"); pg.wait_for_function("typeof MapView !== 'undefined' && MapView.ready", timeout=30000); pg.wait_for_timeout(3000)
+    quiet = lambda: until(pg, "document.querySelector('#toasts').children.length === 0", timeout=30000)   # let pop-up notices clear
+    pg.goto(B + "/login", wait_until="load"); pg.fill("#username", os.environ["DIB_USER"]); pg.fill("#password", os.environ["DIB_PASSWORD"]); pg.click("#signin button"); pg.wait_for_url(B + "/")   # an analyst or admin account
+    pg.goto(B + "/#sector=all", wait_until="load"); until(pg, "typeof MapView !== 'undefined' && MapView.ready", timeout=30000); pg.wait_for_timeout(3000)
     quiet(); shot("overview")
     # question bar, in the All DIB view
     pg.fill("#askInput", "Which counties hold the most Defense contract work of any kind, and is any of it under a weather warning?"); pg.press("#askInput", "Enter")
-    pg.wait_for_function("document.querySelector('.ex:last-child .foot').textContent.length > 0", timeout=120000); pg.wait_for_timeout(400); shot("question-bar")
+    until(pg, "document.querySelector('.ex:last-child .foot').textContent.length > 0", timeout=120000); pg.wait_for_timeout(400); shot("question-bar")
     pg.click("#askHide")
     # a past hurricane replayed over the shipbuilding counties, then the hardest-hit county
     pg.click("#sectors button[data-id=ships]"); pg.wait_for_timeout(1500)

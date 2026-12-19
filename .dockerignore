@@ -1,0 +1,12 @@
+# only what the Dockerfile copies is sent to the build; secrets and local data never are
+*
+!LICENSE
+!requirements.lock
+!dibwatch/
+!web/
+!data/
+data/*
+!data/replay/
+web/data/
+**/__pycache__/
+**/*.pyc

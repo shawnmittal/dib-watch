@@ -1,0 +1,24 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: dib-watch
+  namespace: dib-watch
+data:
+  # The model server for the question bar and the news sorting: any OpenAI-compatible server with tool calling.
+  # Without one the rest of the dashboard works and the question bar shows as offline.
+  DIB_LLM_URL: "http://llm.example.internal:8000/v1"
+  DIB_LLM_MODEL: "qwen3.8-27b"
+  DIB_LLM_EXTRA: "{}"
+  # The session cookie is only ever sent over HTTPS. Keep this at 1 behind a TLS ingress.
+  DIB_COOKIE_SECURE: "1"
+  # Strict-Transport-Security is left to the ingress controller, which usually adds it. Set DIB_HSTS to "1" here to
+  # have the app send it instead.
+  # Sign-out after this many hours without a request. DIB_SESSION_MAX_HOURS (default 168, one week) is the limit
+  # whatever happens; add it here to change it.
+  DIB_SESSION_IDLE_HOURS: "12"
+  DIB_ASK_PER_HOUR: "60"
+  # Hours of GDELT news files read on first start so the news rules have a baseline (24 hours is about 450 MB of downloads).
+  DIB_NEWS_BACKFILL_HOURS: "24"
+  # Proxies whose X-Forwarded-For and X-Forwarded-Proto are believed. The NetworkPolicy lets only the ingress
+  # controller reach the pod, so every caller is that proxy. Narrow this to its address range if you drop the policy.
+  FORWARDED_ALLOW_IPS: "*"

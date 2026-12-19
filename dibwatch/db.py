@@ -76,6 +76,8 @@ CREATE TABLE IF NOT EXISTS alert_counties (alert_id VARCHAR, fips VARCHAR);
 ALTER TABLE alerts ADD COLUMN IF NOT EXISTS kind VARCHAR DEFAULT 'weather';
 ALTER TABLE alerts ADD COLUMN IF NOT EXISTS detail VARCHAR;
 ALTER TABLE alert_counties ADD COLUMN IF NOT EXISTS amount DOUBLE;
+ALTER TABLE alerts ADD COLUMN IF NOT EXISTS acked_by VARCHAR;
+ALTER TABLE alerts ADD COLUMN IF NOT EXISTS acked_at TIMESTAMP;
 CREATE TABLE IF NOT EXISTS news_files (name VARCHAR PRIMARY KEY, state VARCHAR, read_at TIMESTAMP, articles INTEGER, kept INTEGER);
 CREATE TABLE IF NOT EXISTS news_articles (url VARCHAR, supplier VARCHAR, seen TIMESTAMP, source VARCHAR, title VARCHAR, title_key VARCHAR, fips VARCHAR, states VARCHAR,
   is_replay BOOLEAN, verdict VARCHAR, category VARCHAR, state_hint VARCHAR, alert_id VARCHAR, PRIMARY KEY (url, supplier));
@@ -94,7 +96,7 @@ CREATE TABLE IF NOT EXISTS meta (key VARCHAR PRIMARY KEY, value VARCHAR);
 def connect():
     global _con
     if _con is None:
-        DATA.mkdir(exist_ok=True)
+        DATA.mkdir(parents=True, exist_ok=True)
         _con = duckdb.connect(str(DB_PATH))
         _con.execute(RUNTIME)
     return _con

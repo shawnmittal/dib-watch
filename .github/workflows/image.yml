@@ -1,0 +1,56 @@
+# Builds the container image and scans it on every push and pull request. A tag like v0.2.0 also publishes the image
+# to GitHub's registry as ghcr.io/<owner>/dib-watch:0.2.0. Nothing is published without a tag.
+name: image
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  # Trivy runs from its own image, pinned by digest (0.77.0), with the repository mounted read-only.
+  TRIVY: ghcr.io/aquasecurity/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+
+jobs:
+  build-scan:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write   # used only by the publish step
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Scan dependencies and source for known vulnerabilities and secrets
+        run: docker run --rm -v "$PWD":/src:ro "$TRIVY" fs --exit-code 1 --scanners vuln,secret --file-patterns 'pip:requirements\.lock' /src
+
+      - name: Scan the Dockerfile and the Kubernetes manifests for misconfiguration
+        run: docker run --rm -v "$PWD":/src:ro "$TRIVY" config --exit-code 1 --ignorefile /src/.trivyignore /src
+
+      - name: Build the image
+        run: docker build -t dib-watch:ci .
+
+      - name: Scan the image
+        run: |
+          mkdir -p "$RUNNER_TEMP/image" && docker save dib-watch:ci -o "$RUNNER_TEMP/image/image.tar"
+          # the full list is printed; the build fails on anything HIGH or CRITICAL that has a fix
+          docker run --rm -v "$RUNNER_TEMP/image":/image:ro "$TRIVY" image --scanners vuln,secret,misconfig --input /image/image.tar
+          docker run --rm -v "$RUNNER_TEMP/image":/image:ro "$TRIVY" image --quiet --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed --input /image/image.tar
+
+      - name: Publish to ghcr.io (version tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          image="ghcr.io/${REPO,,}:${TAG#v}"
+          echo "$TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
+          docker tag dib-watch:ci "$image" && docker push "$image"
+          docker inspect --format '{{index .RepoDigests 0}}' "$image"

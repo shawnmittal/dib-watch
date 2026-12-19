@@ -3,10 +3,18 @@ const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const money = (v) => v == null ? "n/a" : Math.abs(v) >= 1e12 ? `$${(v / 1e12).toFixed(2)}T` : Math.abs(v) >= 1e9 ? `$${(v / 1e9).toFixed(v >= 1e10 ? 1 : 2)}B` : Math.abs(v) >= 1e6 ? `$${(v / 1e6).toFixed(0)}M` : Math.abs(v) >= 1e3 ? `$${Math.round(v / 1e3)}K` : `$${Math.round(v)}`;
 const pct = (v, d = 1) => v == null ? "n/a" : d === 1 && v > 0 && v < 0.0005 ? "<0.1%" : `${(100 * v).toFixed(d)}%`;
-const api = (p, opt) => fetch(p, opt).then((r) => { if (!r.ok) throw new Error(`${p}: ${r.status}`); return r.json(); });
+/* Every request goes through send(): it adds the session's CSRF token to anything that is not a plain read, and sends the browser to the sign-in page when the session has ended. */
+const send = async (p, opt = {}) => {
+  const change = opt.method && opt.method !== "GET";
+  const r = await fetch(p, change ? { ...opt, headers: { ...(opt.headers || {}), "X-CSRF-Token": S.me?.csrf || "" } } : opt);
+  if (r.status === 401) { location.href = "/login"; throw new Error("signed out"); }
+  return r;
+};
+const api = (p, opt) => send(p, opt).then((r) => { if (!r.ok) throw new Error(`${p}: ${r.status}`); return r.json(); });
+const can = (role) => ["viewer", "analyst", "admin"].indexOf(S.me.role) >= ["viewer", "analyst", "admin"].indexOf(role);
 const LABEL = { concentration: "Concentration", workforce: "Workforce", hazard: "Hazard" };
 
-const S = { meta: null, sector: null, rows: [], byFips: new Map(), weights: {}, alerts: [], alertFips: new Set(), newsFips: new Set(), news: null, selected: null, rankBy: "score", mapReady: false, scored: new Set() };
+const S = { me: null, meta: null, sector: null, rows: [], byFips: new Map(), weights: {}, alerts: [], alertFips: new Set(), newsFips: new Set(), news: null, selected: null, rankBy: "score", mapReady: false, scored: new Set() };
 
 /* The All DIB view counts every Defense contract; the sector views share one scope, the five sectors added up. */
 const isAll = () => S.sector === "all";
@@ -19,9 +27,24 @@ function total(r) {
   return wsum ? sum / wsum : 0;
 }
 
+let prefTimer;
+function savePrefs() {   // each account keeps its own weights and last view
+  clearTimeout(prefTimer);
+  prefTimer = setTimeout(() => api("/api/prefs", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ weights: S.weights, sector: S.sector }) }).catch(() => {}), 700);
+}
+function initUser() {
+  const u = S.me;
+  $("#user").innerHTML = `<span title="Signed in as ${esc(u.username)}">${esc(u.name || u.username)} <small>${esc(u.role)}</small></span>
+    ${can("admin") ? `<a href="/admin">Accounts</a>` : ""}<a href="/login#password">Password</a><button id="signOut" class="link">Sign out</button>`;
+  $("#signOut").onclick = async () => { await send("/api/logout", { method: "POST" }).catch(() => {}); location.href = "/login"; };
+  if (!can("analyst")) document.querySelector(".replay").hidden = true;   // viewers read; analysts and admins act
+}
 async function init() {
+  S.me = await api("/api/me");
+  if (S.me.must_change) { location.href = "/login"; return; }
+  initUser();
   S.meta = await api("/api/meta");
-  S.weights = { ...S.meta.weights };
+  S.weights = { ...S.meta.weights, ...(S.me.prefs.weights || {}) };
   $("#sectors").innerHTML = S.meta.sectors.map((s) => `<button data-id="${s.id}" title="${esc(s.label)}${s.naics.length ? ` (NAICS ${s.naics.join(", ")})` : ""}">${esc(s.short)}</button>`).join("");
   $("#sectors").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) setSector(b.dataset.id); });
   $("#replaySel").innerHTML = S.meta.replays.map((r) => `<option value="${r.id}">${esc(r.label)} (${r.valid.slice(0, 10)})${r.kind === "news" ? " · news" : ""}</option>`).join("");
@@ -29,7 +52,7 @@ async function init() {
   $("#replayBtn").onclick = async () => {   // a news replay waits on the local model for a few seconds
     const b = $("#replayBtn"); b.disabled = true; b.textContent = "Loading replay";
     try {
-      const r = await fetch(`/api/replay/${$("#replaySel").value}`, { method: "POST" }), d = await r.json();
+      const r = await send(`/api/replay/${$("#replaySel").value}`, { method: "POST" }), d = await r.json();
       if (r.ok) showReplay(d); else toast({ event: "Replay failed", note: d.detail || `error ${r.status}` });
     } catch (e) { toast({ event: "Replay failed", note: e.message }); }
     b.disabled = false; b.textContent = "Replay real event";
@@ -37,15 +60,17 @@ async function init() {
   $("#replayClear").onclick = () => api("/api/replay", { method: "DELETE" }).then(() => showReplay(null));
   $("#byScore").onclick = () => { S.rankBy = "score"; renderRank(); };
   $("#byShare").onclick = () => { S.rankBy = "share"; renderRank(); };
-  $("#resetW").onclick = () => { S.weights = { ...S.meta.weights }; renderWeights(); rescore(); };
+  $("#resetW").onclick = () => { S.weights = { ...S.meta.weights }; renderWeights(); rescore(); savePrefs(); };
   renderWeights(); initSearch(); initAsk();
   initMap().catch((e) => { $("#mapwrap").insertAdjacentHTML("beforeend", `<div class="empty" style="margin:24px;position:relative">Map failed to load: ${esc(e.message)}</div>`); });
   const link = new URLSearchParams(location.hash.slice(1));   // deep link: #sector=ships&county=28059
-  await setSector(S.meta.sectors.some((s) => s.id === link.get("sector")) ? link.get("sector") : S.meta.sectors[0].id);
+  const has = (id) => S.meta.sectors.some((s) => s.id === id);
+  await setSector(has(link.get("sector")) ? link.get("sector") : has(S.me.prefs.sector) ? S.me.prefs.sector : S.meta.sectors[0].id, false);
   await loadAlerts();
   if (/^\d{5}$/.test(link.get("county") || "")) openCounty(link.get("county"), true);
   const es = new EventSource("/api/stream");
-  es.onmessage = (e) => { const m = JSON.parse(e.data); if (m.replay) showReplay(m.replay); loadAlerts(m.new || []); };   // a replay started in another window shows here too
+  es.onmessage = (e) => { const m = JSON.parse(e.data); if (m.replay) showReplay(m.replay); loadAlerts(m.new || []); };   // a replay started by anyone shows for everyone
+  es.onerror = () => { api("/api/me").catch(() => {}); };   // the server ends the stream when the session does; this sends the browser to sign in
 }
 
 /* ---------- map ---------- */
@@ -76,9 +101,9 @@ function paintAlerts() {
 }
 
 /* ---------- left panel ---------- */
-async function setSector(id) {
+async function setSector(id, remember = true) {
   const was = S.sector ? scope() : null;
-  S.sector = id;
+  S.sector = id; if (remember) savePrefs();
   for (const b of $("#sectors").children) b.classList.toggle("on", b.dataset.id === id);
   S.rows = await api(`/api/sector/${id}`);
   S.byFips = new Map(S.rows.map((r) => [r.fips, r]));
@@ -119,7 +144,7 @@ function renderWeights() {
   const show = () => { const t = Object.values(S.weights).reduce((a, b) => a + b, 0) || 1; for (const k of Object.keys(LABEL)) $(`#wv_${k}`).textContent = `${Math.round(100 * S.weights[k] / t)}%`; };
   for (const k of Object.keys(LABEL)) {
     $(`#w_${k}`).oninput = (e) => { S.weights[k] = e.target.value / 100; show(); rescore(); };
-    $(`#w_${k}`).onchange = () => { if (S.selected) openCounty(S.selected); };   // refresh the open county once, when the slider is let go
+    $(`#w_${k}`).onchange = () => { savePrefs(); if (S.selected) openCounty(S.selected); };   // save, and refresh the open county once, when the slider is let go
   }
   show();
 }
@@ -146,6 +171,8 @@ async function loadAlerts(fresh = []) {
 }
 const link = (url, text) => /^https?:\/\//i.test(url || "") ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${text}</a>` : text;
 const utc = (t) => { const d = new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(t || "") ? t : (t || "") + "Z"); return isNaN(d) ? esc((t || "").slice(0, 16).replace("T", " ")) : d.toISOString().slice(0, 16).replace("T", " ") + " UTC"; };   // weather times arrive in local time with an offset
+const ackPart = (a) => a.status === "OPEN" ? (can("analyst") ? `<button data-ack="${esc(a.alert_id)}">Acknowledge</button>` : "")
+  : `<span class="cos">Acknowledged${a.acked_by ? ` by ${esc(a.acked_by)}` : ""}${a.acked_at ? ` · ${utc(a.acked_at)}` : ""}</span>`;
 function newsWhy(a) {
   const n = a.news;
   if (n.basis === "county") return `${n.n_titles} incident headlines were located in this county within ${n.hours} hours; the usual number is ${Math.round(n.usual)}. Dollars are the county's ${isAll() ? "Defense contract spend of every kind" : "monitored spend"}.`;
@@ -161,7 +188,7 @@ function newsCard(a) {
     ${a.counties.length ? `<div class="cos">${a.counties.slice(0, 4).map((c) => `<a data-f="${c.fips}">${esc(c.name)}, ${c.state}</a> ${money(c.total)}`).join(" · ")}${a.counties.length > 4 ? ` · and ${a.counties.length - 4} more` : ""}</div>` : ""}
     <div class="cos">${n.n_articles} article${n.n_articles > 1 ? "s" : ""}, ${n.n_titles} distinct headline${n.n_titles > 1 ? "s" : ""} · first ${utc(n.first)} · ${a.is_replay ? `last ${utc(n.last)}` : `clears ${utc(a.expires)}`}</div>
     <div class="cos why">Not verified. ${newsWhy(a)}</div>
-    <div class="act">${a.status === "OPEN" ? `<button data-ack="${esc(a.alert_id)}">Acknowledge</button>` : "<span class='cos'>Acknowledged</span>"}
+    <div class="act">${ackPart(a)}
       <a href="/api/brief/${encodeURIComponent(a.alert_id)}?scope=${scope()}" target="_blank" rel="noopener">Brief</a></div></div>`;
 }
 function renderAlerts() {
@@ -173,26 +200,26 @@ function renderAlerts() {
       <div class="top"><b>${a.is_replay ? '<span class="tag">REPLAY</span>' : '<span class="tag live">LIVE</span>'}${esc(a.event)}</b><span class="risk num">${money(a.dollars_at_risk)}</span></div>
       <div class="cos">${a.counties.slice(0, 4).map((c) => `<a data-f="${c.fips}">${esc(c.name)}, ${c.state}</a> ${money(c.total)}`).join(" · ")}${a.counties.length > 4 ? ` · and ${a.counties.length - 4} more` : ""}</div>
       <div class="cos">${a.county_count} ${isAll() ? "" : "monitored "}${a.county_count > 1 ? "counties" : "county"}${isAll() && !a.supplier_count ? "" : ` · ${a.supplier_count} known suppliers`} · until ${utc(a.expires)}</div>
-      <div class="act">${a.status === "OPEN" ? `<button data-ack="${esc(a.alert_id)}">Acknowledge</button>` : "<span class='cos'>Acknowledged</span>"}
+      <div class="act">${ackPart(a)}
         <a href="/api/brief/${encodeURIComponent(a.alert_id)}?scope=${scope()}" target="_blank" rel="noopener">Brief</a></div></div>`).join("")
-    : `<div class="empty">No active warnings over ${isAll() ? "counties with Defense work" : "monitored counties"}. Use <b>Replay real event</b> to run a past storm through the same pipeline.</div>`;
+    : `<div class="empty">No active warnings over ${isAll() ? "counties with Defense work" : "monitored counties"}.${can("analyst") ? " Use <b>Replay real event</b> to run a past storm through the same pipeline." : ""}</div>`;
   const feed = nd.error ? esc(nd.error) : nd.behind ? `Catching up: ${nd.behind} files still to read.`
     : nd.last ? `Read to ${nd.last.slice(11)} · ${nd.read_24h.toLocaleString()} articles in the last 24 hours${nd.waiting ? ` · ${nd.waiting} headlines waiting for the model` : ""}.` : "Waiting for the first file.";
   $("#newsSummary").innerHTML = `Headlines that name a tracked supplier, or pile up in one monitored county, sorted by the local model.${isAll() ? " News watches the suppliers and counties of the five sectors only." : ""} ${feed}
     News data: <a href="https://www.gdeltproject.org/" target="_blank" rel="noopener noreferrer">the GDELT Project</a>.`;
   $("#news").innerHTML = nw.length ? nw.map(newsCard).join("")
-    : `<div class="empty">No open news signals. A signal clears ${nd.ttl_hours || 36} hours after its last article. To see one, pick the replay marked news.</div>`;
+    : `<div class="empty">No open news signals. A signal clears ${nd.ttl_hours || 36} hours after its last article.${can("analyst") ? " To see one, pick the replay marked news." : ""}</div>`;
   $("#right").onclick = (e) => {
     const f = e.target.closest("a[data-f]"); if (f) return openCounty(f.dataset.f, true);
-    const b = e.target.closest("button[data-ack]"); if (b) api(`/api/alerts/${encodeURIComponent(b.dataset.ack)}/ack`, { method: "POST" });
+    const b = e.target.closest("button[data-ack]"); if (b) api(`/api/alerts/${encodeURIComponent(b.dataset.ack)}/ack`, { method: "POST" }).catch((err) => toast({ event: "Could not acknowledge", note: err.message }));
   };
 }
 function showReplay(r) {
   const bar = $("#replayBar");
   if (!r) { bar.hidden = true; return; }
   bar.hidden = false; const at = r.valid.slice(0, 16).replace("T", " ");
-  bar.textContent = r.kind === "news" ? `REPLAY: real headlines published up to ${at} UTC, ${r.label}, sorted and matched the same way as live news, against today's spending. Source: ${r.source}.`
-    : `REPLAY: real warnings in effect on ${at} UTC during ${r.label}, applied to today's spending. Source: ${r.source}.`;
+  bar.textContent = (r.by ? `Started by ${r.by}. ` : "") + (r.kind === "news" ? `REPLAY: real headlines published up to ${at} UTC, ${r.label}, sorted and matched the same way as live news, against today's spending. Source: ${r.source}.`
+    : `REPLAY: real warnings in effect on ${at} UTC during ${r.label}, applied to today's spending. Source: ${r.source}.`);
 }
 function toast(a) {
   const t = document.createElement("div"); t.className = "toast" + (a.kind === "news" ? " nw" : "");
@@ -372,8 +399,8 @@ function initAsk() {
       panel.scrollTop = panel.scrollHeight;
     };
     try {
-      const r = await fetch("/api/ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question, history }) });
-      if (!r.ok) throw new Error(`request failed (${r.status})`);
+      const r = await send("/api/ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question, history }) });
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || `request failed (${r.status})`);
       const reader = r.body.getReader(), dec = new TextDecoder(); let buf = "";
       for (;;) {
         const { done, value } = await reader.read();

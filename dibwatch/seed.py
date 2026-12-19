@@ -3,6 +3,7 @@
 Run with the app stopped:   .venv/bin/python -m dibwatch.seed                      (every step)
                             .venv/bin/python -m dibwatch.seed spend dc              (chosen steps)
                             .venv/bin/python -m dibwatch.seed spend:all suppliers:all scores   (refresh one view and leave the others as they are)
+                            .venv/bin/python -m dibwatch.seed --if-empty            (seed only when nothing is there yet; the container runs this at start)
 """
 import collections, datetime, json, math, os, sys, threading, time
 from concurrent.futures import ThreadPoolExecutor
@@ -25,10 +26,10 @@ def shapes():
         lon, lat = geo.centroid(coords); st = C.STATE_FIPS[fips[:2]]
         rows.append((fips, name, st, lon, lat))
         feats.append({"type": "Feature", "properties": {"fips": fips, "name": name, "state": st}, "geometry": {"type": "MultiPolygon", "coordinates": coords}})
-    (C.WEB / "data").mkdir(parents=True, exist_ok=True)
-    (C.WEB / "data" / "counties.geojson").write_text(json.dumps({"type": "FeatureCollection", "features": feats}, separators=(",", ":")))
+    C.GEO.mkdir(parents=True, exist_ok=True)
+    (C.GEO / "counties.geojson").write_text(json.dumps({"type": "FeatureCollection", "features": feats}, separators=(",", ":")))
     states = [{"type": "Feature", "properties": {"name": n}, "geometry": {"type": "MultiPolygon", "coordinates": c}} for _, n, c in geo.decode(topo, "states")]
-    (C.WEB / "data" / "states.geojson").write_text(json.dumps({"type": "FeatureCollection", "features": states}, separators=(",", ":")))
+    (C.GEO / "states.geojson").write_text(json.dumps({"type": "FeatureCollection", "features": states}, separators=(",", ":")))
     replace("counties", "fips VARCHAR, name VARCHAR, state VARCHAR, lon DOUBLE, lat DOUBLE", rows)
 
 SPEND_DDL = "sector VARCHAR, fips VARCHAR, usa_name VARCHAR, amount DOUBLE, share DOUBLE, rank INTEGER"
@@ -175,14 +176,24 @@ def replay():
         log(f"  replay {ev['id']}: {len(alerts)} warnings, {len({c for a in alerts for c in a['fips']})} counties, types {collections.Counter(a['event'] for a in alerts).most_common(4)}")
 
 STEPS = {"shapes": shapes, "spend": spend, "suppliers": suppliers, "dc": dc, "fema": fema, "scores": scores, "replay": replay}
+SEEDED = {"counties", "county_spend", "county_scores", "county_stats", "hazards"}
+def seeded():
+    """True when a full seed has finished: the tables the app needs, the map shapes and the finish mark are all there."""
+    have = {r["table_name"] for r in q("SELECT table_name FROM information_schema.tables")}
+    return SEEDED <= have and (C.GEO / "counties.geojson").exists() and bool(q("SELECT 1 FROM meta WHERE key='seeded_at'"))
+
 def main(argv):
     C.load_env(); connect()
+    if "--if-empty" in argv:   # container start: seed a new volume once, leave a seeded one alone
+        if seeded(): return log("already seeded, nothing to do")
+        shipped = all((C.REPLAY / f"{ev['id']}.json").exists() for ev in C.REPLAY_EVENTS)
+        argv = [s for s in STEPS if not (s == "replay" and shipped)]   # the replay files come with the code
     if (not argv or "dc" in argv) and not os.environ.get("DC_API_KEY"):   # say so now, not several minutes into the run
         sys.exit("DC_API_KEY is not set. Get a free key at https://apikeys.datacommons.org and put DC_API_KEY=<key> in .env.")
     for arg in (argv or list(STEPS)):   # "spend:all" runs a step for the named views only
         name, _, only = arg.partition(":")
         log(arg); STEPS[name](only.split(",")) if only else STEPS[name]()
-    set_meta("seeded_at", datetime.datetime.utcnow().strftime("%Y-%m-%d %H:%M UTC"))
+    set_meta("seeded_at", C.utcnow().strftime("%Y-%m-%d %H:%M UTC"))
     log("done")
 
 if __name__ == "__main__":

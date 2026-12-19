@@ -3,11 +3,11 @@
   DIB-Watch
 </h1>
 
-<p align="center">Defense industrial base risk, county by county. A prototype built on public data.</p>
+<p align="center">Defense industrial base risk, county by county. An MVP built on public data.</p>
 
-A local prototype of the DIB-Watch concept: Defense contract spending by county, joined with workforce
+An MVP of the DIB-Watch concept: Defense contract spending by county, joined with workforce
 data, disaster history, live weather warnings and unverified news signals. Every figure is real public data keyed by
-5-digit county FIPS.
+5-digit county FIPS. It runs on one machine or in a Kubernetes cluster, behind a sign-in with three roles.
 
 ## Screenshots
 
@@ -26,23 +26,29 @@ The All DIB view: every Defense prime contract by county, with today's weather w
 
 ## Architecture
 
-![DIB-Watch architecture: a seed job and two pollers write public data into one DuckDB file, a FastAPI app serves it to a browser dashboard, and a local language model sorts news headlines and answers questions through read-only tools](docs/architecture.svg)
+![DIB-Watch architecture: a seed job and two pollers write public data into one DuckDB file, a FastAPI app serves it to a signed-in browser dashboard with accounts held in a separate SQLite file, and a local language model sorts news headlines and answers questions through read-only tools](docs/architecture.svg)
 
 One Python process serves everything. A seed job, run once, pulls spending, workforce and disaster data and scores
 every county. While the app runs, two pollers add live weather warnings and news signals. All of it sits in one DuckDB
 file, joined on the 5-digit county FIPS code, and the dashboard reads it through a small JSON API and a live stream.
 A local language model has two jobs: it sorts news headlines into disruptions and ordinary news, and it answers
 questions in the question bar by calling read-only tools. The SQL it writes runs under the guards described below.
+Accounts, sessions and the audit log are in a second file, `data/users.sqlite`, which the model's queries cannot reach.
 `docs/architecture.py` redraws the diagram.
 
 ## Run
 
-Needs Python 3.9 or newer and a free Data Commons API key from https://apikeys.datacommons.org.
+Needs Python 3.11 or newer and a free Data Commons API key from https://apikeys.datacommons.org. To run it as a
+container instead, see "Container and Kubernetes" below.
 
     python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
     echo "DC_API_KEY=<your Data Commons key>" > .env && chmod 600 .env
     .venv/bin/python -m dibwatch.seed          # about 5 minutes; pulls every source and builds data/dib.duckdb
+    .venv/bin/python -m dibwatch.auth add <username> --role admin     # prints a one-time password
     .venv/bin/uvicorn dibwatch.app:app --host 127.0.0.1 --port 8600
+
+Open http://localhost:8600, sign in with the one-time password and choose your own. Add the other accounts from the
+Accounts page.
 
 The question bar needs an OpenAI-compatible model server with tool calling. Defaults are `http://localhost:8000/v1` and
 `qwen3.8-27b`; override with `DIB_LLM_URL`, `DIB_LLM_MODEL` and (optional) `DIB_LLM_KEY` in `.env`. `DIB_LLM_EXTRA` takes
@@ -54,9 +60,10 @@ sort headlines.
 On its first start the app reads the last 24 hours of GDELT news files, about 450 MB of downloads over a few minutes,
 so the news rules have a baseline. Set `DIB_NEWS_BACKFILL_HOURS` in the environment to read less.
 
-Open http://localhost:8600. The dashboard has no login, so serve it beyond your own machine (`--host 0.0.0.0`, as the
-unit file in `deploy/` does) only on a network you trust. To keep it running, install the systemd user unit in `deploy/` and use
-`systemctl --user restart dib-watch`. Stop the service before rerunning the seed job, because one process owns the database.
+Sign-in sends a password, so serve the dashboard beyond your own machine only over HTTPS: put a TLS proxy in front and
+set `DIB_COOKIE_SECURE=1`. To keep it running without Kubernetes, install the systemd user unit in `deploy/` and use
+`systemctl --user restart dib-watch`. Stop the service before rerunning the seed job, because one process owns the
+database.
 
 ## What it does
 
@@ -80,6 +87,124 @@ unit file in `deploy/` does) only on a network you trust. To keep it running, in
   read-only tools over this database (including the open news signals) and the hosted Data Commons MCP server. One tool lets the model write its own
   SQL query for counts, totals and filters; the query is shown under the answer. The answer streams in with the lookups
   it made, its sources, and county names that open the county panel. Follow-up questions keep the last three answers.
+- **Accounts:** every page needs a sign-in. Each account keeps its own risk index weights and last view, an
+  acknowledged alert shows who acknowledged it, and an audit log records what each account did. See "Accounts and
+  roles" below.
+
+## Accounts and roles
+
+There is no self sign-up. An admin creates each account and hands over a one-time password, which the first sign-in
+has to replace.
+
+| Role | Can do |
+| --- | --- |
+| viewer | Read everything on the dashboard, open briefs, ask questions |
+| analyst | The above, plus acknowledge alerts and start or clear a replay |
+| admin | The above, plus the Accounts page: add, disable, delete, change roles, reset passwords, read the audit log |
+
+What is per account and what is shared:
+
+- **Per account:** the risk index weights, the view last opened, and the question bar's conversation (kept in the
+  browser tab). One question at a time and 60 an hour per account (`DIB_ASK_PER_HOUR`), on top of the limit of two
+  questions at once for the whole server.
+- **Shared:** alerts and their acknowledgements, which carry the name of whoever acknowledged, and replays. A replay
+  is one shared exercise: everyone signed in sees it, with the name of who started it, until an analyst clears it.
+
+How sign-in works:
+
+- Passwords are 12 characters or more and are stored as scrypt hashes (64 MiB per hash). Changing a password signs
+  out that account's other sessions; a reset or a disable signs it out everywhere at once.
+- A session is a random token in a cookie that scripts cannot read (`HttpOnly`, `SameSite=Strict`, and `Secure` with
+  the `__Host-` prefix over HTTPS). Only its hash is stored. It ends after 12 hours without a request
+  (`DIB_SESSION_IDLE_HOURS`) or a week after sign-in (`DIB_SESSION_MAX_HOURS`).
+- Failed sign-ins are counted over 15 minutes: 5 for one username from one address, 20 for a username from anywhere,
+  50 for an address. Past that the answer is "wait".
+- Every request that changes something must carry the session's CSRF token and come from the dashboard's own origin.
+- The audit log records sign-ins and failures, password changes, account changes, acknowledgements, replays and the
+  text of each question, with the account, time and address. It keeps the newest 50,000 entries.
+
+Accounts can also be managed from a shell with the same data folder, while the app runs:
+
+    python -m dibwatch.auth add <username> --role analyst
+    python -m dibwatch.auth reset <username>
+    python -m dibwatch.auth disable <username>
+    python -m dibwatch.auth list
+
+`tools/auth_test.py` checks all of the above against a running test instance: about 100 requests as nobody, a viewer,
+an analyst and an admin.
+
+## Container and Kubernetes
+
+The image is built on Red Hat's Universal Base Image 10 (Python 3.12). It runs as user 10001 with a read-only root
+file system; everything it writes goes to one volume at `/data`.
+
+    docker build -t registry.example.com/dib-watch:0.2.0 .       # podman works the same
+    docker push registry.example.com/dib-watch:0.2.0
+
+To try it on one machine without Kubernetes:
+
+    docker run --rm -p 127.0.0.1:8600:8600 -v dibwatch:/data --read-only --tmpfs /tmp --cap-drop ALL \
+      -e DC_API_KEY=<key> -e DIB_ADMIN_USER=admin -e DIB_ADMIN_PASSWORD='<12 characters or more, one-time>' \
+      --entrypoint sh registry.example.com/dib-watch:0.2.0 \
+      -c 'python -m dibwatch.seed --if-empty && exec python -m uvicorn dibwatch.app:app --host 0.0.0.0 --port 8600'
+
+For a cluster, the manifests are in `deploy/k8s/`:
+
+1. Set the image you pushed in `deploy/k8s/kustomization.yaml`.
+2. In `configmap.yaml`, point `DIB_LLM_URL` at your model server; in `networkpolicy.yaml`, change the last rule to
+   that server's address; in `ingress.yaml`, set your host name and TLS secret.
+3. Create the namespace and the secret, then apply:
+
+       kubectl apply -f deploy/k8s/namespace.yaml
+       cp deploy/k8s/secret.env.example secret.env        # fill in; the file is git-ignored
+       kubectl -n dib-watch create secret generic dib-watch --from-env-file=secret.env
+       kubectl apply -k deploy/k8s
+       kubectl -n dib-watch logs -f dib-watch-0 -c seed   # the first start seeds the volume, about 5 minutes
+
+4. Open the host name, sign in as the admin named in the secret, and replace its one-time password.
+
+What the manifests set up:
+
+- **One pod, on purpose.** A StatefulSet with one replica and a 5 Gi volume. The process owns the DuckDB file and keeps
+  the alert stream and sign-in throttle in memory, so it does not scale out; a restart takes a few seconds.
+- **Seeding** is an init container that fills a new volume and does nothing on a seeded one. To refresh the data
+  later, follow the five commands at the top of `deploy/k8s/reseed-job.yaml`: the app is scaled to zero while a
+  one-off job reseeds the same volume, because one process at a time may open the database.
+- **Locked-down pod:** non-root, read-only root file system, no capabilities, no service account token, the default
+  seccomp profile, memory and CPU limits, and a namespace that enforces the "restricted" pod security standard.
+- **NetworkPolicy:** only the ingress controller reaches the pod. The pod reaches DNS, the public data sources over
+  HTTPS, and the model server, and nothing else inside your network.
+- **Probes:** `/healthz` and `/readyz` need no sign-in and say only that the process is up and the database opens.
+- **Backups:** the volume holds `dib.duckdb` (can be rebuilt by seeding) and `users.sqlite` (accounts and the audit
+  log, which cannot). Back up the volume, or at least that file.
+
+Settings the container reads, beyond the model settings above:
+
+| Variable | Meaning | Default |
+| --- | --- | --- |
+| `DC_API_KEY` | Data Commons key (secret) | none, required |
+| `DIB_ADMIN_USER`, `DIB_ADMIN_PASSWORD` | First admin, created only when there are no accounts; the password is one-time (secret) | none |
+| `DIB_DATA` | Folder for everything the app writes | `/data` in the image, `data/` otherwise |
+| `DIB_COOKIE_SECURE` | `1` sends the session cookie only over HTTPS | follows the request |
+| `DIB_SESSION_IDLE_HOURS`, `DIB_SESSION_MAX_HOURS` | Session limits | 12, 168 |
+| `DIB_ASK_PER_HOUR` | Questions per account per hour | 60 |
+| `FORWARDED_ALLOW_IPS` | Proxies whose forwarded address and scheme are believed | `127.0.0.1` |
+| `DIB_HSTS` | `1` makes the app send `Strict-Transport-Security`. Usually the TLS proxy sends it; the rule covers every port on the host name, so turn it on only when everything on that name is HTTPS | off |
+
+## Security scans
+
+The repository, the image and the manifests are scanned with [Trivy](https://trivy.dev). The workflow in
+`.github/workflows/image.yml` runs the same scans on every push and fails on a finding. To run them yourself:
+
+    trivy fs --scanners vuln,secret --file-patterns 'pip:requirements\.lock' .
+    trivy config --ignorefile .trivyignore .
+    trivy image --scanners vuln,secret,misconfig registry.example.com/dib-watch:0.2.0
+
+At the last run (Trivy 0.77.0, 2026-12-19) all three were clean: no known vulnerability in the base image or in the 15
+pinned Python packages, no secret, and no misconfiguration in the Dockerfile or the manifests. One check is switched
+off in `.trivyignore`, with the reason written beside it. A clean scan covers known advisories in packages and common
+configuration mistakes; it does not review the application's own code. Rebuild on a newer base image digest from
+time to time, because a clean image picks up advisories as they are published.
 
 ## Sources
 
@@ -169,22 +294,27 @@ The model's SQL runs under five guards, set up in `dibwatch/db.py`:
 4. It is stopped after 6 seconds.
 5. At most 100 rows go back to the model.
 
-`.venv/bin/python tools/guard_test.py` tries about 50 hostile statements (file reads, network reads, writes, setting
-changes, engine internals that reveal file paths) against a temporary copy of the seeded database and exits non-zero
-if any gets through. Run the seed job first.
+`.venv/bin/python tools/guard_test.py` tries about 60 hostile statements (file reads, network reads, writes, setting
+changes, engine internals that reveal file paths, attempts on the accounts file) against a temporary copy of the
+seeded database and exits non-zero if any gets through. Run the seed job first.
 
 ## Layout
 
 - `dibwatch/config.py`: sectors, window, weights, spend floor, replay events
 - `dibwatch/seed.py`: seed job, one function per step (`shapes spend suppliers dc fema scores replay`)
 - `dibwatch/app.py`: API, pollers, alert stream; `dibwatch/alerts.py`: alert matching, shared by live and replay
+- `dibwatch/auth.py`: accounts, password hashing, sessions, roles, audit log, and the account command line
 - `dibwatch/news.py`: news signals from GDELT; `dibwatch/news_names.json`: everyday names for suppliers
 - `dibwatch/ask.py`: question bar: the nine tools, the system prompt and the model loop
 - `tools/guard_test.py`: guard test for model-written queries; `tools/news_test.py`: offline checks of the news matching rules
-- `web/`: dashboard in plain JavaScript, with the logo (`logo.svg`) and a four-county version for the browser tab (`favicon.svg`); `web/map.js` draws the map on a 2D canvas (no WebGL, no map library)
+- `tools/auth_test.py`: sign-in and permission test against a running test instance
+- `Dockerfile`, `requirements.lock`: the container image and its exact, hashed dependencies; `deploy/k8s/`: Kubernetes
+  manifests; `deploy/dib-watch.service`: systemd unit for one machine; `.github/workflows/image.yml`: build and scan
+- `web/`: dashboard in plain JavaScript (`index.html`, `app.js`), the sign-in page (`login.*`) and the Accounts page (`admin.*`), with the logo (`logo.svg`) and a four-county version for the browser tab (`favicon.svg`); `web/map.js` draws the map on a 2D canvas (no WebGL, no map library)
 - `tools/clickthrough.py`: headless-browser walk through the demo path, saves screenshots. It needs Playwright, which
-  is not in `requirements.txt`: `pip install playwright && playwright install chromium`
-- `tools/screenshots.py`: retakes the README screenshots (needs Playwright)
+  is not in `requirements.txt`: `pip install playwright && playwright install chromium`. It signs in with the
+  account in `DIB_USER` and `DIB_PASSWORD`
+- `tools/screenshots.py`: retakes the README screenshots (needs Playwright and the same two variables)
 - `docs/`: the screenshots, the architecture diagram and the script that draws it; `demo/`: scripts that build the narrated demo video
 
 ## License and data
@@ -196,7 +326,7 @@ link. This product uses the FEMA OpenFEMA API, but is not endorsed by FEMA. The 
 extracts from the Iowa Environmental Mesonet archive of National Weather Service warnings and from the GDELT archive,
 kept so the replays work offline.
 
-This is a prototype built on public data. The dollar figures are contract obligations in a county, not damage
+This is an MVP built on public data. The dollar figures are contract obligations in a county, not damage
 estimates, and a news signal is an unverified headline, not a confirmed event.
 
 ## Known gaps
@@ -206,9 +336,14 @@ estimates, and a news signal is an unverified headline, not a confirmed event.
   looking right (a bad join or filter), so the query text is shown under each answer for checking.
 - Supplier and contract tables cover the top 25 counties per sector plus any county opened since, so supplier totals
   from a query are partial. County spend totals are complete.
-- There is no login. Anyone who can reach the port can acknowledge alerts, start a replay and ask questions; the
-  question bar is limited to two questions at a time. Requests that change something are refused when they come from
-  another web site, and that is the only protection.
+- Accounts are local: there is no single sign-on (OIDC or SAML) and no second factor yet. Put the dashboard behind
+  your identity-aware proxy or VPN if you need either today.
+- One process serves everyone. It does not scale out, and the sign-in throttle and question limits reset when it
+  restarts. Checking a password is made slow on purpose, so add a request rate limit at your ingress if the sign-in
+  page faces the internet.
+- A replay is shared by everyone signed in, so two analysts cannot run different replays at once.
+- The sign-in code has its own test (`tools/auth_test.py`) and the automated scans above. It has not had an
+  independent security review.
 - Headlines and contract descriptions are text from outside, and the language model reads them. A crafted headline
   could raise a false news signal, hide a real one sorted in the same batch, or skew an answer in the question bar,
   including the links in it. It cannot change data or reach files, because the model has no tool that does.
