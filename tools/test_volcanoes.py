@@ -1,6 +1,7 @@
 """Offline check of the volcanoes feed: reading the USGS list and the Washington centre's ash advisories, the level
-mapping, which counties each notice is tied to and at what distance, the alert records, a change of level arriving as
-the same alert, and a failed fetch leaving what was stored as it was.
+mapping, the county a point falls in (feeds/_base.county_at), which counties each notice is tied to and at what
+distance, the alert records, a change of level arriving as the same alert, and a failed fetch leaving what was stored
+as it was.
 Run:  .venv/bin/python tools/test_volcanoes.py      (no network; uses a throwaway data folder with a made-up database)
 
 The samples under tests/fixtures/volcanoes/ were saved on 2026-12-20 at 03:17 UTC, whole but for the forecaster's surname that ends each advisory's remarks:
@@ -14,12 +15,17 @@ The samples under tests/fixtures/volcanoes/ were saved on 2026-12-20 at 03:17 UT
   fvxx25.txt  Purace, Colombia, 2026/828, no ash, the last advisory of its episode
   fvxx26.txt  Popocatepetl again, 2026/423 of 26 November, no ash: an old advisory left in its slot
   fvxx27.txt  a note to users from September, not an advisory
-No ash that day lay over the United States, and the one volcano at ORANGE was Great Sitkin. So the Mount Rainier levels,
-the changes of Kilauea's level and the Kilauea ash advisories further down are NOT real: they are these samples with a
-position, a level or a polygon rewritten here, and each place says so.
+and one file cut from the county shapes the seed job writes (public Census boundaries, simplified):
+  county_shapes.geojson   seven counties as they are in that file: Aleutians East, Aleutians West, Kenai Peninsula, Hawaii, Pierce,
+                          and Henry County, Virginia, with the city of Martinsville, which is its own county and a hole in Henry's shape
+No ash that day lay over the United States, and the one volcano at ORANGE was Great Sitkin. So the Mount Rainier, Mount
+Spurr and Kasatochi levels, the changes of Kilauea's level and the Kilauea ash advisories further down are NOT real:
+they are these samples with a position, a level or a polygon rewritten here, and each place says so.
 
 The county centres are the ones the seed job stores. The dollar figures are made up. The distances in the checks were
-worked out apart from the code, with the spherical law of cosines on those centres (the code uses the haversine form).
+worked out apart from the code, with the spherical law of cosines on those centres (the code uses the haversine form);
+which shape holds a point, and how far a point is from a shape's nearest corner, were checked with geo.contains() and
+geo.ring_km() on the whole shapes file, apart from county_at().
 Requests are answered from the samples by replacing dibwatch.http.fetch; the clock is moved by replacing config.utcnow."""
 import atexit, datetime, json, os, re, shutil, sys, tempfile
 tmp = tempfile.mkdtemp(prefix="dib-volcanoes-"); atexit.register(shutil.rmtree, tmp, ignore_errors=True)
@@ -28,7 +34,7 @@ for k in ("DIB_DB", "DIB_USERS_DB", "DIB_ONGOING_DAYS", "DIB_LATE_DAYS"): os.env
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 from dibwatch import alerts as A, config as C, db, http
-from dibwatch.feeds import discover, volcanoes as V
+from dibwatch.feeds import _base as B, discover, volcanoes as V
 
 fails = []; n_checks = 0
 def check(what, got, want=True):
@@ -42,18 +48,19 @@ clock = [T(2026, 12, 20, 3, 20, 0)]
 C.utcnow = lambda: clock[0]
 def at(*a): clock[0] = T(*a)
 
-# ---- a made-up database: nine counties at their real centres; seven hold enough spending to be watched ----
+# ---- a made-up database: eleven counties at their real centres; eight hold enough spending to be watched ----
 db.connect()
 db.w("CREATE TABLE counties (fips VARCHAR, name VARCHAR, state VARCHAR, lon DOUBLE, lat DOUBLE)")
 db.w("""INSERT INTO counties VALUES ('15001','Hawaii','HI',-155.5209,19.6014), ('15009','Maui','HI',-156.3403,20.7933), ('15003','Honolulu','HI',-157.9739,21.4587),
         ('02016','Aleutians West','AK',-166.8439,53.6745), ('02013','Aleutians East','AK',-161.947,55.4538), ('53053','Pierce','WA',-122.0571,47.0005),
-        ('53033','King','WA',-121.7938,47.4908), ('53041','Lewis','WA',-122.3929,46.5771), ('41051','Multnomah','OR',-122.4191,45.5469)""")
+        ('53033','King','WA',-121.7938,47.4908), ('53041','Lewis','WA',-122.3929,46.5771), ('41051','Multnomah','OR',-122.4191,45.5469),
+        ('02122','Kenai Peninsula','AK',-150.2901,60.178), ('02020','Anchorage','AK',-149.1071,61.1503)""")
 db.w("CREATE TABLE county_spend (sector VARCHAR, fips VARCHAR, usa_name VARCHAR, amount DOUBLE, share DOUBLE, rank INTEGER)")
-db.w("INSERT INTO county_spend VALUES ('aero','53033','KING',1.9e10,0.2,1), ('aero','15003','HONOLULU',5.0e8,0.01,2)")
+db.w("INSERT INTO county_spend VALUES ('aero','53033','KING',1.9e10,0.2,1), ('aero','15003','HONOLULU',5.0e8,0.01,2), ('aero','02020','ANCHORAGE',5.3e7,0.001,3)")
 db.w("""INSERT INTO all_spend VALUES ('all','53033','KING',1.9e10,0.05,1), ('all','53053','PIERCE',1.9e9,0.01,2), ('all','15009','MAUI',1.2e9,0.01,3), ('all','15003','HONOLULU',5.0e8,0.01,4),
-        ('all','02016','ALEUTIANS WEST',1.3e8,0.001,5), ('all','15001','HAWAII',5.8e7,0.001,6), ('all','02013','ALEUTIANS EAST',1.0e7,0.0001,7)""")
+        ('all','02016','ALEUTIANS WEST',1.3e8,0.001,5), ('all','15001','HAWAII',5.8e7,0.001,6), ('all','02013','ALEUTIANS EAST',1.0e7,0.0001,7), ('all','02122','KENAI PENINSULA',7.5e7,0.001,8), ('all','02020','ANCHORAGE',5.3e7,0.001,9)""")
 watch = {**A.monitored("all"), **A.monitored()}
-check("watched: six counties; Aleutians East is under the floor, Lewis and Multnomah hold nothing", sorted(watch), ["02016", "15001", "15003", "15009", "53033", "53053"])
+check("watched: eight counties; Aleutians East is under the floor, Lewis and Multnomah hold nothing", sorted(watch), ["02016", "02020", "02122", "15001", "15003", "15009", "53033", "53053"])
 CENTRES = V._centres()
 check("the feed is found by name, with what the server needs", [(m.NAME, m.LABEL, m.ORDER, m.POLL_SECONDS, m.ALERT_KIND, m.ALERT_MIN_LEVEL) for m in discover() if m.NAME == "volcanoes"],
       [("volcanoes", "Volcano notices", 220, 900, "volcano", "orange")])
@@ -81,17 +88,56 @@ check("an item with no number or no position is left out and named", (V.parse_us
       (True, ["USGS item with no volcano number or position: Kilauea", "USGS item with no volcano number or position: Great Sitkin", "USGS item with no volcano number or position: Nowhere",
               "USGS item with no volcano number or position: ?"]))
 
-# ---- counties for a volcano level ----
+# ---- the county a point falls in ----
+SHAPES = os.path.join(str(C.GEO), "counties.geojson")
+def shapes(text_, stamp):
+    os.makedirs(str(C.GEO), exist_ok=True)
+    with open(SHAPES, "w", encoding="utf-8") as f: f.write(text_)
+    os.utime(SHAPES, (stamp, stamp))      # the file is read again when its modified time changes
+check("no shapes file: no county, and no error", (B.county_at(-176.1109, 52.0765), B.county_shapes(), V.home_county(-176.1109, 52.0765)), (None, [], (None, None)))
+check("without shapes a volcano is tied by centres only", V.volcano_counties(-176.1109, 52.0765, "orange", V._centres()), [])
+shapes(raw("county_shapes.geojson"), 1000)
+check("seven counties in 81 pieces, one of them with a hole", (len({x[0] for x in B.county_shapes()}), len(B.county_shapes()), [x[0] for x in B.county_shapes() if x[3]]), (7, 81, ["51089"]))
+check("inside a shape: Great Sitkin, Mount Spurr, Kilauea, Mount Rainier, Pavlof", [B.county_at(x, y) for x, y in ((-176.1109, 52.0765), (-152.2539, 61.2989), (-155.287, 19.421), (-121.7603, 46.8523), (-161.8937, 55.4173))],
+      ["02016", "02122", "15001", "53053", "02013"])
+# Aleutians West lies on both sides of the 180th meridian: Kiska is at 177.602 E, Great Sitkin at 176.1109 W
+check("the 180th meridian: Kiska at 177.602 E, the same place written as 182.398 W, and Great Sitkin written as 183.8891 E", [B.county_at(x, 52.103) for x in (177.602, -182.398)] + [B.county_at(183.8891, 52.0765)], ["02016"] * 3)
+# Kasatochi (52.177 N, 175.508 W) is an island the simplified shapes leave out, 2.0 km from the nearest corner of Aleutians West; Koniuji (52.22 N, 175.13 W) is 17.9 km from it
+check("an island left out of the shapes: in no shape, and found by the nearest shape within 25 km", (B.county_at(-175.508, 52.177, near_km=0), B.county_at(-175.508, 52.177), B.county_at(-175.13, 52.22), B.county_at(-175.13, 52.22, near_km=10)),
+      (None, "02016", "02016", None))
+# Bogoslof (53.9272 N, 168.0344 W) is 40.2 km from the nearest corner; Ahyi Seamount is 4,300 km from any
+check("at sea: Bogoslof is past 25 km, and within 50; Ahyi Seamount and a point in the middle of the Pacific are in no county", (B.county_at(-168.0344, 53.9272), B.county_at(-168.0344, 53.9272, near_km=50), B.county_at(145.03, 20.437), B.county_at(-140.0, 30.0)),
+      (None, "02016", None, None))
+# Martinsville, Virginia (36.6915 N, 79.8725 W) is a city that is its own county, inside Henry County; Collinsville (36.7151 N, 79.9153 W) is in Henry County
+check("a hole is not part of a shape: a point in Martinsville is not in Henry County, though Henry's outer line goes round it and comes first in the file", (B.county_at(-79.8725, 36.6915), B.county_at(-79.9153, 36.7151)), ("51690", "51089"))
+check("nothing for no position", (B.county_at(None, 52.0), B.county_at(-176.0, None)), (None, None))
+one = json.loads(raw("county_shapes.geojson")); one["features"] = [f for f in one["features"] if f["properties"]["fips"] == "15001"]
+shapes(json.dumps(one), 2000)
+check("the file is read again when it changes", (B.county_at(-176.1109, 52.0765), B.county_at(-155.287, 19.421), len(B.county_shapes())), (None, "15001", 1))
+shapes("not json", 3000)
+check("a shapes file that cannot be read gives no county, and no error", (B.county_at(-155.287, 19.421), B.county_shapes()), (None, []))
+shapes(raw("county_shapes.geojson"), 4000)
+check("and back", B.county_at(-155.287, 19.421), "15001")
+
+# ---- counties for a volcano level: the county it stands in, from the shapes, then the centres within the level's reach ----
+HOME, CENTRE = "the volcano stands in this county; km is to the county's centre", "county centre within {} km of the volcano"
+def tied(lon, lat, level): return V.volcano_counties(lon, lat, level, CENTRES, V.home_county(lon, lat))
 check("the reach by level", [V.reach_km(x) for x in ("none", "green", "yellow", "orange", "red")], [50, 50, 50, 100, 200])
-check("Kilauea at yellow: Hawaii County's centre, 31.7 km", V.volcano_counties(-155.287, 19.421, "yellow", CENTRES), [("15001", 31.7, "county centre within 50 km of the volcano")])
-check("Kilauea at red: Maui's centre too, 188.1 km; Honolulu's is 360 km away", V.volcano_counties(-155.287, 19.421, "red", CENTRES),
-      [("15001", 31.7, "county centre within 200 km of the volcano"), ("15009", 188.1, "county centre within 200 km of the volcano")])
-check("Great Sitkin at orange: no centre within 100 km, so the nearest one, 646.3 km", V.volcano_counties(-176.1109, 52.0765, "orange", CENTRES),
-      [("02016", 646.3, "nearest county centre to the volcano; none is within 100 km")])
-check("Ahyi Seamount: the nearest centre is 5,484 km away, past the cap, so no county", (V.NEAREST_CAP_KM, V.volcano_counties(145.03, 20.437, "yellow", CENTRES)), (1100, []))
+check("the county a volcano stands in, and how it was found", [V.home_county(x, y) for x, y in ((-176.1109, 52.0765), (-175.508, 52.177), (145.03, 20.437))],
+      [("02016", HOME), ("02016", "the volcano is within 25 km of this county's shape; km is to the county's centre"), (None, None)])
+check("Great Sitkin at orange: Aleutians West, the county it stands in; that county's centre is 646.3 km away and no other centre is within 100 km", tied(-176.1109, 52.0765, "orange"), [("02016", 646.3, HOME)])
+check("Kilauea at yellow: Hawaii County, the county it stands in, centre 31.7 km away", tied(-155.287, 19.421, "yellow"), [("15001", 31.7, HOME)])
+check("Kilauea at red adds Maui by its centre, 188.1 km; Honolulu's is 360 km away", tied(-155.287, 19.421, "red"), [("15001", 31.7, HOME), ("15009", 188.1, CENTRE.format(200))])
+check("Ahyi Seamount: in no shape and no centre within 50 km, so no county", tied(145.03, 20.437, "yellow"), [])
+# NOT real: Mount Spurr (61.2989 N, 152.2539 W) was not on the list on the day. It stands in the Kenai Peninsula Borough, whose centre is 164.1 km away; Anchorage's is 169.2 km
+check("Mount Spurr at orange: Kenai Peninsula as the county it stands in, though its centre is outside 100 km; Anchorage is not tied", tied(-152.2539, 61.2989, "orange"), [("02122", 164.1, HOME)])
+check("Mount Spurr at red: Anchorage is added by its centre", tied(-152.2539, 61.2989, "red"), [("02122", 164.1, HOME), ("02020", 169.2, CENTRE.format(200))])
+# NOT real: Kasatochi was not on the list on the day; the centre of Aleutians West is 603.7 km from it
+check("Kasatochi at orange: tied to Aleutians West by the nearest shape, and the tie says so", tied(-175.508, 52.177, "orange"), [("02016", 603.7, "the volcano is within 25 km of this county's shape; km is to the county's centre")])
 # NOT real: Mount Rainier (46.8523 N, 121.7603 W) was at NORMAL on the day
-check("Mount Rainier by level: Pierce at yellow; Lewis and King at orange; Multnomah at red", [[(f, km) for f, km, _ in V.volcano_counties(-121.7603, 46.8523, x, CENTRES)] for x in ("yellow", "orange", "red")],
+check("Mount Rainier by level: Pierce, where it stands, at any level; Lewis and King by centre at orange; Multnomah at red", [[(f, km) for f, km, _ in tied(-121.7603, 46.8523, x)] for x in ("yellow", "orange", "red")],
       [[("53053", 27.9)], [("53053", 27.9), ("53041", 57.1), ("53033", 71.0)], [("53053", 27.9), ("53041", 57.1), ("53033", 71.0), ("41051", 153.8)]])
+check("and each tie says which test it passed", [b for _, _, b in tied(-121.7603, 46.8523, "orange")], [HOME, CENTRE.format(100), CENTRE.format(100)])
 
 # ---- ash advisories: parsing ----
 s = V.parse_vaa(raw("fvxx20.txt"))
@@ -171,20 +217,20 @@ summary = V.seed()
 check("the first pass: one request for the USGS list, one for the listing, six for the slots", (len(asked), asked[0], asked[1], [x[-16:-10] for x in asked[2:]]), (8, V.USGS_URL, V.VAAC_DIR, ["fvxx20", "fvxx21", "fvxx22", "fvxx23", "fvxx24", "fvxx25"]))
 check("the summary line", summary, "3 US volcanoes at an elevated level: Great Sitkin orange (1 counties), Kilauea yellow (1 counties), Ahyi Seamount yellow (0 counties); "
       "4 ash advisories in force: Fuego yellow (0 counties), Santa Maria yellow (0 counties), Sangay yellow (0 counties), Popocatepetl yellow (0 counties) "
-      "(8 slot files listed, 6 read, 6 advisories, 0 notes to users); 1 unresolved: Ahyi Seamount: no county centre within 1100 km")
+      "(8 slot files listed, 6 read, 6 advisories, 0 notes to users); 1 unresolved: Ahyi Seamount: in no county's shape and no county centre within 50 km")
 check("nine rows: three volcanoes and six ash advisories, two of them with no ash and so not current", db.q("SELECT origin, count(*) n, count(*) FILTER (WHERE is_current) cur FROM volcano_notices GROUP BY 1 ORDER BY 1"),
       [{"origin": "usgs", "n": 3, "cur": 3}, {"origin": "vaac", "n": 6, "cur": 4}])
 check("counts beside the feed's status", V.counts(), {"elevated": 3, "ash": 4})
-check("what did not resolve is kept", (json.loads(db.get_meta("volcanoes:unresolved")), db.get_meta("volcanoes:poll_warning")), ({"count": 1, "examples": ["Ahyi Seamount: no county centre within 1100 km"]}, ""))
+check("what did not resolve is kept", (json.loads(db.get_meta("volcanoes:unresolved")), db.get_meta("volcanoes:poll_warning")), ({"count": 1, "examples": ["Ahyi Seamount: in no county's shape and no county centre within 50 km"]}, ""))
 check("the counties tied, with their distances", [(r["notice_id"], r["fips"], r["km"], r["basis"]) for r in db.q("SELECT * FROM volcano_notice_counties ORDER BY 1, 2")],
-      [("usgs:311120", "02016", 646.3, "nearest county centre to the volcano; none is within 100 km"), ("usgs:332010", "15001", 31.7, "county centre within 50 km of the volcano")])
+      [("usgs:311120", "02016", 646.3, HOME), ("usgs:332010", "15001", 31.7, HOME)])
 now = V.in_force()
 check("in force: highest level first, then the newest notice", [(r["notice_id"], r["level"]) for r in now],
       [("usgs:311120", "orange"), ("vaac:342090", "yellow"), ("vaac:342030", "yellow"), ("vaac:352090", "yellow"), ("vaac:341090", "yellow"), ("usgs:332010", "yellow"), ("usgs:284141", "yellow")])
 gs = now[0]
 check("a row as a panel reads it", (gs["volcano"], gs["vnum"], gs["lon"], gs["lat"], gs["alert_level"], gs["colour_code"], gs["onset"], gs["sent"], gs["expires"], gs["source"], gs["is_current"], gs["first_seen"], gs["counties"]),
       ("Great Sitkin", "311120", -176.1109, 52.0765, "WATCH", "ORANGE", "2021-07-23T22:25:55Z", "2026-12-18T20:19:40Z", None, "USGS Volcano Hazards Program", True, "2026-12-20T03:20:00Z",
-       [{"fips": "02016", "name": "Aleutians West", "state": "AK", "km": 646.3, "basis": "nearest county centre to the volcano; none is within 100 km"}]))
+       [{"fips": "02016", "name": "Aleutians West", "state": "AK", "km": 646.3, "basis": HOME}]))
 check("by county", ([r["notice_id"] for r in V.in_force(fips="15001")], V.in_force(fips="53033"), [r["notice_id"] for r in V.in_force(min_level="orange")]), (["usgs:332010"], [], ["usgs:311120"]))
 check("an advisory keeps its polygons and the address of its file", (lambda r: (len(r["geometry"]["features"]), r["geometry"]["features"][3]["properties"], r["url"]))(next(r for r in now if r["notice_id"] == "vaac:341090")),
       (4, {"phase": "forecast", "hours": 18, "valid": "2026-12-20T15:30:00Z", "base": "SFC", "top": "FL250"}, V.VAAC_DIR + "fvxx24.knes..txt"))
@@ -198,11 +244,12 @@ check("the record", (r["kind"], r["event"], r["level"], r["severity"], r["headli
       ("volcano", "Great Sitkin volcano", "orange", "WATCH / ORANGE", "AVO Great Sitkin ORANGE/WATCH - Slow eruption of lava within the summit crater continues; very low-level seismicity persists.",
        "2021-07-23T22:25:55Z", None, "USGS Volcano Hazards Program", {"02016": None}, -176.1109, 52.0765, None, False))
 d = r["detail"]
-check("its detail: the volcano's name for the list of sites, the distance, the reach, the notice", (d["origin_name"], d["hazard"], d["km"], d["basis"], d["reach_km"], d["counties_tied"], d["updated"], d["url"], d["also"], d["areas"]),
-      ("Great Sitkin", "volcano", {"02016": 646.3}, {"02016": "nearest county centre to the volcano; none is within 100 km"}, 100, 1, "2026-12-18T20:19:40Z",
+check("its detail: the volcano's name for the list of sites, its own county, the distance, the reach, the notice", (d["origin_name"], d["hazard"], d["home_county"], d["km"], d["basis"], d["reach_km"], d["counties_tied"], d["updated"], d["url"], d["also"], d["areas"]),
+      ("Great Sitkin", "volcano", "02016", {"02016": 646.3}, {"02016": HOME}, 100, 1, "2026-12-18T20:19:40Z",
        "https://volcanoes.usgs.gov/hans2/view/notice/DOI-USGS-AVO-2026-12-18T19:46:58+00:00", [], None))
 check("and a ready sentence saying how the county is tied", d["counties_note"],
-      "Counties are tied by their centres, so the tie is approximate. From the volcano: Aleutians West, AK 646 km (nearest county centre to the volcano; none is within 100 km).")
+      "The county the volcano stands in is read from the county shapes; the others are tied by their centres, which is approximate. "
+      "Distances are from the volcano to each county's centre: Aleutians West, AK 646 km (the volcano stands in this county).")
 check("no record when the county is not watched", V.evaluate({"15001": 5.8e7}), [])
 res = A.evaluate_feed(V)
 check("stored by the alert code", res, {"new": ["volcanoes:usgs:311120"], "open": ["volcanoes:usgs:311120"], "ended": []})
@@ -253,6 +300,11 @@ web[V.USGS_URL] = raw("usgs_elevated.json"); V.poll(); A.evaluate_feed(V)
 # ---- a failed fetch leaves what was stored as it was ----
 at(2026, 12, 20, 5, 20); before = snap(); open_before = db.q("SELECT * FROM alerts ORDER BY 1")
 web[V.USGS_URL] = RuntimeError("https://volcanoes.usgs.gov/vsc/api/volcanoApi/elevated -> HTTP 503: busy")
+os.rename(SHAPES, SHAPES + ".away"); V.poll()
+check("no county shapes file: the USGS levels are not read, and the pass says why", db.get_meta("volcanoes:poll_warning"),
+      "USGS levels not read: RuntimeError: no county shapes file (the seed job's shapes step writes it), so the county a volcano stands in cannot be read; its rows are as the last good pass left them")
+check("Great Sitkin keeps its county and its alert", (snap(), A.evaluate_feed(V)["open"]), (before, ["volcanoes:usgs:311120"]))
+os.rename(SHAPES + ".away", SHAPES)
 check("the USGS list fails: the pass goes on with the ash advisories", V.poll(), [])
 check("and says so", db.get_meta("volcanoes:poll_warning"),
       "USGS levels not read: RuntimeError: https://volcanoes.usgs.gov/vsc/api/volcanoApi/elevated -> HTTP 503: busy; its rows are as the last good pass left them")
@@ -307,7 +359,7 @@ check("its headline", al["headline"], "Volcanic ash advisory 2026/900, Kilauea (
 d = al["detail"]
 check("its detail: distances from the volcano, why each county is tied, the USGS row for the same volcano", (d["hazard"], d["origin_name"], d["km"], d["basis"]["15009"], d["top_fl"], d["also"], d["areas"], d["url"]),
       ("ash", "Kilauea", {"15001": 32.3, "15009": 188.7}, "under ash forecast for 2026-12-20T11:20:00Z (+6 hours)", 350, ["usgs:332010"], "Hawaii", V.VAAC_DIR + "fvxx24.knes..txt"))
-check("and its sentence on the counties", d["counties_note"], "Counties are tied by their centres, so the tie is approximate. From the volcano: Hawaii, HI 32 km (under ash observed at 2026-12-20T05:20:00Z); "
+check("and its sentence on the counties", d["counties_note"], "Counties are those whose centre lies inside an ash polygon, which is approximate. Distances are from the volcano to each county's centre: Hawaii, HI 32 km (under ash observed at 2026-12-20T05:20:00Z); "
       "Maui, HI 189 km (under ash forecast for 2026-12-20T11:20:00Z (+6 hours)).")
 check("the polygons are the alert's geometry", (al["geometry"]["type"], [(x["properties"]["phase"], x["properties"]["hours"]) for x in al["geometry"]["features"]], al["geometry"]["features"][0]["geometry"]["coordinates"][0][:3]),
       ("FeatureCollection", [("observed", 0), ("forecast", 6)], [[-155.0, 19.0], [-155.0, 20.0], [-156.0, 20.0]]))
@@ -346,7 +398,7 @@ web[V.VAAC_DIR] = raw("listing.html").replace("19-Dec-2026 21:38  </td><td align
 at(2026, 12, 21, 3, 5); del asked[:]; V.poll()
 un = json.loads(db.get_meta("volcanoes:unresolved"))
 check("an advisory with no numbered volcano is counted with the reason; a note to users is not", (un["count"], un["examples"][0], un["examples"][1][:58], json.loads(db.get_meta("volcanoes:vaac"))["notes"]),
-      (2, "Ahyi Seamount: no county centre within 1100 km", "fvxx24.knes..txt: not an advisory this feed can read (FVXX", 1))
+      (2, "Ahyi Seamount: in no county's shape and no county centre within 50 km", "fvxx24.knes..txt: not an advisory this feed can read (FVXX", 1))
 del asked[:]; V.poll()
 check("the next pass asks for the unread file again, not for the note", asked[2:], [V.VAAC_DIR + "fvxx24.knes..txt"])
 
