@@ -34,19 +34,25 @@ vaac   https://tgftp.nws.noaa.gov/data/raw/fv/  (the Weather Service file server
        A slot file is read again only when the listing shows a new time or size for it, and never when it is more
        than two days old, so a quiet pass is two requests.
 
-Counties. Only county centres are used, so every tie is approximate and the distance is stored with it.
-  A volcano level: every county whose centre is within REACH_KM of the volcano, by level: 50 km at yellow or lower,
-  100 km at orange, 200 km at red. A western county is 50 to 100 km across and its centre stands for all of it, so
-  100 km takes in the county the volcano stands in and the ones beside it; at red the reach is doubled because a
-  hazardous eruption puts ash on the ground much further out (Anchorage's centre is 169 km from Mount Spurr, whose
-  1992 ash closed the city's airport). These are starting values, not tested against past eruptions.
-  When no centre is that close, the county whose centre is nearest is tied instead, if it is within NEAREST_CAP_KM
-  (1,100 km). That figure is set by the Aleutians: the Aleutians West Census Area is a chain of islands, its centre
-  as stored is 646 km from Great Sitkin and 1,056 km from Kiska, and both volcanoes are in it. The nearest centre is
-  a stand-in for the county the volcano is in and is sometimes the county next to it. The volcanoes of the Northern
-  Mariana Islands and American Samoa are more than 4,000 km from any county here and are tied to none.
+Counties. Two different tests are used, and each stored tie says which.
+  A volcano level is tied to:
+  - the county the volcano stands in, read from the county shapes the seed job writes (feeds/_base.county_at): the
+    county whose shape contains the volcano, or failing that the one with a corner of its shape within 25 km
+    (NEAR_SHAPE_KM), which is how a volcano on an island the simplified shapes leave out is found;
+  - every other county whose centre is within REACH_KM of the volcano, by level: 50 km at yellow or lower, 100 km at
+    orange, 200 km at red. A western county is 50 to 100 km across and its centre stands for all of it, so 100 km
+    takes in the counties beside the volcano's own; at red the reach is doubled because a hazardous eruption puts
+    ash on the ground much further out (Anchorage's centre is 169 km from Mount Spurr, whose 1992 ash closed the
+    city's airport). These are starting values, not tested against past eruptions, and a tie by centre is
+    approximate.
+  The stored distance is always from the volcano to the county's centre. For the county the volcano stands in that
+  says how large the county is, not how far anyone is from the volcano: Great Sitkin is in the Aleutians West Census
+  Area, a chain of islands whose centre is 646 km away.
+  A volcano in no county's shape and with no centre in reach is tied to none and counted as unresolved: the
+  seamounts and islands of the Northern Mariana Islands and American Samoa, which have no county here.
   An ash advisory: every county whose centre lies inside one of its polygons, at any of the times it gives. A cloud
   narrower than a county can pass between centres and tie none.
+  The USGS levels are not read without the shapes file: the pass says so and leaves the stored rows as they were.
 
 Alerts. One per row, id volcanoes:<row id>, raised when the row is in force at orange or higher (ALERT_MIN_LEVEL)
 and tied to a county in the watch list. Yellow and lower are stored for display and raise nothing. A change of
@@ -72,7 +78,9 @@ VAAC_MAX_AGE_HOURS = 24      # an advisory older than this is not in force
 VAAC_READ_HOURS = 48         # a slot file older than this by the listing's clock is not fetched; the extra day covers a listing kept in another time zone
 ASH_ORANGE_FL, ASH_RED_FL = 300, 450
 REACH_KM = {"red": 200, "orange": 100}; REACH_LOW_KM = 50
-NEAREST_CAP_KM = 1100
+NEAR_SHAPE_KM = 25
+HOME = "the volcano stands in this county; km is to the county's centre"
+HOME_NEAR = f"the volcano is within {NEAR_SHAPE_KM} km of this county's shape; km is to the county's centre"
 LEVELS = ["none", "green", "yellow", "orange", "red"]
 USGS_LEVEL = {"WARNING": "red", "RED": "red", "WATCH": "orange", "ORANGE": "orange", "ADVISORY": "yellow", "YELLOW": "yellow", "NORMAL": "green", "GREEN": "green"}
 ISO = "%Y-%m-%dT%H:%M:%SZ"
@@ -83,7 +91,7 @@ CREATE TABLE IF NOT EXISTS volcano_notices (notice_id VARCHAR PRIMARY KEY, origi
   source_id VARCHAR, geometry VARCHAR, extra VARCHAR, is_current BOOLEAN, first_seen TIMESTAMP, fetched_at TIMESTAMP);
   -- origin usgs or vaac; kind volcano (an alert level) or ash (an ash advisory); level none, green, yellow, orange or red; raw_level is the source's own words;
   -- times are UTC; geometry and extra are JSON text; is_current: in force at the source as of the last good pass
-CREATE TABLE IF NOT EXISTS volcano_notice_counties (notice_id VARCHAR, fips VARCHAR, km DOUBLE, basis VARCHAR);   -- km: from the volcano to the county's centre; basis: why the county is tied, in words
+CREATE TABLE IF NOT EXISTS volcano_notice_counties (notice_id VARCHAR, fips VARCHAR, km DOUBLE, basis VARCHAR);   -- km: from the volcano to the county's centre, also for the county the volcano stands in; basis: why the county is tied, in words
 """)
 COLS = ["notice_id", "origin", "kind", "volcano", "vnum", "lon", "lat", "level", "alert_level", "colour_code", "raw_level", "headline", "body", "areas", "sent", "onset", "expires",
         "url", "source_id", "geometry", "extra"]
@@ -236,14 +244,22 @@ def to_read(files, seen, now):
 # ---------- counties ----------
 def reach_km(level): return REACH_KM.get(level, REACH_LOW_KM)
 
-def volcano_counties(lon, lat, level, centres):
-    """[(fips, km, basis)] for a volcano at a level: every county centre within the level's reach, nearest first; failing
-    that, the nearest centre when it is within NEAREST_CAP_KM. centres is [(fips, lon, lat)]."""
-    reach = reach_km(level)
+def home_county(lon, lat):
+    """(fips, basis) for the county a volcano stands in, from the county shapes: inside a shape, or failing that within
+    NEAR_SHAPE_KM of a shape's corner. (None, None) for a volcano at sea."""
+    f = _base.county_at(lon, lat, near_km=0)
+    if f: return f, HOME
+    f = _base.county_at(lon, lat, near_km=NEAR_SHAPE_KM)
+    return (f, HOME_NEAR) if f else (None, None)
+
+def volcano_counties(lon, lat, level, centres, home=(None, None)):
+    """[(fips, km, basis)] for a volcano at a level: the county it stands in (home, as home_county() gives it), then every
+    other county whose centre is within the level's reach, nearest first. km is from the volcano to the county's
+    centre in both cases. centres is [(fips, lon, lat)]."""
+    reach = reach_km(level); at = {f: (x, y) for f, x, y in centres}
+    out = [(home[0], round(geo.km(lon, lat, *at[home[0]]), 1) if home[0] in at else None, home[1])] if home[0] else []
     d = sorted((round(geo.km(lon, lat, x, y), 1), f) for f, x, y in centres)
-    out = [(f, k, f"county centre within {reach} km of the volcano") for k, f in d if k <= reach]
-    if not out and d and d[0][0] <= NEAREST_CAP_KM: out = [(d[0][1], d[0][0], f"nearest county centre to the volcano; none is within {reach} km")]
-    return out
+    return out + [(f, k, f"county centre within {reach} km of the volcano") for k, f in d if k <= reach and f != home[0]]
 
 def ash_counties(geometry, lon, lat, centres):
     """[(fips, km, basis)] for an ash advisory: every county whose centre lies inside one of its polygons, nearest to the
@@ -263,7 +279,8 @@ def ash_counties(geometry, lon, lat, centres):
 def tie(rows, centres):
     """Set each row's "counties"."""
     for r in rows:
-        r["counties"] = ash_counties(r["geometry"], r["lon"], r["lat"], centres) if r["kind"] == "ash" else volcano_counties(r["lon"], r["lat"], r["level"], centres)
+        r["counties"] = (ash_counties(r["geometry"], r["lon"], r["lat"], centres) if r["kind"] == "ash"
+                         else volcano_counties(r["lon"], r["lat"], r["level"], centres, home_county(r["lon"], r["lat"])))
     return rows
 
 def _centres():
@@ -299,6 +316,7 @@ def store(rows, origin, keep_onset=False, older_than=None):
 
 # ---------- fetching ----------
 def _poll_usgs(centres):
+    if not _base.county_shapes(): raise RuntimeError("no county shapes file (the seed job's shapes step writes it), so the county a volcano stands in cannot be read")
     raw = http.fetch(USGS_URL, tries=2, timeout=40); _base.capture(NAME, "usgs", raw)
     items = json.loads(raw)
     if not isinstance(items, list): raise RuntimeError("the reply is not a list of volcanoes")
@@ -306,7 +324,7 @@ def _poll_usgs(centres):
     rows = tie(parse_usgs(items, skipped), centres)
     new = store(rows, "usgs")
     db.set_meta(f"{NAME}:usgs", json.dumps({"listed": len(items), "stored": len(rows),
-                                            "unresolved": skipped + [f"{r['volcano']}: no county centre within {NEAREST_CAP_KM} km" for r in rows if not r["counties"]]}))
+                                            "unresolved": skipped + [f"{r['volcano']}: in no county's shape and no county centre within {reach_km(r['level'])} km" for r in rows if not r["counties"]]}))
     return new
 
 def _poll_vaac(centres, now):
@@ -358,11 +376,13 @@ def seed():
 
 # ---------- reading ----------
 def notices(where="", params=None):
-    """Rows with their counties (nearest first), times as text, geometry and extra parsed. Highest level first, then the newest notice."""
+    """Rows with their counties (the volcano's own county first, then nearest centre first), times as text, geometry and extra parsed.
+    Highest level first, then the newest notice."""
     out = q(f"SELECT n.* FROM volcano_notices n {where}", params or [])
     tied = {}
     for r in q("SELECT k.notice_id, k.fips, c.name, c.state, k.km, k.basis FROM volcano_notice_counties k LEFT JOIN counties c USING (fips) ORDER BY k.km, k.fips"):
         tied.setdefault(r.pop("notice_id"), []).append(r)
+    for cs in tied.values(): cs.sort(key=lambda c: c["basis"] not in (HOME, HOME_NEAR))     # the county the volcano stands in first, then nearest centre first
     for r in out:
         for k in ("sent", "onset", "expires", "first_seen", "fetched_at"): r[k] = _stamp(r[k])
         for k in ("geometry", "extra"): r[k] = json.loads(r[k]) if r[k] else None
@@ -394,7 +414,11 @@ def evaluate(watch):
         detail = {"notice_id": r["notice_id"], "hazard": r["kind"], "origin_name": r["volcano"], "vnum": r["vnum"], "url": r["url"], "areas": r["areas"], "updated": r["sent"],
                   "raw_level": r["raw_level"], "alert_level": r["alert_level"], "colour_code": r["colour_code"], "source_id": r["source_id"],
                   "km": {c["fips"]: c["km"] for c in hit}, "basis": {c["fips"]: c["basis"] for c in hit}, "counties_tied": len(r["counties"]),
-                  "counties_note": "Counties are tied by their centres, so the tie is approximate. From the volcano: " + "; ".join(f"{c['name']}, {c['state']} {c['km']:.0f} km ({c['basis']})" for c in hit[:8])
+                  "home_county": next((c["fips"] for c in r["counties"] if c["basis"] in (HOME, HOME_NEAR)), None),
+                  "counties_note": ("Counties are those whose centre lies inside an ash polygon, which is approximate. " if ash else
+                                    "The county the volcano stands in is read from the county shapes; the others are tied by their centres, which is approximate. ")
+                                   + "Distances are from the volcano to each county's centre: "
+                                   + "; ".join(f"{c['name']}, {c['state']} " + (f"{c['km']:.0f} km" if c["km"] is not None else "distance not known") + f" ({c['basis'].split(';')[0]})" for c in hit[:8])
                                    + (f"; and {len(hit) - 8} more" if len(hit) > 8 else "") + ".",
                   "also": [x["notice_id"] for x in rows if x["vnum"] == r["vnum"] and x["notice_id"] != r["notice_id"]]}
         if ash: detail.update(top_fl=(r["extra"] or {}).get("top_fl"), level_note="An ash advisory carries no severity word; the level is read from the top of the ash.")

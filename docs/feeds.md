@@ -126,26 +126,34 @@ level is our reading of the top of the ash, observed or forecast: any ash yellow
 higher red. An advisory is in force while it is under 24 hours old and reports ash. The two heights and the
 distances below are starting values and have not been tested against past eruptions.
 
-Counties. Only county centres are used, so every tie is approximate and the distance is stored with it.
-- A volcano level: every county whose centre is within 50 km of the volcano at yellow or lower, 100 km at orange,
-  200 km at red. When no centre is that close, the county whose centre is nearest, if it is within 1,100 km. The
-  nearest-centre rule exists for Alaska: the Aleutians West Census Area is a chain of islands whose centre is 646 km
-  from Great Sitkin and 1,056 km from Kiska, and both are in it. The nearest centre is sometimes the county next to
-  the one the volcano stands in.
+Counties. Two tests are used, and each stored tie says which in `basis`.
+- A volcano level is tied first to the county the volcano stands in. That comes from the county shapes the seed job
+  writes (`config.GEO/counties.geojson`), through `feeds/_base.county_at(lon, lat, near_km=25)`: the county whose
+  shape contains the point, or failing that the county with a corner of its shape within 25 km, which is how a
+  volcano on an island the simplified shapes leave out is found (Kasatochi, 2 km off the nearest corner of Aleutians
+  West). `county_at` honours holes (a city that is its own county), takes a longitude either side of the 180th
+  meridian, keeps the shapes in memory, and returns None when there is no shapes file. Any feed can use it.
+- Then to every other county whose centre is within 50 km of the volcano at yellow or lower, 100 km at orange,
+  200 km at red. These ties are by centre only and are approximate.
+- The stored distance is always from the volcano to the county's centre. For the volcano's own county it says how
+  large the county is, not how far anyone is from the volcano: Great Sitkin stands in the Aleutians West Census
+  Area, whose centre is 646 km away.
+- A volcano in no county's shape and with no centre in reach is tied to none and counted as unresolved. Without the
+  shapes file the USGS levels are not read: the pass says so and leaves the stored rows as they were.
 - An ash advisory: every county whose centre lies inside one of its polygons (observed or estimated, and forecast
   at +6, +12 and +18 hours). The polygons are the alert's `geometry`. A cloud narrower than a county can pass
   between centres and tie none.
 
 Alerts. One per row, id `volcanoes:usgs:<volcano number>` or `volcanoes:vaac:<volcano number>`, raised at orange or
 higher for a county in the watch list; yellow and lower are stored and raise nothing. A change of level arrives as
-the same alert. `detail` carries `origin_name` (the volcano), `km` and `basis` per county, and `counties_note`, a
-sentence saying how the counties are tied. A volcano with both a USGS level and an ash advisory has two alerts,
+the same alert. `detail` carries `origin_name` (the volcano), `home_county`, `km` and `basis` per county, and
+`counties_note`, a sentence saying how the counties are tied. A volcano with both a USGS level and an ash advisory has two alerts,
 from two publishers and over different counties; each names the other in `detail.also`.
 
 Checked live on 2026-12-20 (UTC) with the generic client name; neither service refused it. USGS listed 3 volcanoes:
-Great Sitkin at WATCH / ORANGE since 2021-07-23, tied to Aleutians West (nearest centre, 646 km); Kilauea at
-ADVISORY / YELLOW, tied to Hawaii County (32 km); Ahyi Seamount in the Northern Mariana Islands at ADVISORY /
-YELLOW, tied to none and counted as unresolved. The folder listed 64 files, 8 of them Washington slots; 6 were
+Great Sitkin at WATCH / ORANGE since 2021-07-23, which stands in Aleutians West (centre 646 km away); Kilauea at
+ADVISORY / YELLOW, which stands in Hawaii County (centre 32 km away); Ahyi Seamount in the Northern Mariana
+Islands at ADVISORY / YELLOW, in no county's shape, tied to none and counted as unresolved. The folder listed 64 files, 8 of them Washington slots; 6 were
 under two days old and were read: 4 advisories with ash (Popocatepetl to FL190, Sangay to FL220, Fuego to FL140,
 Santa Maria to FL130, all yellow) and 2 closing advisories with no ash. No ash lay over a US county. One alert was
 proposed, for Great Sitkin. The first pass took 6.7 seconds and 8 requests; the next took 0.7 seconds and 2.
@@ -161,5 +169,7 @@ Not read:
   volcanoes are stored and tied to nothing.
 
 Tested on rewritten samples only: on the day no advisory lay over a US county and Great Sitkin was the one volcano
-at ORANGE. So ash over counties, a level rising to red and falling back, and the end of an ash episode are checked in
-`tools/test_volcanoes.py` on the saved samples with a position, a level or a polygon rewritten; the test says which.
+at ORANGE. So ash over counties, a level rising to red and falling back, a volcano tied to its own county though
+that county's centre is out of reach (Mount Spurr), one found by the nearest shape (Kasatochi) and the end of an ash
+episode are checked in `tools/test_volcanoes.py` on the saved samples with a position, a level or a polygon rewritten; the
+test says which.
