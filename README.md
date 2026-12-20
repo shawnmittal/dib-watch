@@ -30,10 +30,10 @@ signals listed on the right and the second-tier sites they touch marked on the m
 
 ## Architecture
 
-![DIB-Watch architecture: a seed job and two pollers write public data into one DuckDB file, a FastAPI app serves it to a signed-in browser dashboard with accounts held in a separate SQLite file, and a language model sorts news headlines and answers questions through read-only tools](docs/architecture.svg)
+![DIB-Watch architecture: a seed job and one poller per feed write public data into one DuckDB file, a FastAPI app serves it to a signed-in browser dashboard with accounts held in a separate SQLite file, and a language model sorts news headlines and answers questions through read-only tools](docs/architecture.svg)
 
 One Python process serves everything. A seed job, run once, pulls spending, workforce and disaster data and scores
-every county. While the app runs, two pollers add live weather warnings and news signals. All of it sits in one DuckDB
+every county. While the app runs, one poller per feed adds live weather warnings, volcano notices and news signals. All of it sits in one DuckDB
 file, joined on the 5-digit county FIPS code, and the dashboard reads it through a small JSON API and a live stream.
 A language model has two jobs: it sorts news headlines into disruptions and ordinary news, and it answers
 questions in the question bar by calling read-only tools. The SQL it writes runs under the guards described below.
