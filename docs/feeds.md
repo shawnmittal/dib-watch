@@ -51,8 +51,9 @@ alert back to open. See the top of `dibwatch/alerts.py`.
 ## Rules
 
 1. **Key everything by county FIPS** (five digits, text). The `counties` table has every county with its name, state
-   and centre (`lon`, `lat`); `config.STATE_FIPS` and `config.STATE_ABBR` turn state codes. Turn a point or an area
-   into counties with `geo.inside()` on the county centres, or `geo.km()` for a distance.
+   and centre (`lon`, `lat`); `config.STATE_FIPS` and `config.STATE_ABBR` turn state codes. Turn a point into the
+   county it falls in with `feeds/_base.county_at(lon, lat)`, which reads the county shapes; turn an area into
+   counties with `geo.inside()` on the county centres, and use `geo.km()` for a distance.
 2. **Never drop a row silently.** Count what did not resolve, put the count and the worst examples in the summary
    string, and store them with `db.set_meta("<name>:unresolved", ...)`.
 3. **Figures of different kinds are never added.** Subaward dollars are part of prime obligations, not on top of them.

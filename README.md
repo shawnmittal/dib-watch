@@ -6,7 +6,8 @@
 <p align="center">Public data feeds, fused by county into alerts. The example: defense industrial base risk.</p>
 
 DIB-Watch fuses separate public data feeds on one key, the county, and turns them into alerts. This MVP joins Defense
-contract spending with workforce data, disaster history, live weather warnings and unverified news signals. The defense
+contract spending with workforce data, disaster history, live weather warnings, volcano notices and unverified news
+signals, and lists alerts by what changed since you last looked. The defense
 industrial base is the example; the same pattern fits other feeds that share a location key. Every figure is real public
 data keyed by 5-digit county FIPS. It ships as a container with Kubernetes manifests, behind a sign-in with three roles,
 and also runs on a single machine.
@@ -78,7 +79,19 @@ database.
   USAspending.gov), workforce trends from Data Commons with source and date, and federal disaster declarations.
 - **Live warnings:** polls the Weather Service every 5 minutes, keeps warnings over counties with at least $25M of
   spend, and pushes new ones to open browsers. In a sector view that means $25M across the five sectors; in the
-  All DIB view it means $25M of Defense contracts of any kind. Every raw response is saved under `data/captures/`.
+  All DIB view it means $25M of Defense contracts of any kind. A warning is one alert per event, however many
+  messages the Weather Service sends about it, at a level: red where the source says Extreme, orange where it says
+  Severe. Where the source drew its own area (a tornado or flood polygon), the area is kept and drawn over the
+  counties. Every raw response is saved under `data/captures/`.
+- **Volcano notices:** USGS alert levels for US volcanoes and the Washington centre's volcanic ash advisories, read
+  every 15 minutes and tied to counties. Orange and red raise an alert; yellow is shown on the county's panel.
+- **Alerts by change:** the alert column lists what is new or changed, not every condition that holds. Each alert
+  keeps when it began, when this system first saw it and when it last changed (opened, back after ending, level
+  raised or lowered), and every change is kept as history. "New or changed" holds what changed in the last day or
+  since you last pressed "Mark all as seen"; the rest is folded away as ongoing conditions. A new install does not
+  present warnings that were already days old as news. See "Alerts by change" below.
+- **Feed status:** the page says when each outside source last answered and last failed, and why, and keeps saying
+  it after a restart. A failed poll ends no alert.
 - **News signals:** reads the GDELT Project's file of news articles every 15 minutes, keeps headlines that name a
   tracked supplier or pile up in one monitored county, and has a language model sort disruptions from ordinary news.
   What survives is shown as a violet NEWS alert with the headlines linked. These are unverified; see below.
@@ -92,9 +105,12 @@ database.
   it made, its sources, and county names that open the county panel. Follow-up questions keep the last three answers.
   One question runs at most 8 lookups a turn and puts at most 100,000 characters of results in front of the model, which fits a
   64,000-token window; past either limit the model is told to answer with what it has.
-- **Accounts:** every page needs a sign-in. Each account keeps its own risk index weights and last view, an
-  acknowledged alert shows who acknowledged it, and an audit log records what each account did. See "Accounts and
-  roles" below.
+- **Tablets:** the two side columns fold away (the "Map only" button, or the M, [ and ] keys). Under 1200 pixels wide
+  the map takes the whole width and the columns open over it as drawers; the map takes pinch zoom and taps, and
+  anything pressed with a finger is about 40 pixels each way. An alert's brief opens in a panel with a Copy button.
+- **Accounts:** every page needs a sign-in. Each account keeps its own risk index weights, its last view and the time
+  it last looked at the alert list, an acknowledged alert shows who acknowledged it, and an audit log records what
+  each account did. See "Accounts and roles" below.
 
 ## Accounts and roles
 
@@ -231,7 +247,9 @@ time to time, because a clean image picks up advisories as they are published.
 | Data Commons | Unemployment, labor force, manufacturing workers, population, income | `api.datacommons.org/v2/observation` |
 | Data Commons MCP server | Question bar: variable search and values for any place | `api.datacommons.org/mcp` (`search_indicators`, `get_observations`) |
 | OpenFEMA | Disaster declarations since FY2016, COVID-19 left out | `DisasterDeclarationsSummaries` |
-| National Weather Service | Active warnings | `api.weather.gov/alerts/active` |
+| National Weather Service | Active warnings, one alert per event | `api.weather.gov/alerts/active` |
+| USGS Volcano Hazards Program | Alert levels of US volcanoes | `volcanoes.usgs.gov/vsc/api/volcanoApi/elevated` |
+| Washington Volcanic Ash Advisory Center (NOAA) | Ash advisories with their ash polygons | `tgftp.nws.noaa.gov/data/raw/fv/` |
 | Iowa Environmental Mesonet | Past warnings for replay | `api/1/vtec/county_zone.geojson` |
 | The GDELT Project | News headlines with the places they mention, every 15 minutes | `data.gdeltproject.org/gdeltv2/<time>.gkg.csv.zip` (Global Knowledge Graph 2.1), read from its storage bucket over HTTPS |
 | us-atlas (Census boundaries) | County and state shapes | `us-atlas@3.0.1/counties-10m.json` |
@@ -323,21 +341,48 @@ answer's lookups returned it, so a crafted headline cannot make the dashboard sh
 changes, engine internals that reveal file paths, attempts on the accounts file) against a temporary copy of the
 seeded database and exits non-zero if any gets through. Run the seed job first.
 
+## Alerts by change
+
+A list of every condition that holds does not say what needs a look. So each alert has a life, the same for every
+account, and the page adds what is new for the account looking.
+
+- **began** is the condition's own start by the source's account; **first seen** is when this system first stored it;
+  **changed** is when it last opened, came back after ending, or had its level raised or lowered. Every change is one
+  row of history (`alert_history`), and an ended alert stays in the table, so "what ended today" has an answer.
+- An alert first seen more than a day after it began was already running: its opening is dated at its start. A new
+  install, or a restart after a long stop, then lists old conditions as ongoing, not as news.
+- **New or changed** holds an alert while its last change is under a day old, or newer than the time the account last
+  pressed "Mark all as seen". After that it is an **ongoing condition**, folded away until it changes again. An
+  acknowledged alert is ongoing too, until its level is raised, which lifts the acknowledgement.
+- Who acknowledged an alert, and when each account last looked, are kept in the accounts file, not in the database a
+  model-written query can read.
+
+The two periods are settings: `DIB_ONGOING_DAYS` and `DIB_LATE_DAYS`, both 1 by default. `tools/test_changes.py`
+walks the whole life with a moved clock.
+
 ## Layout
 
-- `dibwatch/config.py`: sectors, window, weights, spend floor, replay events
-- `dibwatch/seed.py`: seed job, one function per step (`shapes spend suppliers dc fema scores replay`)
-- `dibwatch/app.py`: API, pollers, alert stream; `dibwatch/alerts.py`: alert matching, shared by live and replay
-- `dibwatch/auth.py`: accounts, password hashing, sessions, roles, audit log, and the account command line
+- `dibwatch/config.py`: sectors, window, weights, spend floor, replay events, the alert periods
+- `dibwatch/seed.py`: seed job, one function per step (`shapes spend suppliers dc fema scores replay`), then the feed
+  modules that have a seed step of their own (`--list` shows them)
+- `dibwatch/app.py`: API, one poller per feed, feed status, alert stream; `dibwatch/alerts.py`: alert matching and the
+  life of an alert, shared by live and replay
+- `dibwatch/feeds/`: one module per feed, found by file name (`nws`, `volcanoes`, and the second tier); the rules for
+  writing one are in `docs/feeds.md`. `dibwatch/http.py`: the one paced, retrying client they share
+- `dibwatch/sites.py`: points below the county, tied to an event's own area
+- `dibwatch/auth.py`: accounts, password hashing, sessions, roles, audit log, and the account command line;
+  `dibwatch/marks.py`: who acknowledged what, and when each account last looked
 - `dibwatch/news.py`: news signals from GDELT; `dibwatch/news_names.json`: everyday names for suppliers
-- `dibwatch/ask.py`: question bar: the nine tools, the system prompt and the model loop
+- `dibwatch/ask.py`: question bar: the ten tools, the system prompt and the model loop
 - `tools/guard_test.py`: guard test for model-written queries; `tools/news_test.py`: offline checks of the news matching rules
 - `tools/ask_test.py`: question-bar limits against a stand-in model server (too many lookups, too much data, a refused request), and that the database clock is UTC
 - `tools/auth_test.py`: sign-in and permission test against a running test instance
+- `tools/test_changes.py`, `tools/test_nws.py`, `tools/test_volcanoes.py`: offline tests of the alert life and of each
+  feed's parsing, on saved real samples under `tests/fixtures/`
 - `Dockerfile`, `requirements.lock`: the container image and its exact, hashed dependencies; `deploy/k8s/`: Kubernetes
   manifests; `deploy/dib-watch.service`: systemd unit for one machine; `.github/workflows/image.yml`: build and scan
 - `web/`: dashboard in plain JavaScript (`index.html`, `app.js`), the sign-in page (`login.*`) and the Accounts page (`admin.*`), with the logo (`logo.svg`) and a four-county version for the browser tab (`favicon.svg`); `web/map.js` draws the map on a 2D canvas (no WebGL, no map library)
-- `tools/clickthrough.py`: headless-browser walk through the demo path, saves screenshots. It needs Playwright, which
+- `tools/clickthrough.py`: headless-browser walk through the demo path, the alert list and three tablet sizes, saves screenshots. It needs Playwright, which
   is not in `requirements.txt`: `pip install playwright && playwright install chromium`. It signs in with the
   account in `DIB_USER` and `DIB_PASSWORD`
 - `tools/screenshots.py`: retakes the README screenshots (needs Playwright and the same two variables)
