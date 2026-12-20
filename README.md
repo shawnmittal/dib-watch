@@ -90,6 +90,8 @@ database.
   read-only tools over this database (including the open news signals) and the hosted Data Commons MCP server. One tool lets the model write its own
   SQL query for counts, totals and filters; the query is shown under the answer. The answer streams in with the lookups
   it made, its sources, and county names that open the county panel. Follow-up questions keep the last three answers.
+  One question runs at most 8 lookups a turn and puts at most 100,000 characters of results in front of the model, which fits a
+  64,000-token window; past either limit the model is told to answer with what it has.
 - **Accounts:** every page needs a sign-in. Each account keeps its own risk index weights and last view, an
   acknowledged alert shows who acknowledged it, and an audit log records what each account did. See "Accounts and
   roles" below.
@@ -148,16 +150,16 @@ the command line.
 The image is built on Red Hat's Universal Base Image 10 (Python 3.12). It runs as user 10001 with a read-only root
 file system; everything it writes goes to one volume at `/data`.
 
-Each release is published as `ghcr.io/shawnmittal/dib-watch:<version>` (the manifests use `0.2.2`). To build your own:
+Each release is published as `ghcr.io/shawnmittal/dib-watch:<version>` (the manifests use `0.2.3`). To build your own:
 
-    docker build -t registry.example.com/dib-watch:0.2.2 .       # podman works the same
-    docker push registry.example.com/dib-watch:0.2.2
+    docker build -t registry.example.com/dib-watch:0.2.3 .       # podman works the same
+    docker push registry.example.com/dib-watch:0.2.3
 
 To try it on one machine without Kubernetes:
 
     docker run --rm -p 127.0.0.1:8600:8600 -v dibwatch:/data --read-only --tmpfs /tmp --cap-drop ALL \
       -e DC_API_KEY=<key> -e DIB_ADMIN_USER=admin -e DIB_ADMIN_PASSWORD='<12 characters or more, one-time>' \
-      --entrypoint sh registry.example.com/dib-watch:0.2.2 \
+      --entrypoint sh registry.example.com/dib-watch:0.2.3 \
       -c 'python -m dibwatch.seed --if-empty && exec python -m uvicorn dibwatch.app:app --host 0.0.0.0 --port 8600'
 
 For a cluster, the manifests are in `deploy/k8s/`:
@@ -213,7 +215,7 @@ way. To run them yourself:
 
     trivy fs --scanners vuln,secret --file-patterns 'pip:requirements\.lock' .
     trivy config --ignorefile .trivyignore .
-    trivy image --scanners vuln,secret,misconfig registry.example.com/dib-watch:0.2.2
+    trivy image --scanners vuln,secret,misconfig registry.example.com/dib-watch:0.2.3
 
 At the last run (Trivy 0.77.0, 2026-12-19) all three were clean: no known vulnerability in the base image or in the 15
 pinned Python packages, no secret, and no misconfiguration in the Dockerfile or the manifests. One check is switched
@@ -330,6 +332,7 @@ seeded database and exits non-zero if any gets through. Run the seed job first.
 - `dibwatch/news.py`: news signals from GDELT; `dibwatch/news_names.json`: everyday names for suppliers
 - `dibwatch/ask.py`: question bar: the nine tools, the system prompt and the model loop
 - `tools/guard_test.py`: guard test for model-written queries; `tools/news_test.py`: offline checks of the news matching rules
+- `tools/ask_test.py`: question-bar limits against a stand-in model server (too many lookups, too much data, a refused request), and that the database clock is UTC
 - `tools/auth_test.py`: sign-in and permission test against a running test instance
 - `Dockerfile`, `requirements.lock`: the container image and its exact, hashed dependencies; `deploy/k8s/`: Kubernetes
   manifests; `deploy/dib-watch.service`: systemd unit for one machine; `.github/workflows/image.yml`: build and scan

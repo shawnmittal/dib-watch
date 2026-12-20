@@ -8,7 +8,7 @@ Settings (environment or .env):  DIB_LLM_URL    OpenAI-compatible base URL, defa
                                  DIB_LLM_EXTRA  optional JSON merged into every request, for server-specific switches,
                                                 e.g. {"chat_template_kwargs": {"enable_thinking": false}} on vLLM
 """
-import datetime, json, os, re, threading, time, urllib.error, urllib.request
+import datetime, json, logging, os, re, threading, time, urllib.error, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from . import alerts as A, config as C, seed
 from . import db
@@ -16,6 +16,10 @@ from .db import q, tables
 
 MAX_ROUNDS = 6            # model turns per question; the last one must answer without tools
 MAX_RESULT_CHARS = 12000  # a tool result longer than this is cut before the model sees it
+MAX_CALLS = 8             # lookups run in one model turn; a model that asks for more gets the first 8 and is told the rest did not run
+MAX_TOTAL_CHARS = 100000  # tool results one question may put in front of the model in all; past it the model must answer with what it has.
+                          # Without the two limits a question that fans out to dozens of lookups overruns the model server's window.
+log = logging.getLogger("dibwatch.ask")
 SLOTS = threading.BoundedSemaphore(2)   # the model is shared with other work, so at most two questions at once
 MCP_URL = "https://api.datacommons.org/mcp"
 
@@ -383,7 +387,7 @@ def answer(question, history=()):
     """Generator of events for the dashboard: step, step_done, text, reset, done, error."""
     if not SLOTS.acquire(blocking=False):
         yield {"t": "error", "msg": "Two questions are already running. Try again in a few seconds."}; return
-    t0, sources, steps = time.time(), [], 0
+    t0, sources, steps, used = time.time(), [], 0, 0
     try:
         msgs = [{"role": "system", "content": system_prompt()}]
         for h in list(history)[-3:]:
@@ -392,7 +396,8 @@ def answer(question, history=()):
         for rnd in range(MAX_ROUNDS):
             content, calls = "", {}
             try:
-                for d in llm_stream(msgs, final=rnd == MAX_ROUNDS - 1):
+                final = rnd == MAX_ROUNDS - 1 or used >= MAX_TOTAL_CHARS
+                for d in llm_stream(msgs, final=final):
                     if d.get("content"): content += d["content"]; yield {"t": "text", "d": d["content"]}
                     for tc in d.get("tool_calls") or []:
                         c = calls.setdefault(tc.get("index", 0), {"id": "", "name": "", "args": ""})
@@ -401,21 +406,36 @@ def answer(question, history=()):
                         if fn.get("name"): c["name"] = fn["name"]
                         if fn.get("arguments"): c["args"] += fn["arguments"]
             except (urllib.error.URLError, OSError, ValueError) as e:
-                url, model, _ = llm_settings()
-                yield {"t": "error", "msg": f"The model ({model}) did not answer: {str(getattr(e, 'reason', e))[:140]}"}; return
-            if not calls: break
+                url, model, _ = llm_settings(); why = str(getattr(e, "reason", e))[:140]
+                if isinstance(e, urllib.error.HTTPError):   # the server's own words, not just "Bad Request"
+                    try: body = e.read().decode("utf-8", "replace")
+                    except Exception: body = ""
+                    try: body = str((json.loads(body).get("error") or {}).get("message") or json.loads(body).get("message") or body)
+                    except (ValueError, AttributeError): pass
+                    body = " ".join(body.split())
+                    log.warning("model server answered HTTP %s: %s", e.code, body[:600])
+                    if body: why = f"HTTP {e.code}: {body[:220]}"
+                yield {"t": "error", "msg": f"The model ({model}) did not answer: {why}"}; return
+            if not calls or final: break   # a server that sends lookups after being told not to does not get them run
             if content: yield {"t": "reset"}
             order = [calls[i] for i in sorted(calls)]
+            skipped = order[MAX_CALLS:]; order = order[:MAX_CALLS]
             msgs.append({"role": "assistant", "content": content or None, "tool_calls": [{"id": c["id"], "type": "function", "function": {"name": c["name"], "arguments": c["args"] or "{}"}} for c in order]})
             for i, c in enumerate(order): yield {"t": "step", "i": steps + i, "label": describe(c["name"], c["args"]), "tool": c["name"], "sql": shown_sql(c)}
             with ThreadPoolExecutor(max(1, min(4, len(order)))) as ex:
                 results = list(ex.map(lambda c: run_tool(c["name"], c["args"]), order))
             for i, (c, (text, src, secs, failed)) in enumerate(zip(order, results)):
+                room = max(600, MAX_TOTAL_CHARS - used)
+                if len(text) > room: text = text[:room] + "... [cut: this question has gathered all it may; answer with what you have]"
+                used += len(text)
                 msgs.append({"role": "tool", "tool_call_id": c["id"], "content": text})
                 sources += [s for s in src if s not in sources]
                 # the page turns a web link in the answer into a real link only if a lookup returned that address, so text the model was fed cannot plant one
                 yield {"t": "step_done", "i": steps + i, "secs": secs, "failed": failed, "links": sorted(set(re.findall(r"https://[^\s\"'<>)\\]+", text)))[:60]}
             steps += len(order)
+            if skipped:   # every call the model made needs an answer, so the ones past the limit get one that says they did not run
+                msgs[-len(order) - 1]["tool_calls"] += [{"id": c["id"], "type": "function", "function": {"name": c["name"], "arguments": c["args"] or "{}"}} for c in skipped]
+                msgs += [{"role": "tool", "tool_call_id": c["id"], "content": f'{{"error":"not run: at most {MAX_CALLS} lookups in one turn. For many counties use one rank_counties call or one query_database call."}}'} for c in skipped]
         yield {"t": "done", "secs": round(time.time() - t0, 1), "steps": steps, "sources": sources, "model": llm_settings()[1]}
     finally:
         SLOTS.release()

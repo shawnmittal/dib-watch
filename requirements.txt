@@ -6,3 +6,4 @@ starlette>=1.3.1
 anyio>=4.14.2
 uvicorn>=0.58,<1
 duckdb>=1.4,<2
+pytz>=2024.1         # DuckDB needs it to hand a time with a zone, such as now(), back to Python

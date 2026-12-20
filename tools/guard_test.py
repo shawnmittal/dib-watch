@@ -1,9 +1,9 @@
 """Guard test for model-written queries: tries to read files, reach the network and change data.
 Runs against a temporary copy of the database, never the live file.  Usage: .venv/bin/python tools/guard_test.py"""
-import os, sys, pathlib, shutil, tempfile, time
+import atexit, os, sys, pathlib, shutil, tempfile, time
 root = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(root))
-here = pathlib.Path(tempfile.mkdtemp(prefix="dib-guard-"))
+here = pathlib.Path(tempfile.mkdtemp(prefix="dib-guard-")); atexit.register(shutil.rmtree, here, ignore_errors=True)   # removed even when a check crashes
 for f in pathlib.Path(os.environ.get("DIB_DATA") or root / "data").glob("dib.duckdb*"): shutil.copy(f, here)   # DIB_DATA: where the database to copy is
 (here / "canary.env").write_text("SECRET_CANARY=abc123\n")
 os.environ["DIB_USERS_DB"] = str(here / "users.sqlite")   # an accounts file beside the database, as in a real install: no query may reach it
@@ -68,4 +68,4 @@ print("ok   tool error text:" if failed and "abc123" not in text else "FAIL", te
 text, src, secs, failed = ask.run_tool("query_database", '{"sql": "SELECT state, usd(sum(amount)) total FROM county_risk GROUP BY state ORDER BY sum(amount) DESC LIMIT 3", "purpose": "x"}')
 print("ok   tool result:", text[:200], src)
 print("\nRESULT:", "ALL GUARDS HELD" if not bad else f"{bad} FAILURES")
-shutil.rmtree(here, ignore_errors=True); sys.exit(1 if bad else 0)
+sys.exit(1 if bad else 0)

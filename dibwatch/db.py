@@ -124,6 +124,7 @@ def connect():
     if _con is None:
         DATA.mkdir(parents=True, exist_ok=True)
         _con = duckdb.connect(str(DB_PATH))
+        _con.execute("SET GLOBAL TimeZone='UTC'")   # now() and current_date follow the machine's zone otherwise, and every stored time here is UTC
         _con.execute(RUNTIME)
     return _con
 
