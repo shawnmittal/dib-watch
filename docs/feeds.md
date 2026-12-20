@@ -97,3 +97,173 @@ Weather Service's continuations and updates refresh one alert. Segments of an ev
 cancels, expires or upgrades its part is left out. Checked live on 2026-12-20: 136 messages were 45 events over
 counties, 15 of them in more than one message and 18 with a polygon; 19 messages were not warnings and 21 named
 marine zones only.
+
+### subawards: the second tier (USAspending)
+
+`dibwatch/feeds/subawards.py`, order 300. A seed step with no poll: `python -m dibwatch.seed subawards`. The plain
+seed job leaves it out (`SEED_DEFAULT = False`) because a full pull is some 500 requests at one a second.
+
+Prime contracts are known by county. This feed adds whom the primes paid: the Defense subawards dated inside the
+window (FY2024 to FY2026) that are $1,000,000 or more in either direction, by county, and the towns they name as
+sites with a position, so an alert can list what lies inside a warning's own area (`dibwatch/sites.py`).
+
+**The one rule: subaward dollars are part of prime obligations and are never added to them.** A subaward is money a
+prime passed on out of its own award. It has a measure of its own (`subaward_usd`) in tables of its own and is never
+added to `county_spend`, `all_spend`, an award's amount or anything else. USAspending's glossary, read on the day:
+"To avoid double-counting the overall value of a prime award, do not sum up sub-award amounts and prime award
+obligations or outlays." The five sector figures are parts of the county figure and are not added to it either.
+
+**What a subaward record is, and is not.**
+
+- It is reported by the prime contractor to SAM.gov, not by the government, and only for a subaward of $30,000 or
+  more, by the end of the month after the subaward was made.
+- USAspending's page "Subaward Data Quality" (read on the day from the site's own script, since the page is drawn in
+  the browser): "Duplication of subaward records is common. Prime recipients often re-report data covering all
+  subawards they have issued to date under a prime award, even though they should only report subaward actions that
+  occurred in the specific month in question ... This kind of re-reporting can lead to substantial duplication of
+  data for these prime recipients and result in excessively large subaward amounts which sometimes exceed the prime
+  award amount."
+- The window is by the date of the subaward, not of the prime award's obligations, so the two are not the same
+  period of the same money.
+- A figure is net and keeps its sign. A negative record is a de-obligation and is part of every total.
+- Only the second tier is here. What a subcontractor pays its own suppliers is not reported anywhere.
+- The NAICS code on a record is the prime award's. A subaward has none of its own, so "aerospace" here means work
+  under an aerospace prime award, whatever the subcontractor makes.
+
+**Endpoints** (`https://api.usaspending.gov/api/v2/`, checked live on 2026-12-20, client name as `dibwatch/http.py`
+sends it, one request at a time, 1.1 seconds apart):
+
+| What | Result |
+| --- | --- |
+| `POST search/spending_by_award/` with `"spending_level": "subawards"` | Takes the filters the prime-contract steps use (`sources._filters`: Defense as awarding agency, award types A to D, the window). 100 rows a page, sorted by `Sub-Award Amount`. `place_of_performance_scope: "domestic"` keeps records performed in the United States and records with no place of performance. `award_amounts` with a `lower_bound` or an `upper_bound` cuts by size, negative bounds included. `hasNext` turns `false` far in while pages follow, so pages are read until one comes back short. |
+| Fields read | `Sub-Award ID`, `Sub-Awardee Name`, `Sub-Recipient UEI`, `Sub-Award Date`, `Sub-Award Amount`, `Sub-Award Description`, `Prime Award ID`, `Prime Recipient Name`, `Awarding Sub Agency`, `NAICS`, `prime_award_generated_internal_id`, and of the two places (`Sub-Award Primary Place of Performance`, `Sub-Recipient Location`) the country, state, city, county code and ZIP code. The subrecipient's street address is dropped before a page is kept. |
+| `POST search/spending_by_award_count/` | The size of a question before it is read. Both directions returned exactly the number of rows it gave. |
+| `POST search/spending_over_time/` | The source's own sum of the same records. The rows read add up to it to the cent. |
+| `POST search/spending_by_geography/` (`geo_layer: "county"`, subawards) | The source's own total by county of the place of performance, every size of record: 1,441 counties, $83.9B. Kept beside each county (`source_performed_usd`) to compare, never added. It counts the wrong amounts below and leaves out every record with no place of performance. |
+| `GET awards/<id>/` | A prime award's obligations and its value with all options, for rule 3 below. The page also carries officers' names and pay; only four figures are kept. |
+
+Pacing: the 302 requests for counts and pages took 12 minutes 52 seconds. The first 50 pages came at 1.4 seconds
+each, pages 100 to 150 at 4.4 seconds. No request failed. The client retries a 403 quietly, so a refused burst would
+show only as slower pages.
+
+**What was found live on 2026-12-20.**
+
+- The source lists 413,780 Defense subawards in the window that are performed in the United States or give no place
+  of performance, $292.2B by its own sum. 29,306 are $1M or more and 444 are de-obligations of $1M or more: 7% of
+  the records and, wrong amounts included, 84% of the dollars.
+- **The amount field holds plain mistakes, some in the billions.** The largest "subaward" is $6,580,183,271 to a
+  subcontractor whose subaward number is 6580183271. Three mechanical rules set such records aside. They go to
+  `subaward_left_out` with the reason and are in no figure:
+  1. the amount equals the subaward's own number: 22 records, $60.10B;
+  2. the amount is a whole number of ten digits or more with the length and first four digits of at least three of
+     the same prime's subaward numbers (a prime whose orders are numbered 4106237100, 4106382460 ... reporting
+     $4,106,662,315): 4 records, $17.01B;
+  3. the record is $50M or more and larger than the whole prime award it is reported under (the larger of the
+     award's obligations and its value with all options): 26 records, $7.44B net, one of them a de-obligation of
+     $2.05B. 195 award pages were read for this, and all 195 were there. The glossary: "sub-award amounts generally
+     should not exceed the Current Award Amount for their associated prime award." This rule also catches money that
+     may be real and is reported under the wrong award (a $75.6M subaward under a $2.0M order).
+
+  Together 52 records and $84.55B, a third of what the records of $1M or more add up to. A wrong amount under $50M
+  that passes rules 1 and 2 is not caught.
+- **Repeats.** 704 rows repeat another row in prime award, subaward number, date, amount, subrecipient, description
+  and both places ($2.29B). Each is counted once; `reports` says how many times it was listed. Beyond that, 4,567 of
+  the records counted share their prime award and subaward number with another one that differs in date or amount
+  ($34.18B). Those may be changes or the re-reporting the source warns of, and are all kept, so totals can still run
+  high. The third largest town shows it: Bryan, Texas is $3.51B, and five records to one subrecipient under one
+  subaward number make $3.55B of that.
+- **Most records give no place of performance.** A record has a place of performance and the subrecipient's own
+  address. The place of performance is empty (only "USA") on about a quarter of the records dated up to November
+  2024, on nearly all dated December 2024 and on every one dated after 2025-01-19. Such a record is placed at the
+  subrecipient's address, and `basis` says which was used: 8,954 records by place of performance ($44.7B) and 18,712
+  by address ($104.8B). Where a record gives both, they name the same town in 7,263 of 8,946.
+- **Connecticut.** The records name Connecticut's planning regions (codes 09110 to 09190), which the county list
+  does not hold: it has the eight counties. 490 records name a county code the list does not hold, nearly all of
+  them these. Such a record gets the county its town's position falls in.
+- **Records that contradict themselves** are stored as written: a town in one state with a ZIP code of another, or
+  a county 150 km from the town. A ZIP code of another state is not used. 9 records give no usable county at all.
+- A prime written two ways ("BOEING COMPANY, THE" and "THE BOEING COMPANY") counts as two primes. A subrecipient
+  is told apart by its UEI.
+
+**Scope, and what is left out.** Read: records of `MIN_USD` ($1,000,000) or more in either direction, largest
+first, up to `MAX_PAGES` (400) pages a direction. Nothing was cut. Not read: 384,030 records under $1M, $47.58B by
+the source's own sum, 23% of the dollars that are neither wrong amounts nor repeats. To read more, lower `MIN_USD`
+and raise `MAX_PAGES`: $500,000 is 51,352 records, 514 pages. Of the 29,750 rows read:
+
+| | Records | Dollars |
+| --- | --- | --- |
+| Counted | 27,666 | $149.49B net |
+| Repeats of a counted record | 704 | $2.29B |
+| Set aside as wrong amounts (the three rules) | 52 | $84.55B |
+| No place of performance, and the subrecipient is abroad | 1,241 | $8.00B |
+| In a territory the county list does not hold (Guam 64, Northern Marianas 10) | 74 | $249.6M |
+| No county could be found | 9 | $23.0M |
+| No place given at either end | 4 | $18.1M |
+
+The counts and the largest examples of each are in `meta` under `subawards:unresolved`, the totals under
+`subawards:summary`.
+
+**Towns.** A town is a row in `sites` of kind `subaward_town` with three figures in `site_figures`: `subaward_usd`
+(net), `subrecipients` (distinct by UEI) and `subawards` (records). Its id is `sub:<state>:<town>`
+(`sub:TX:fort-worth`). The county is added only where two towns of a state share a name, and always for a town
+known by its county alone (`sub:CO:schriever-sfb:08041`). A town whose records net under $30,000 is not made a site
+(8 towns, net -$346.3M); its records stay in the county's total.
+
+Positions come from the **Census Bureau's Gazetteer Files, 2025**
+(`https://www2.census.gov/geo/docs/maps-data/data/gazetteer/2025_Gazetteer/`): places (32,350), county subdivisions
+(36,427, of which the legal ones are used: towns, townships, districts) and ZIP code tabulation areas (33,791), each
+with a representative point. Three downloads of about 1 MB, kept under `cache/subawards/gazetteer/`. Terms: a work
+of the US Government, not subject to copyright in the United States (17 USC 105). The Bureau's open-data page says
+it shares "its public data as open data", and its citation page asks that it be named as the source. No key, no
+account. The files answered the plain client name.
+
+- A town is matched by name inside its state: as written, then without "township", "city" and the like, with
+  "FT", "ST", "MT", "N" and "AFB" spelled out, and with its spaces closed up ("MC LEAN"). `confidence` is `town`.
+- A name found more than once in a state goes to the entry in the county the record names, then to a place before
+  a county subdivision, then to the nearest. An entry outside that county and more than 100 km from its centre is
+  another town of the same name and is refused.
+- A town the gazetteer does not have (Hanover, Maryland; Chatsworth, a part of Los Angeles; "FORTH WORTH") is
+  placed at the centre of its ZIP code area: `confidence` is `zip`.
+- Failing both, the site sits at the centre of the county the record names and `confidence` is `county`. That is a
+  position for the county, not for the town, and an alert should not say such a site is inside a drawn area.
+- `sites.fips` is the county the position falls in. It can differ from the county a record names when a town lies
+  across a county line (880 records, $4.24B); the county totals follow the record.
+- The county outlines the seed job writes are simplified, so a point on a coast or a river can fall just outside
+  every county; it goes to the nearest county centre of its state within 40 km.
+
+**One live run (2026-12-20, 03:28 to 03:53 UTC, into a copy of a seeded database).** The pull was made once through
+the feed's own functions and kept in the day's cache: 504 requests (3 counts, 299 pages, 195 award pages, 3 sums,
+the county totals, 3 gazetteer files) in 16 minutes 44 seconds. `python -m dibwatch.seed subawards` then read those
+501 replies and took 24 seconds; a rerun the same day does the same.
+
+- 27,666 records, $149.49B net, 7,804 subrecipients under 1,013 primes and 7,062 prime awards, in 999 counties.
+  376 records are negative (-$5.27B) and no county is negative overall.
+- Of the 817 counties above the spend floor in either view, 623 have second-tier records and 618 have at least one
+  site. Those 623 hold 96% of the all-contracts prime dollars above the floor. 97 of the 100 counties whose
+  suppliers the seed job fetches have records.
+- Largest counties: Fairfax, Virginia $8.08B; Madison, Alabama $6.92B; Los Angeles, California $6.53B; Santa
+  Clara, California $4.23B; San Diego, California $3.80B.
+- 2,683 towns are sites: 2,356 placed by name ($144.53B), 284 by ZIP code ($5.05B), 43 at a county centre only
+  ($256.9M). Largest: Huntsville, Alabama $6.18B; Sunnyvale, California $3.63B; Bryan, Texas $3.51B; El Segundo,
+  California $2.75B; Nashua, New Hampshire $2.67B.
+- By sector of the prime award: aerospace $52.85B, shipbuilding $13.62B, munitions $6.30B, armored vehicles $3.77B,
+  semiconductors $1.08B; $71.88B is under prime awards of no tracked sector.
+- 529 counties the source lists hold only records under $1M ($411.2M by place of performance) and have no row here.
+
+**Not verified.** Whether a kept amount is right: only the three rules were applied. Whether records sharing a
+subaward number are changes or re-reports. Whether a record placed by the subrecipient's address is performed
+there. USAspending's own terms page was not read: the API asks for no key, account or agreement, and the site links
+one notice, "Limitation on Permissible Use of Dun & Bradstreet, Inc. (D&B) Data", whose text was not read (the feed
+uses the UEI, which SAM.gov issues, and no D&B number).
+
+**Tables and reading.** `subawards` (one row per record counted), `subaward_counties`, `subaward_sectors`,
+`subaward_left_out`, and the feed's rows in `sites` and `site_figures`; a reload replaces all of them in one
+transaction, and a failed run leaves the last load as it was and is recorded (`subawards:failed_at`,
+`subawards:error`). `county(fips, view)` gives a county's total, its largest subrecipients with the primes they
+work under, the primes that pass the most on, the largest records and its towns; `summary()` the totals, the
+coverage and what was left out; `counts()` three numbers for the feed table. Pages are kept for the day under
+`cache/subawards/<day>/` (9 MB), so a run that stops part way picks up where it was.
+
+`tools/test_subawards.py`: offline, 127 checks, on 26 real records, three award pages, 31 gazetteer lines and ten
+county shapes under `tests/fixtures/subawards/` (42 KB), with every figure added up by hand. Run on Python 3.9 with
+DuckDB 1.4.5 and on Python 3.12 with DuckDB 1.5.6.

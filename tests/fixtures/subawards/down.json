@@ -1,0 +1,94 @@
+{
+ "results": [
+  {
+   "Sub-Award ID": "6537910684",
+   "Sub-Awardee Name": "GOODRICH CORPORATION",
+   "Sub-Award Date": "2023-10-01",
+   "Sub-Award Amount": -82075264.0,
+   "Awarding Sub Agency": "Defense Contract Management Agency",
+   "Prime Award ID": "N0001923C0003",
+   "Prime Recipient Name": "LOCKHEED MARTIN CORPORATION",
+   "Sub-Award Description": "PO DELETION",
+   "Sub-Recipient UEI": "M5F4KN9X3757",
+   "NAICS": {
+    "code": "336411",
+    "description": "AIRCRAFT MANUFACTURING"
+   },
+   "prime_award_generated_internal_id": "CONT_AWD_N0001923C0003_9700_-NONE-_-NONE-",
+   "Sub-Award Primary Place of Performance": {
+    "location_country_code": "USA",
+    "state_code": "TX",
+    "city_name": "HALTOM CITY",
+    "county_code": "439",
+    "zip5": "76137"
+   },
+   "Sub-Recipient Location": {
+    "location_country_code": "USA",
+    "state_code": "TX",
+    "city_name": "HALTOM CITY",
+    "county_code": "439",
+    "zip5": "76137"
+   }
+  },
+  {
+   "Sub-Award ID": "4106127094",
+   "Sub-Awardee Name": "NORTHROP GRUMMAN SYSTEMS CORPORATION",
+   "Sub-Award Date": "2024-07-16",
+   "Sub-Award Amount": -3336046.3,
+   "Awarding Sub Agency": "Department of the Navy",
+   "Prime Award ID": "N0001921C0020",
+   "Prime Recipient Name": "LOCKHEED MARTIN CORPORATION",
+   "Sub-Award Description": "FY23EXT NGC CLIN 0001 CONT MGT RPT FY23EXT NGC CLIN 1102 JSECA FY23EXT NGC CLIN 1201 CONFIG MGMT FY23EXT NGC CLIN 3037 LOHAS QTR UPD FY23EXT NGC CLIN 3049 SE-FSR LEMOORE FY23EXT NGC CLIN 3058 SE-FSR AU FY23EXT NGC CLIN 3407 SE-FSR LUKE FY23EXT NGC CLIN 3407 SE-FSR USAF FY23EXT NGC CLIN 3925 LCMPSE FY23EXT NGC CLIN 3925 SUSTAINMT MGMR FY23EXT NGC CLIN 8930 CYBER FY23EXT NGC CLIN 9300 BUS CASE DT FY23EXT NGC CLIN 9300 FRACAS",
+   "Sub-Recipient UEI": "T9XKQSKMW4J1",
+   "NAICS": {
+    "code": "336411",
+    "description": "AIRCRAFT MANUFACTURING"
+   },
+   "prime_award_generated_internal_id": "CONT_AWD_N0001921C0020_9700_-NONE-_-NONE-",
+   "Sub-Award Primary Place of Performance": {
+    "location_country_code": "USA",
+    "state_code": "CA",
+    "city_name": "EL SEGUNDO",
+    "county_code": "037",
+    "zip5": "90245"
+   },
+   "Sub-Recipient Location": {
+    "location_country_code": "USA",
+    "state_code": "CA",
+    "city_name": "EL SEGUNDO",
+    "county_code": "037",
+    "zip5": "90245"
+   }
+  },
+  {
+   "Sub-Award ID": "6537853068",
+   "Sub-Awardee Name": "ELBITAMERICA, INC.",
+   "Sub-Award Date": "2024-05-01",
+   "Sub-Award Amount": -2451836.0,
+   "Awarding Sub Agency": "Department of the Navy",
+   "Prime Award ID": "N0001920C0009",
+   "Prime Recipient Name": "LOCKHEED MARTIN CORPORATION",
+   "Sub-Award Description": "PCD DISPLAY UNIT TR3",
+   "Sub-Recipient UEI": "TBLKC12FCDH8",
+   "NAICS": {
+    "code": "336411",
+    "description": "AIRCRAFT MANUFACTURING"
+   },
+   "prime_award_generated_internal_id": "CONT_AWD_N0001920C0009_9700_-NONE-_-NONE-",
+   "Sub-Award Primary Place of Performance": {
+    "location_country_code": "USA",
+    "state_code": "TX",
+    "city_name": "FORT WORTH",
+    "county_code": "439",
+    "zip5": "76179"
+   },
+   "Sub-Recipient Location": {
+    "location_country_code": "USA",
+    "state_code": "TX",
+    "city_name": "FORT WORTH",
+    "county_code": "439",
+    "zip5": "76179"
+   }
+  }
+ ]
+}

@@ -1,0 +1,68 @@
+{
+ "all": {
+  "results": [
+   {
+    "aggregated_amount": 99110368088.3,
+    "time_period": {
+     "fiscal_year": "2024"
+    }
+   },
+   {
+    "aggregated_amount": 121100206040.39,
+    "time_period": {
+     "fiscal_year": "2025"
+    }
+   },
+   {
+    "aggregated_amount": 71989949733.14,
+    "time_period": {
+     "fiscal_year": "2026"
+    }
+   }
+  ]
+ },
+ "up": {
+  "results": [
+   {
+    "aggregated_amount": 87179031191.65,
+    "time_period": {
+     "fiscal_year": "2024"
+    }
+   },
+   {
+    "aggregated_amount": 105370948592.81,
+    "time_period": {
+     "fiscal_year": "2025"
+    }
+   },
+   {
+    "aggregated_amount": 59878993070.79,
+    "time_period": {
+     "fiscal_year": "2026"
+    }
+   }
+  ]
+ },
+ "down": {
+  "results": [
+   {
+    "aggregated_amount": -5461637528.68,
+    "time_period": {
+     "fiscal_year": "2024"
+    }
+   },
+   {
+    "aggregated_amount": -1662541277.57,
+    "time_period": {
+     "fiscal_year": "2025"
+    }
+   },
+   {
+    "aggregated_amount": -682416211.3,
+    "time_period": {
+     "fiscal_year": "2026"
+    }
+   }
+  ]
+ }
+}

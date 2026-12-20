@@ -1,0 +1,23 @@
+{
+ "CONT_AWD_N0001923C0003_9700_-NONE-_-NONE-": {
+  "generated_unique_award_id": "CONT_AWD_N0001923C0003_9700_-NONE-_-NONE-",
+  "total_obligation": 24588054059.0,
+  "base_and_all_options": 24841483166.0,
+  "subaward_count": 3912,
+  "total_subaward_amount": 4088770866.08
+ },
+ "CONT_AWD_W31P4Q24C0022_9700_-NONE-_-NONE-": {
+  "generated_unique_award_id": "CONT_AWD_W31P4Q24C0022_9700_-NONE-_-NONE-",
+  "total_obligation": 10939863997.53,
+  "base_and_all_options": 13242868963.47,
+  "subaward_count": 626,
+  "total_subaward_amount": 4944327306.86
+ },
+ "CONT_AWD_W31P4Q23C0036_9700_-NONE-_-NONE-": {
+  "generated_unique_award_id": "CONT_AWD_W31P4Q23C0036_9700_-NONE-_-NONE-",
+  "total_obligation": 2064842083.0,
+  "base_and_all_options": 2876138192.77,
+  "subaward_count": 287,
+  "total_subaward_amount": 4436137717.0
+ }
+}
