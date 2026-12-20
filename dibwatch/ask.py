@@ -534,7 +534,7 @@ def unbacked(said, known):
     An answer given with no lookup may carry only figures found there (without this, a figure from the
     model's memory went straight to the viewer on a second question)."""
     norm = lambda s: re.sub(r"[\s,]+", "", s).lower().rstrip(".")
-    have = norm(known)
+    have = {norm(f) for f in FIGURES_IN.findall(known or "")} | set(re.findall(r"\b\d{4,}\b", known or ""))   # whole figures, so "5%" is not backed by "25%"; a count may be held without its commas
     return [f for f in FIGURES_IN.findall(said or "") if norm(f) not in have]
 
 def tidy_answer(text):
@@ -544,11 +544,12 @@ def tidy_answer(text):
     brackets when none does, so a link never opens the wrong county."""
     def fix(m):
         name, code = m.group(1), m.group(2)
+        st = re.search(r",\s*([A-Za-z]{2})\s*$", name)   # a two-letter state at the end, when the label gives one
+        base = re.sub(r"\s*\(.*$|,.*$", "", name)          # the label without "(independent city)" and without ", MS" or ", Mississippi"
+        base = re.sub(r"\s+(county|parish|borough|census area|municipality|city and borough)\s*$", "", base.strip(), flags=re.I).strip()
         co = q("SELECT name, state FROM counties WHERE fips = ?", [code]) if re.fullmatch(r"\d{5}", code) else []
-        said = re.sub(r"\s+", " ", name).strip().lower()
-        if co and said.startswith(co[0]["name"].lower()) and (", " not in said or said.endswith(", " + (co[0]["state"] or "").lower())): return f"[{name}](county:{code})"
-        st = re.search(r",\s*([A-Za-z]{2})\s*$", name)
-        base = re.sub(r"\s+(county|parish|borough|census area|municipality|city and borough)\b.*$|,.*$", "", name, flags=re.I).strip()
+        # the code is right when the county it names has exactly the label's name (not merely a name the label starts with) and, where the label gives a state code, that state
+        if co and base.lower() == co[0]["name"].lower() and (st is None or st.group(1).upper() == (co[0]["state"] or "").upper()): return f"[{name}](county:{code})"
         hit = q("SELECT fips FROM counties WHERE lower(name) = lower(?) AND (? IS NULL OR state = upper(?))", [base, st and st.group(1), st and st.group(1)]) if base else []
         return f"[{name}](county:{hit[0]['fips']})" if len(hit) == 1 else name
     return re.sub(r"\[([^\]\n]+)\]\(\s*county:\s*([^)\s]*)\s*\)", fix, text or "")
@@ -665,7 +666,7 @@ def answer(question, history=()):
                 cause, detail = "error", out["error"]; break
             if out["finish"] == "cut" and (final or not calls or any(call_args(c["args"])[1] for c in calls)):
                 cause, partial = "cut", said; break
-            if not calls and said and not steps and unbacked(said, known):
+            if not calls and said and not any(st == "ok" for _, st, _ in looked) and unbacked(said, known):   # no lookup that ran and gave a result: a failed one backs nothing
                 # Figures with no lookup behind them, found neither in the instructions' own list nor in this conversation's earlier answers, are from the model's memory
                 # and can be wrong. Once per question it is sent back to look them up; if it then gives such figures again, still without a lookup, they are not shown.
                 if not asked_again and not final:
@@ -721,7 +722,11 @@ def answer(question, history=()):
             out = {}; rounds += 1
             yield from _turn(second_try_messages(system, asked, looked), True, out, max_tokens=SECOND_TRY_TOKENS, tools=False, timeout=SECOND_TRY_TIMEOUT)
             said = spoken(out["content"])
-            if said and not out["error"]:
+            if said and not out["error"] and not any(st == "ok" for _, st, _ in looked) and unbacked(said, known):   # the second try is held to the same rule: no lookup, no figures
+                print(f"ask: the second try gave figures without a lookup ({', '.join(unbacked(said, known)[:4])}); they are not shown", flush=True)
+                text, ended, cause = UNBACKED, "unbacked", "figures given without a lookup"
+                yield {"t": "reset"}; yield {"t": "text", "d": text}
+            elif said and not out["error"]:
                 text, ended = tidy_answer(said), "second_try"
                 if text != out["content"].strip() or out.get("repeated"): yield {"t": "reset"}; yield {"t": "text", "d": text}
                 if out["finish"] in ("length", "cut"):
