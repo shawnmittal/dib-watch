@@ -14,7 +14,7 @@
 <rect x="24" y="204" width="236" height="68" rx="8" fill="#101823" stroke="#ff5a52" stroke-width="1.5"/>
 <text x="38" y="227" font-size="14" fill="#e4ebf3" font-weight="600" text-anchor="start" >Live feeds</text>
 <text x="38" y="247" font-size="12" fill="#8a9bb0" font-weight="400" text-anchor="start" >Weather Service: warnings, 5 min</text>
-<text x="38" y="264" font-size="12" fill="#8a9bb0" font-weight="400" text-anchor="start" >USGS, NOAA: volcanoes, 15 min</text>
+<text x="38" y="264" font-size="12" fill="#8a9bb0" font-weight="400" text-anchor="start" >USGS, NOAA: quakes, tsunami, ash</text>
 <rect x="24" y="296" width="236" height="68" rx="8" fill="#101823" stroke="#b99cff" stroke-width="1.5"/>
 <text x="38" y="319" font-size="14" fill="#e4ebf3" font-weight="600" text-anchor="start" >GDELT Project</text>
 <text x="38" y="339" font-size="12" fill="#8a9bb0" font-weight="400" text-anchor="start" >news headlines, every 15 minutes</text>

@@ -26,7 +26,7 @@ for x, w, s in ((C1, W1, "PUBLIC DATA"), (C2, W2, "PYTHON (FASTAPI APP + SEED JO
     t(x, 34, s, 11, MUTED, 600, extra='letter-spacing="1.2"')
 # column 1: sources
 box(C1, 52, W1, 120, "Seeded once", ["USAspending: contracts, subawards", "Data Commons: workforce, income", "OpenFEMA: disaster declarations", "us-atlas, Census: shapes, towns"])
-box(C1, 204, W1, 68, "Live feeds", ["Weather Service: warnings, 5 min", "USGS, NOAA: volcanoes, 15 min"], stroke=ALERT)
+box(C1, 204, W1, 68, "Live feeds", ["Weather Service: warnings, 5 min", "USGS, NOAA: quakes, tsunami, ash"], stroke=ALERT)
 box(C1, 296, W1, 68, "GDELT Project", ["news headlines, every 15 minutes"], stroke=NEWS)
 box(C1, 512, W1, 68, "Data Commons MCP server", ["any other statistic about a place"])
 # column 2: modules
