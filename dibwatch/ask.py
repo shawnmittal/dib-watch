@@ -220,8 +220,8 @@ def situations(sector=None):
                             "alerts": [{"event": a["event"], "kind": a["kind"], "level": a["level"], "since": a["began"], "replay": a["is_replay"]} for a in s["alerts"]],
                             "sites": [x["text"] or x["name"] for x in s["sites"][:5]]} for s in rows[:12]],
             "situation_count": len(rows), "view": "all Defense contracts" if scope == "all" else "the five sectors",
-            "note": SIT.RULE + " reading is one of: linked (one event seen by two sources), may_follow (a news signal that may be a consequence of the hazard; unconfirmed), separate, independent. "
-                    "An empty list means no county is under two kinds of alert now; the single alerts are in weather_warnings and news_signals."}, ["DIB-Watch alerts, fused by county"]
+            "note": SIT.RULE + " reading is one of: linked (one event seen by two sources), may_follow (a news signal that may be a consequence of the hazard; unconfirmed), separate, independent, one_source (weather warnings for different hazards and nothing else). "
+                    "An empty list means no county is under two kinds of alert, or two weather hazards, now; the single alerts are in weather_warnings and news_signals."}, ["DIB-Watch alerts, fused by county"]
 
 def news_signals():
     out = []
@@ -366,7 +366,7 @@ TOOLS = [
      P(sector=dict(SECTOR_P, description="Optional: count only this sector's spend, or all for every Defense contract")), "Checking warnings"),
     (alert_changes, "What changed in the alerts lately: every alert opened, back after ending, raised or lowered in level, closed or acknowledged in the last days, newest first. Use it for questions like what is new since yesterday or what ended today.",
      P(days={"type": "integer", "description": "How many days back, 1 to 30; default 2"}), "Reading alert changes"),
-    (situations, "Counties where two or more KINDS of alert stand at once (a weather warning beside a news signal, an earthquake beside a tsunami message), each with what stands there, the dollars and sites held there, and whether the signals belong together. Use it for questions like where do signals pile up, what needs attention first, or is the news about a county explained by a warning there.",
+    (situations, "Counties where two or more KINDS of alert stand at once (a weather warning beside a news signal, an earthquake beside a tsunami message, or weather warnings for two different hazards such as flood and fire), each with what stands there, the dollars and sites held there, and whether the signals belong together. Use it for questions like where do signals pile up, what needs attention first, or is the news about a county explained by a warning there.",
      P(sector=SECTOR_P), "Reading what stands together"),
     (news_signals, "Unverified news signals open now: headlines that name a tracked supplier and report a disruption (explosion, fire, strike, layoffs, closure, cyberattack), or a burst of incident headlines located in one monitored county. Each has the top headline with its link, the counties and the spend involved.",
      P(), "Checking news signals"),
@@ -399,7 +399,7 @@ What the system holds:
 - Earthquakes (USGS, with the PAGER impact level and the ShakeMap area of strong shaking) and tsunami messages (the two US warning centers), tied to counties. Yellow and higher raise an alert of kind earthquake or tsunami; they come back from the warnings tool with the weather warnings.
 - Tropical cyclone forecasts (National Hurricane Center): the cone, track and wind radii of each advisory, tied to counties, with the forecast time and wind of closest approach. A county inside the forecast within 72 hours raises an alert of kind cyclone.
 - News signals: headlines collected by the GDELT Project that name a supplier tracked in the five sectors or cluster in one of their counties, sorted by a language model. They are unverified. When you report one, call it an unverified news signal and give its top headline as a link.
-- Situations: the counties where alerts of two or more kinds stand at once, with a sentence on whether they belong together, built by rule. The situations tool returns them.
+- Situations: the counties where alerts of two or more kinds (or weather warnings for two different hazards) stand at once, with a sentence on whether they belong together, built by rule. The situations tool returns them.
 - Data Commons for any other public statistic about a place.
 
 Rules:

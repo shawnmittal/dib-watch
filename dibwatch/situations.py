@@ -7,9 +7,12 @@ Everything here is worked out by rule from what the feeds stored; no model is ca
 changes or ends an alert.
 
 WHICH COUNTIES GET ONE (the rule that keeps the list short)
-    Two or more KINDS of alert are open over the same county, in the view being looked at. Two weather warnings over
-    one county are one kind and make no card: the alert list already shows them. A kind is the alert's own kind
-    (weather, volcano, earthquake, tsunami, news); any kind a later feed adds counts without a change here.
+    Two or more KINDS of alert are open over the same county, in the view being looked at. A kind is the alert's own
+    kind (weather, volcano, earthquake, tsunami, cyclone, news); any kind a later feed adds counts without a change
+    here. Weather warnings are sorted further by hazard (hazard(): flood, winter, wind, fire and so on), and two
+    warnings for DIFFERENT hazards count as two: a flood warning beside a red flag warning makes a card. Two warnings
+    for the same hazard (a winter storm warning and a blizzard warning) make none: the alert list already shows them.
+    Before 0.3.0 was released the rule asked for two feeds, and on most days no county had a card.
     Counties under exactly the same set of alerts share one card, so a storm and a tsunami message over ten coastal
     counties are one situation and not ten.
 
@@ -34,6 +37,8 @@ WHETHER THE SIGNALS BELONG TOGETHER (reading(), the one place the judgement is m
                   one whose coverage began before the hazard did: two things that happen to share a county.
     independent   two official hazards of different kinds with no rule tying them: both stand, neither explains the
                   other, and the county carries both.
+    one_source    two weather warnings for different hazards and nothing else: one source, so they may be one
+                  weather system or two. The card says so and says the county carries both.
     A replay is today's data under a past event, so a card that holds one says so and gives no reading.
 
 The wording is in one place, sentences(). tools/test_situations.py checks the rule, the grouping and the words."""
@@ -47,7 +52,20 @@ CAN_FOLLOW = ("closure", "outage", "fire", "accident")   # news categories (news
 NUMBER = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"]
 MON = ["", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 SITES_LISTED = 8
-RULE = ("A county has a card when two or more kinds of alert are open over it at once (a weather warning, a volcano notice, an earthquake, a tsunami message, an unverified news signal). "
+# Weather warnings by hazard, read from the event's name; the first that matches wins, so "Wind Chill" is winter and
+# not wind. An event no line names is a hazard of its own.
+HAZARDS = (("tropical", ("hurricane", "typhoon", "tropical storm", "storm surge", "extreme wind")), ("tornado and thunderstorm", ("tornado", "thunderstorm")),
+           ("winter", ("winter", "blizzard", "ice storm", "snow", "wind chill", "cold", "freez")), ("flood", ("flood",)), ("fire", ("red flag", "fire")),
+           ("heat", ("heat",)), ("wind", ("wind", "dust")))
+def hazard(a):
+    """What an alert counts as in the rule: its kind, and for a weather warning the hazard its name gives."""
+    if a["kind"] != "weather": return a["kind"]
+    name = (a.get("event") or "").lower()
+    return "weather: " + next((h for h, words in HAZARDS if any(w in name for w in words)), name)
+def weather_hazards(alerts): return sorted({hazard(a)[9:] for a in alerts if a["kind"] == "weather"})
+
+RULE = ("A county has a card when two or more kinds of alert are open over it at once (a weather warning, a volcano notice, an earthquake, a tsunami message, a cyclone forecast, an unverified news signal); "
+        "two weather warnings count as two when they are for different hazards (a flood and a fire, say), and as one when they are for the same. "
         "Counties under the same set of alerts share one card. The sentences are built by rule; no model writes them.")
 
 def order(kind): return ORDER.index(kind) if kind in ORDER else len(ORDER) - 1.5
@@ -62,14 +80,15 @@ def clock(t):
 def usd(v): return A._usd(v)
 def label(c): return f"{c['name']}, {c['state']}" if c.get("name") else str(c["fips"])
 
-def _part(a):
-    """One alert as the first sentence names it."""
+def _part(a, named=True):
+    """One alert as the first sentence names it. On a card of weather warnings only, the kind is not said again."""
     if a["kind"] == "news":
         n = (a.get("news") or {}); count = n.get("n_titles") or n.get("n_articles")
         return f"an unverified news signal ({a['event']}" + (f", {count} headlines" if count else "") + ")"
     word = WORDS.get(a["kind"], (f"a {a['kind']} alert",))[0]
     began = A.when(a.get("began"))   # a warning can be issued for a time that has not come yet
-    return f"{word} ({a['event']}, {a['level']}" + (f", {'from' if began > A._now() else 'since'} {clock(began)}" if began else "") + ")"
+    life = a["level"] + (f", {'from' if began > A._now() else 'since'} {clock(began)}" if began else "")
+    return f"{word} ({a['event']}, {life})" if named else f"{a['event']} ({life})"
 
 def reading(alerts):
     """(agreement, sentence): whether the signals belong together, by the rule at the top of this file."""
@@ -95,12 +114,17 @@ def reading(alerts):
     if len(ok - ({"earthquake", "tsunami"} if pair else set())) >= (1 if pair else 2):   # two official hazards that no rule ties together
         agreement = agreement or "independent"
         out.append("The official hazards are of different kinds and come from different sources: neither explains the other, and the county carries both at once.")
+    wh = weather_hazards(alerts)
+    if len(wh) >= 2:   # one source, different hazards: nothing stored says whether one weather system is behind both
+        agreement = agreement or "one_source"
+        out.append(f"The weather warnings are for different hazards ({join(wh)}) and come from one source: they may be one weather system or two, and the county carries {'both' if len(wh) == 2 else 'all of them'} at once.")
     return agreement, " ".join(out)
 
 def sentences(s):
     """What stands, what is held, and the reading: two or three sentences built by rule."""
     cos = s["counties"]; where = label(cos[0]) if len(cos) == 1 else f"{n_of(len(cos)).lower()} counties ({join([label(c) for c in cos[:3]] + ([f'{len(cos) - 3} more'] if len(cos) > 3 else []))})"
-    out = [f"{n_of(len(s['kinds']))} kinds of signal stand over {where}: {join([_part(a) for a in s['_alerts']])}."]
+    count = f"{n_of(len(s['kinds']))} kinds of signal stand" if len(s["kinds"]) > 1 else f"{n_of(len(s['hazards']))} weather hazards stand"
+    out = [f"{count} over {where}: {join([_part(a, len(s['kinds']) > 1) for a in s['_alerts']])}."]
     what = "all Defense contracts" if s["scope"] == "all" else "Defense contracts in the five sectors"
     held = f"{usd(s['total'])} of {what} ({C.WINDOW_LABEL}) " + ("is" if len(cos) == 1 else "are") + " performed there"
     drawn = s["areas"]; inside = [x for x in s["sites"] if x["inside"]]; both = [x for x in s["sites"] if x["inside_all"]]
@@ -127,7 +151,7 @@ def current(scope="focus", alerts=None):
     spend = None
     groups = {}
     for fips, al in over.items():
-        if len({a["kind"] for a in al}) < 2: continue
+        if len({hazard(a) for a in al}) < 2: continue
         groups.setdefault(frozenset(a["alert_id"] for a in al), []).append(fips)
     out = []
     for ids, fips_list in groups.items():
@@ -154,7 +178,7 @@ def current(scope="focus", alerts=None):
         official = [a for a in al if a["kind"] != "news"]
         level = max((a["level"] for a in official), key=A.rank, default=None)
         agreement, text = reading(al)
-        s = {"id": "situation:" + "+".join(sorted(fips_list)), "scope": scope, "counties": cos, "fips": [c["fips"] for c in cos], "kinds": sorted({a["kind"] for a in al}, key=order),
+        s = {"id": "situation:" + "+".join(sorted(fips_list)), "scope": scope, "counties": cos, "fips": [c["fips"] for c in cos], "kinds": sorted({a["kind"] for a in al}, key=order), "hazards": weather_hazards(al),
              "level": level, "standing": level == "red" and not any(a["is_replay"] for a in al), "total": sum(c["total"] or 0 for c in cos),
              "alerts": [{"alert_id": a["alert_id"], "kind": a["kind"], "event": a["event"], "level": a["level"], "began": a.get("began"), "is_replay": bool(a["is_replay"]), "status": a["status"], "new_for_you": bool(a.get("new_for_you"))} for a in al],
              "sites": site_rows[:SITES_LISTED], "site_count": len(site_rows), "areas": drawn, "agreement": agreement, "reading": text,

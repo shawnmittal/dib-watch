@@ -38,9 +38,9 @@ def cards(scope="focus"): return S.current(scope, A.mark(A.current(scope)))
 
 # ---- one kind is not a situation, however many alerts ----
 A.store(rec("nws:A", "weather", "Winter Storm Warning", "orange", "2026-12-20T06:00:00Z", ["02020", "02122"], box(-150.2, 61.0, -149.7, 61.3)))
-A.store(rec("nws:B", "weather", "High Wind Warning", "orange", "2026-12-20T08:00:00Z", ["02020"]))
+A.store(rec("nws:B", "weather", "Blizzard Warning", "orange", "2026-12-20T08:00:00Z", ["02020"]))
 A.store(rec("nws:C", "weather", "Flood Warning", "orange", "2026-12-20T08:00:00Z", ["06037"]))
-check("two weather warnings over one county are one kind: no card", cards(), [])
+check("two weather warnings for the same hazard over one county: no card", cards(), [])
 
 # ---- a second kind over two of the counties: one card for the counties under the same alerts, another for the county with one more ----
 A.store(rec("volcanoes:usgs:1", "volcano", "Mount Spurr at WATCH / ORANGE", "orange", "2026-12-19T00:00:00Z", ["02020", "02122"], None, {"origin_name": "Mount Spurr"}, lon=-152.25, lat=61.3))
@@ -51,7 +51,7 @@ a = c[0]
 check("level is the highest official level; dollars are the county's in the view", (a["level"], a["standing"], a["total"], a["agreement"]), ("orange", False, 2.0e9, "independent"))
 check("sites: the town inside the drawn area first, the other after it", [(x["name"], x["inside"], x["inside_all"]) for x in a["sites"]], [("Anchorage", True, False), ("Eagle River", False, False)])
 check("the sentences, word for word", a["sentences"], [
-    "Two kinds of signal stand over Anchorage, AK: a volcano notice (Mount Spurr at WATCH / ORANGE, orange, since 19 Dec 00:00Z), a weather warning (Winter Storm Warning, orange, since 20 Dec 06:00Z) and a weather warning (High Wind Warning, orange, since 20 Dec 08:00Z).",
+    "Two kinds of signal stand over Anchorage, AK: a volcano notice (Mount Spurr at WATCH / ORANGE, orange, since 19 Dec 00:00Z), a weather warning (Winter Storm Warning, orange, since 20 Dec 06:00Z) and a weather warning (Blizzard Warning, orange, since 20 Dec 08:00Z).",
     f"$2.00B of Defense contracts in the five sectors ({C.WINDOW_LABEL}) is performed there, and 1 second-tier site of those listed lies inside a drawn area (Anchorage).",
     "The official hazards are of different kinds and come from different sources: neither explains the other, and the county carries both at once."])
 check("the all-contracts view counts the county's whole figure", [s["total"] for s in cards("all")], [5.0e9, 4.0e8])
@@ -114,6 +114,20 @@ check("a card that holds a replay gives no reading and is never standing", (a["i
 text = S.text(a)
 check("the brief's text: title, the alerts with the replay marked, the county and its dollars, the rule", (text.startswith("# What stands over Hickman, TN\n\nTwo kinds of signal stand over Hickman, TN:"), "- Hurricane Warning (weather, red, REPLAY, since 28 Oct 14:00Z)" in text, "- Hickman, TN (47081): $300.0M" in text, S.RULE in text), (True,) * 4)
 check("a situation is plain data: it can be sent as JSON", bool(json.dumps(cards())), True)
+
+# ---- weather warnings for different hazards count as two (the loosened rule) ----
+check("the hazard is read from the warning's name; the first line that matches wins; an unknown name is its own hazard",
+      [S.hazard({"kind": "weather", "event": e}) for e in ("Flash Flood Warning", "Wind Chill Warning", "High Wind Warning", "Red Flag Warning", "Storm Surge Warning", "Severe Thunderstorm Warning", "Avalanche Warning")] + [S.hazard({"kind": "volcano", "event": "x"})],
+      ["weather: flood", "weather: winter", "weather: wind", "weather: fire", "weather: tropical", "weather: tornado and thunderstorm", "weather: avalanche warning", "volcano"])
+db.w("DELETE FROM alert_counties"); db.w("DELETE FROM alerts")
+A.store(rec("nws:K1", "weather", "Flood Warning", "orange", "2026-12-20T03:00:00Z", ["06037"]))
+A.store(rec("nws:K2", "weather", "Flash Flood Warning", "red", "2026-12-20T04:00:00Z", ["06037"]))
+check("a flood warning and a flash flood warning are one hazard: no card", cards(), [])
+A.store(rec("nws:K3", "weather", "High Wind Warning", "orange", "2026-12-20T05:00:00Z", ["06037"]))
+check("a wind warning beside them makes a card of one kind and two hazards, read as one source",
+      [(s["fips"], s["kinds"], s["hazards"], s["level"], s["agreement"], s["sentences"][0], s["reading"]) for s in cards()],
+      [(["06037"], ["weather"], ["flood", "wind"], "red", "one_source", "Two weather hazards stand over Los Angeles, CA: Flash Flood Warning (red, since 20 Dec 04:00Z), Flood Warning (orange, since 20 Dec 03:00Z) and High Wind Warning (orange, since 20 Dec 05:00Z).",
+        "The weather warnings are for different hazards (flood and wind) and come from one source: they may be one weather system or two, and the county carries both at once.")])
 
 print(f"situations: all {n_checks} checks passed" if not fails else f"situations: {len(fails)} of {n_checks} checks failed")
 sys.exit(1 if fails else 0)

@@ -352,8 +352,9 @@ function newsCard(a, opt = {}) {
     ${opt.compact ? "" : `<div class="act">${ackPart(a)}${briefBtn(a)}</div>`}</div>`;
 }
 const card = (a, opt) => a.kind === "news" ? newsCard(a, opt) : hazardCard(a, opt);
-/* A situation: the counties where two or more kinds of alert stand at once, with the server's own sentences (built by rule, no model). */
-const AGREE = { linked: "ONE EVENT", may_follow: "MAY BE LINKED", separate: "SEPARATE", independent: "INDEPENDENT" };
+/* A situation: the counties where two or more kinds of alert (or weather warnings for two hazards) stand at once, with the server's own sentences (built by rule, no model). */
+const SITS_OPEN = 3;   // situation cards shown before the rest are folded away; the server sends them most pressing first
+const AGREE = { linked: "ONE EVENT", may_follow: "MAY BE LINKED", separate: "SEPARATE", independent: "INDEPENDENT", one_source: "ONE SOURCE" };
 function situationCard(s) {
   const cos = s.counties, title = cos.length === 1 ? `${cos[0].name}, ${cos[0].state}` : `${cos.length} counties`;
   return `<div class="alert sit lv-${esc(s.level || "none")} ${s.is_replay ? "is-replay" : ""} ${s.new_for_you ? "isnew" : ""}">
@@ -367,7 +368,7 @@ function renderAlerts() {
   const n = ongoingDays(), nd = S.news || {}, where = isAll() ? "counties with Defense work" : "monitored counties";
   const order = (x, y) => (y.is_replay - x.is_replay) || ((y.new_for_you ? 1 : 0) - (x.new_for_you ? 1 : 0)) || ((RANK[y.level] || 0) - (RANK[x.level] || 0)) || ((y.dollars_at_risk || 0) - (x.dollars_at_risk || 0));
   const fresh = S.alerts.filter((a) => !a.ongoing).sort(order), ongoing = S.alerts.filter((a) => a.ongoing).sort(order), nNew = fresh.filter((a) => a.new_for_you).length;
-  const acked = S.alerts.filter((a) => a.status === "ACK").length, keep = { about: $("#alertSummary details")?.open, og: $("#ongoing")?.open, ch: $("#changes")?.open };
+  const acked = S.alerts.filter((a) => a.status === "ACK").length, keep = { about: $("#alertSummary details")?.open, og: $("#ongoing")?.open, ms: $("#moreSits")?.open, ch: $("#changes")?.open };
   $("#alertTitle").textContent = isAll() ? "Alerts over counties with Defense work" : "Alerts over monitored counties";
   $("#alertSummary").innerHTML = `<b>${fresh.length}</b> new or changed, <b>${ongoing.length}</b> ongoing. ${nNew ? `<b>${nNew}</b> changed since you last marked this list as seen` : "Nothing has changed since you last marked this list as seen"}${S.info.seen_at ? ` (${utc(S.info.seen_at)})` : ` (never; the last ${daysText(n)} counts as new)`}.
     <button id="seenBtn" class="link" type="button"${nNew ? "" : " disabled"}>Mark all as seen</button>
@@ -376,7 +377,7 @@ function renderAlerts() {
   const lv = (l) => l ? `<span class="tag lv ${esc(l)}">${esc(String(l).toUpperCase())}</span>` : "";
   const changes = S.history.map((h) => `<li><span class="num">${utc(h.changed_at)}</span><span><span class="tag ch ${esc(h.change)}">${esc(String(h.change).toUpperCase())}</span>${h.from_level ? `${lv(h.from_level)}<span aria-hidden="true">&rarr; </span>` : ""}${lv(h.level)}${esc(h.event || h.alert_id)}${h.status === "ENDED" && h.change !== "closed" ? " <em>(since closed)</em>" : ""}${h.found_running ? ` <em>(already running when first seen, ${utc(h.recorded_at)})</em>` : ""}</span></li>`).join("");
   const sits = S.situations || [];
-  $("#alerts").innerHTML = (sits.length ? `<div class="sechead sub"><h2>What stands together</h2><span class="fine" title="${esc(sits[0].rule)}">counties under two or more kinds of alert</span></div>${sits.map(situationCard).join("")}` : "")
+  $("#alerts").innerHTML = (sits.length ? `<div class="sechead sub"><h2>What stands together</h2><span class="fine" title="${esc(sits[0].rule)}">counties under two or more kinds of alert, or two weather hazards</span></div>${sits.slice(0, SITS_OPEN).map(situationCard).join("")}${sits.length > SITS_OPEN ? `<details id="moreSits"${keep.ms ? " open" : ""}><summary>More counties with signals together <b class="badge">${sits.length - SITS_OPEN}</b></summary>${sits.slice(SITS_OPEN).map(situationCard).join("")}</details>` : ""}` : "")
     + `<div class="sechead sub"><h2>New or changed</h2><span class="fine">last ${daysText(n)}, or since you last looked</span></div>`
     + (fresh.map((a) => card(a)).join("") || `<div class="empty">Nothing new or changed over ${where}.${!S.alerts.length && can("analyst") ? " Use <b>Replay real event</b> to run a past storm through the same pipeline." : ""}</div>`)
     + `<details id="ongoing"${keep.og ? " open" : ""}><summary>Ongoing conditions <b class="badge">${ongoing.length}</b></summary>

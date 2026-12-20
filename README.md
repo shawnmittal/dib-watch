@@ -14,10 +14,10 @@ and also runs on a single machine.
 
 ## Screenshots
 
-![The All DIB view: a county map of the United States shaded by risk index with warned counties outlined in orange and small squares for second-tier sites, a ranking of counties on the left, and on the right a list of alerts marked new, each with its level, dollar figure and the sites in its counties](docs/screenshots/overview.jpg)
+![The All DIB view: a county map of the United States shaded by risk index with warned counties outlined in orange and small squares for second-tier sites, the counties with a signal now listed on the left, and on the right the cards for counties where signals stand together, each with its level, dollar figure and a sentence on whether the signals belong together](docs/screenshots/overview.jpg)
 
-The All DIB view: every Defense prime contract by county, with what is new or changed among today's warnings and news
-signals listed on the right and the second-tier sites they touch marked on the map.
+The All DIB view: every Defense prime contract by county, with the counties under a signal now on the left, the
+counties where signals stand together on the right, and the second-tier sites they touch marked on the map.
 
 | | |
 | --- | --- |
@@ -113,7 +113,8 @@ database.
   since you last pressed "Mark all as seen"; the rest is folded away as ongoing conditions. A new install does not
   present warnings that were already days old as news. See "Alerts by change" below.
 - **What stands together:** where two or more kinds of alert are open over the same county (a weather warning beside
-  a news signal, an earthquake beside a tsunami message, a cyclone forecast beside a warning), the alert column opens with one card for it: what stands
+  a news signal, an earthquake beside a tsunami message, a cyclone forecast beside a warning, or weather warnings
+  for two different hazards), the alert column opens with one card for it: what stands
   there, the dollars and second-tier sites held there, and whether the signals belong together. The sentences are
   built by rule from what the feeds stored; no model writes them. See "Situations" below.
 - **The feed pipeline:** every source is a feed with one record for every run of it: when it started and ended, how
@@ -201,16 +202,16 @@ the command line.
 The image is built on Red Hat's Universal Base Image 10 (Python 3.12). It runs as user 10001 with a read-only root
 file system; everything it writes goes to one volume at `/data`.
 
-Each release is published as `ghcr.io/shawnmittal/dib-watch:<version>` (the manifests use `0.2.5`). To build your own:
+Each release is published as `ghcr.io/shawnmittal/dib-watch:<version>` (the manifests use `0.3.0`). To build your own:
 
-    docker build -t registry.example.com/dib-watch:0.2.5 .       # podman works the same
-    docker push registry.example.com/dib-watch:0.2.5
+    docker build -t registry.example.com/dib-watch:0.3.0 .       # podman works the same
+    docker push registry.example.com/dib-watch:0.3.0
 
 To try it on one machine without Kubernetes:
 
     docker run --rm -p 127.0.0.1:8600:8600 -v dibwatch:/data --read-only --tmpfs /tmp --cap-drop ALL \
       -e DC_API_KEY=<key> -e DIB_ADMIN_USER=admin -e DIB_ADMIN_PASSWORD='<12 characters or more, one-time>' \
-      --entrypoint sh registry.example.com/dib-watch:0.2.5 \
+      --entrypoint sh registry.example.com/dib-watch:0.3.0 \
       -c 'python -m dibwatch.seed --if-empty && exec python -m uvicorn dibwatch.app:app --host 0.0.0.0 --port 8600'
 
 For a cluster, the manifests are in `deploy/k8s/`:
@@ -274,7 +275,7 @@ way. To run them yourself:
 
     trivy fs --scanners vuln,secret --file-patterns 'pip:requirements\.lock' .
     trivy config --ignorefile .trivyignore .
-    trivy image --scanners vuln,secret,misconfig registry.example.com/dib-watch:0.2.5
+    trivy image --scanners vuln,secret,misconfig registry.example.com/dib-watch:0.3.0
 
 At the last run (Trivy 0.77.0, 2026-12-20) all three were clean: no known vulnerability in the base image or in the 15
 pinned Python packages, no secret, and no misconfiguration in the Dockerfile or the manifests. One check is switched
@@ -485,18 +486,27 @@ An alert is one rule's reading of one feed. A situation is every open alert over
 (`dibwatch/situations.py`, `GET /api/situations`).
 
 - **Which counties get a card:** two or more kinds of alert are open over the county in the view being looked at.
-  Two weather warnings are one kind and make no card. Counties under exactly the same set of alerts share one card.
+  Weather warnings are sorted further by hazard, read from the warning's name (tropical, tornado and thunderstorm,
+  winter, flood, fire, heat, wind; any other name is a hazard of its own). Two warnings for different hazards count
+  as two, so a flood warning beside a red flag warning makes a card; a winter storm warning beside a blizzard
+  warning makes none. Counties under exactly the same set of alerts share one card.
 - **What it says:** a first sentence naming each alert with its level and start; a second with the county's dollars
   and the second-tier sites inside the drawn areas (a site inside every drawn area is named first); a third with
   the reading.
-- **The reading** is one of four words, each by a stated rule. `linked`: an earthquake and a tsunami message are one
+- **The reading** is one of five words, each by a stated rule. `linked`: an earthquake and a tsunami message are one
   event seen by two sources, and a cyclone forecast beside a weather warning is most likely one storm. `may_follow`: a news signal sorted as a closure, an outage, a fire or an accident,
   whose coverage began after the hazard did, may be its consequence; the card says nothing confirms it. `separate`:
   any other news signal, or one whose coverage began first. `independent`: two official hazards of different kinds.
+  `one_source`: weather warnings for different hazards and nothing else; they may be one weather system or two, and
+  the card says so.
   A card that holds a replay gives no reading.
 - The card's Brief gives the same as plain text, and the question bar has a lookup for it.
+- The dashboard shows the first three cards (highest level first, then the number of kinds, then dollars) and folds
+  the rest under "More counties with signals together".
 
-The rule is a starting point: on most days no county is under two kinds of alert and the section is not shown.
+The rule first asked for two feeds, and on most days no county had a card. Counting weather hazards apart shows
+cards on an ordinary day at the cost of some that are one storm seen twice (a winter storm warning beside a high
+wind warning); the `one_source` reading says that plainly.
 `tools/test_situations.py` checks the rule, the grouping and the sentences word for word on made-up alerts; no real
 pair of alerts of different kinds was open while this was built, so it has been seen live only with one made-up
 news signal placed beside a real weather warning.

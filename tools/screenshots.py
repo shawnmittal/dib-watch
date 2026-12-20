@@ -22,7 +22,8 @@ with sync_playwright() as p:
     pg.click("#askHide")
     # a past hurricane replayed over the shipbuilding counties, then the hardest-hit county
     pg.click("#sectors button[data-id=ships]"); pg.wait_for_timeout(1500)
-    pg.select_option("#replaySel", "zeta-2020"); pg.click("#replayBtn"); pg.wait_for_selector("#alerts .is-replay", timeout=30000); pg.wait_for_timeout(2500); quiet(); shot("replay")
+    pg.select_option("#replaySel", "zeta-2020"); pg.click("#replayBtn"); pg.wait_for_selector("#alerts .is-replay", timeout=30000); pg.wait_for_timeout(2500)
+    pg.evaluate("document.querySelector('#alerts .alert.is-replay:not(.sit)').scrollIntoView({block: 'start'})"); pg.wait_for_timeout(300); quiet(); shot("replay")   # past any situation cards, to the replayed warnings
     pg.click("#alerts .is-replay a[data-f]"); pg.wait_for_timeout(5000); quiet(); shot("county")
     pg.click("#drawer .close"); pg.click("#replayClear"); pg.wait_for_timeout(1200)
     # the news replay: the local model sorts the headlines, so wait for the card
