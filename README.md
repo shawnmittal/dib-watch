@@ -92,6 +92,14 @@ database.
   counties. Every raw response is saved under `data/captures/`.
 - **Volcano notices:** USGS alert levels for US volcanoes and the Washington centre's volcanic ash advisories, read
   every 15 minutes and tied to counties. Orange and red raise an alert; yellow is shown on the county's panel.
+- **Earthquakes:** USGS earthquakes of magnitude 4.5 or more in or near the United States, read every 5 minutes, with
+  the PAGER impact level. An earthquake is tied to the county its epicentre is in and, once USGS publishes a
+  ShakeMap, to every county the area of strong shaking (intensity VI or more) meets; until then to counties within
+  a distance that grows with magnitude. Yellow and higher raise an alert, and sites are listed by whether they lie
+  inside the area of strong shaking.
+- **Tsunami messages:** warnings, advisories and watches of the two US tsunami warning centers, read every 2
+  minutes and tied to counties through the Weather Service forecast zones each message names. A warning is red, an
+  advisory orange, a watch yellow; each raises an alert. The whole county is tied though only its shore is warned.
 - **Alerts by change:** the alert column lists what is new or changed, not every condition that holds. Each alert
   keeps when it began, when this system first saw it and when it last changed (opened, back after ending, level
   raised or lowered), and every change is kept as history. "New or changed" holds what changed in the last day or
@@ -239,7 +247,7 @@ Settings the container reads, beyond the model settings above:
 | `DIB_ASK_PER_HOUR` | Questions per account per hour | 60 |
 | `DIB_ONGOING_DAYS`, `DIB_LATE_DAYS` | Days after its last change that an alert becomes an ongoing condition; days after its start that a newly seen alert counts as already running | 1, 1 |
 | `DIB_ENV_FILE` | A settings file to read in place of `.env` in the code folder. It is read before any setting is worked out, however the code is started; a variable already in the environment wins | `.env` |
-| `DIB_POLLERS` | `none` turns every live feed off (a test server); a list of names (`nws,news,volcanoes`) keeps only those | all on |
+| `DIB_POLLERS` | `none` turns every live feed off (a test server); a list of names (`nws,news,volcanoes,earthquakes,tsunami`) keeps only those | all on |
 | `FORWARDED_ALLOW_IPS` | Proxies whose forwarded address and scheme are believed: addresses or ranges, never `*`. uvicorn reads it before the app loads, so it must be in the process's own environment, not only in `.env` | `127.0.0.1` |
 | `DIB_HSTS` | `1` makes the app send `Strict-Transport-Security`. Usually the TLS proxy sends it; the rule covers every port on the host name, so turn it on only when everything on that name is HTTPS | off |
 
@@ -273,9 +281,27 @@ time to time, because a clean image picks up advisories as they are published.
 | Census Bureau Gazetteer | Positions of towns and ZIP code areas | `www2.census.gov/geo/docs/maps-data/data/gazetteer/` |
 | USGS Volcano Hazards Program | Alert levels of US volcanoes | `volcanoes.usgs.gov/vsc/api/volcanoApi/elevated` |
 | Washington Volcanic Ash Advisory Center (NOAA) | Ash advisories with their ash polygons | `tgftp.nws.noaa.gov/data/raw/fv/` |
+| USGS Earthquake Hazards Program | Earthquakes, PAGER impact level, ShakeMap contours | `earthquake.usgs.gov/earthquakes/feed/v1.0/` |
+| US tsunami warning centers (NOAA) | Tsunami messages as CAP documents | `www.tsunami.gov/events/xml/PAAQAtom.xml`, `PHEBAtom.xml` |
+| National Weather Service | Forecast zones to counties, for tsunami messages | `www.weather.gov/gis/ZoneCounty` |
 | Iowa Environmental Mesonet | Past warnings for replay | `api/1/vtec/county_zone.geojson` |
 | The GDELT Project | News headlines with the places they mention, every 15 minutes | `data.gdeltproject.org/gdeltv2/<time>.gkg.csv.zip` (Global Knowledge Graph 2.1), read from its storage bucket over HTTPS |
 | us-atlas (Census boundaries) | County and state shapes | `us-atlas@3.0.1/counties-10m.json` |
+
+## What a level means
+
+Every alert that comes from an official source has one level on one scale, whatever its kind, and the same level is
+on the list, in the history, in a brief and in the question bar.
+
+| Level | Weather Service | Volcano (USGS, ash) | Earthquake (PAGER) | Tsunami | Raises an alert |
+| --- | --- | --- | --- | --- | --- |
+| red | Extreme | WARNING or RED; ash to FL450 | red | Warning | yes; never folded into the quiet list while open and unacknowledged |
+| orange | Severe | WATCH or ORANGE; ash to FL300 | orange | Advisory | yes |
+| yellow | not read | ADVISORY or YELLOW; any ash | yellow, or magnitude 6.5 with no PAGER level yet | Watch | earthquakes and tsunami messages only; a yellow volcano notice is shown on the county panel |
+| green, none | not read | NORMAL or GREEN | green | Information, cancellation | no |
+
+A news signal has no level: it is not an official notice, and it is marked unverified everywhere it appears. The
+mapping for each feed, with its reasons, is in `docs/feeds.md`.
 
 ## Risk index
 
@@ -423,7 +449,7 @@ news signal placed beside a real weather warning.
   modules that have a seed step of their own (`--list` shows them)
 - `dibwatch/app.py`: API, one poller per feed, feed status, alert stream; `dibwatch/alerts.py`: alert matching and the
   life of an alert, shared by live and replay
-- `dibwatch/feeds/`: one module per feed, found by file name (`nws`, `volcanoes`, and the second tier); the rules for
+- `dibwatch/feeds/`: one module per feed, found by file name (`nws`, `volcanoes`, `earthquakes`, `tsunami`, and the second tier); the rules for
   writing one are in `docs/feeds.md`. `dibwatch/http.py`: the one paced, retrying client they share
 - `dibwatch/situations.py`: one fused picture per county where alerts of different kinds stand at once
 - `dibwatch/sites.py`: points below the county, tied to an event's own area
@@ -436,7 +462,7 @@ news signal placed beside a real weather warning.
 - `tools/auth_test.py`: sign-in and permission test against a running test instance
 - `tools/test_http.py`: what the shared HTTP client will open, on a first request and on a redirect; `tools/test_env.py`: the settings file is read before anything else; `tools/test_pools.py`: a feed or a model that hangs cannot hold up the rest
 - `tools/test_situations.py`: offline check of situations on made-up alerts
-- `tools/test_changes.py`, `tools/test_nws.py`, `tools/test_volcanoes.py`, `tools/test_subawards.py`: offline tests of
+- `tools/test_changes.py`, `tools/test_nws.py`, `tools/test_volcanoes.py`, `tools/test_earthquakes.py`, `tools/test_tsunami.py`, `tools/test_subawards.py`: offline tests of
   the alert life and of each feed's parsing, on saved real samples under `tests/fixtures/`
 - `Dockerfile`, `requirements.lock`: the container image and its exact, hashed dependencies; `deploy/k8s/`: Kubernetes
   manifests; `deploy/dib-watch.service`: systemd unit for one machine; `.github/workflows/image.yml`: build and scan
@@ -475,8 +501,14 @@ estimates, and a news signal is an unverified headline, not a confirmed event.
   the county total.
 - A volcano is tied to the county it stands in and to counties whose centre is within a set distance; an ash cloud to
   counties whose centre is under it. The distances are starting values. The Anchorage ash centre (Alaska) is not read.
-- Tsunami warnings have no feed of their own: the Weather Service feed should carry them by county, but none was in
-  force while this was built, so that path is untested.
+- No US earthquake reached alerting size and no tsunami warning was in force while those feeds were built. An
+  earthquake alert has been tested only on real samples with one field rewritten; a tsunami warning on real past
+  messages of the National center (December 2024, July 2025) and, for the Pacific center, on rewritten samples.
+- A tsunami message is tied to whole counties by forecast zone, so a watch along a coast puts every dollar in those
+  counties under it, inland work included. The same warning can also arrive through the Weather Service feed as a
+  second alert; the two are not merged, and each names the other where the event line matches.
+- An earthquake's distances, and the choice of intensity VI as "strong shaking", are starting values that have not
+  been tested against past earthquakes.
 - An upgrade from 0.2 closes every open weather alert once and opens it again under its event key, so they all show
   as new one time.
 - Accounts are local: there is no single sign-on (OIDC or SAML) and no second factor yet. Put the dashboard behind
