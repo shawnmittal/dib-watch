@@ -42,7 +42,9 @@ def lockdown():
     the settings, so a query written by the model can read tables and nothing else. The seed job never calls this."""
     global LOCKED
     con = connect()
-    con.execute(helpers())
+    text = helpers(); con.execute(text)
+    ENGINE.update(r[0].lower() for r in con.execute("SELECT DISTINCT function_name FROM duckdb_functions()").fetchall())
+    MACROS.update(m.lower() for m in re.findall(r"CREATE\s+(?:OR\s+REPLACE\s+)?MACRO\s+(\w+)", text, re.I))   # the app's own macros may be called by a model-written query
     for stmt in ("SET memory_limit='1GB'", "SET threads=2", "SET max_temp_directory_size='512MB'", "SET enable_external_access=false", "SET lock_configuration=true"): con.execute(stmt)
     LOCKED = True
 
@@ -68,14 +70,46 @@ GROWTH_MB = 500
 
 def calls(sql):
     """The names a statement calls as functions, read with the engine's own tokenizer and not with a pattern, so that
-    nothing written between a name and its bracket (a comment, quotes, a line break) can hide the call. Lower case."""
-    toks = duckdb.tokenize(sql); out = set()
+    nothing written between a name and its bracket (a comment, quotes, a line break) can hide the call. Lower case.
+    Returns (names written as identifiers, names written as keywords). The tokenizer counts in UTF-8 bytes, so the
+    statement is cut as bytes: cut as text, a character of several bytes before a call hid every call after it."""
+    raw = sql.encode("utf-8"); toks = duckdb.tokenize(sql); ids, kws = set(), set()
     for i, (off, kind) in enumerate(toks):
-        if str(kind).rsplit(".", 1)[-1] not in ("identifier", "keyword") or i + 1 >= len(toks): continue
-        if not sql[toks[i + 1][0]:].startswith("("): continue
-        m = re.match(r'"((?:[^"]|"")*)"|([A-Za-z_][\w$]*)', sql[off:])
-        if m: out.add((m.group(1).replace('""', '"') if m.group(1) is not None else m.group(2)).lower())
-    return out
+        k = str(kind).rsplit(".", 1)[-1]
+        if k not in ("identifier", "keyword") or i + 1 >= len(toks): continue
+        if not raw[toks[i + 1][0]:].startswith(b"("): continue
+        m = re.match(r'"((?:[^"]|"")*)"|([A-Za-z_][\w$]*)', raw[off:toks[i + 1][0]].decode("utf-8", "replace"))
+        if m: (ids if k == "identifier" else kws).add((m.group(1).replace('""', '"') if m.group(1) is not None else m.group(2)).lower())
+    return ids, kws
+
+# A list of what is forbidden lost three times in two days to a function nobody had listed: query(), then
+# json_execute_serialized_sql() (SQL from a string again) and enable_logging() (which could stop the server), then a
+# dozen more ways to build a long string. So a model-written query may call only the functions named here and the
+# app's own macros. Everything else is refused by name, and the model is told which name, so it can write the query
+# another way. The patterns and the lists of forbidden names above stay underneath.
+ALLOWED = set("""
+count sum avg min max median mode stddev stddev_samp stddev_pop variance var_samp var_pop quantile quantile_cont quantile_disc
+any_value first last arg_max arg_min max_by min_by bool_and bool_or count_if corr
+row_number rank dense_rank percent_rank cume_dist ntile lag lead first_value last_value nth_value
+round floor ceil ceiling trunc abs sign sqrt power pow exp ln log log10 log2 greatest least mod isnan isfinite
+coalesce nullif ifnull if nvl
+lower upper length len char_length strlen trim ltrim rtrim replace substr substring left right strpos position instr
+contains starts_with ends_with prefix suffix concat concat_ws split_part reverse initcap ascii chr
+regexp_matches regexp_replace regexp_extract regexp_full_match like_escape ilike_escape
+strftime strptime date_trunc datetrunc date_diff datediff date_part datepart date_add date_sub age epoch epoch_ms
+year month day week isoyear weekofyear dayofweek dayofyear quarter hour minute second make_date today now current_date last_day
+to_timestamp to_days to_hours to_minutes to_months to_years
+json_extract json_extract_string json_valid json_array_length json_type json_keys
+typeof try_cast cast hash
+""".split())
+TYPES = set("decimal numeric varchar char bpchar text float double real int integer bigint smallint tinyint hugeint timestamp time date interval boolean".split())   # a type written with its size, DECIMAL(10,2), reads as a name before a bracket
+MACROS = set()   # filled by lockdown() from the helper SQL
+# Some function names are also SQL keywords (aggregate, checkpoint, map, version), and the tokenizer reports them as
+# keywords. Most keywords before a bracket are plain SQL (IN, AS, OVER, FILTER, EXISTS), so a keyword is refused only
+# when the engine has a function of that name and it is neither listed above nor here. ARRAY(SELECT ...) is not a
+# function, but it gathers a whole subquery into one value, so it is refused with them.
+KEYWORDS_OK = set("century decade millennium millisecond microsecond filter row".split())
+ENGINE = set()   # every function the engine has, read by lockdown()
 
 PAGE = os.sysconf("SC_PAGE_SIZE") if hasattr(os, "sysconf") else 4096
 def rss_mb():
@@ -89,9 +123,13 @@ def select(sql, max_rows=100, timeout=6):
     if not LOCKED: raise RuntimeError("Database is not locked down; refusing to run a model-written query.")
     cur = connect().cursor()
     stmts = cur.extract_statements(sql)
-    named = calls(sql)
+    ids, kws = calls(sql); named = ids | kws
     if len(stmts) != 1 or stmts[0].type != duckdb.StatementType.SELECT or INTERNALS.search(sql) or named & set(RUNS_SQL) or any(re.fullmatch(r"pragma\w*|duckdb_\w+|pg_\w+|current_setting", n) for n in named):
         raise ValueError("Only one read-only SELECT statement over the DIB-Watch tables is allowed. Block comments (/* */) are not allowed either.")
+    other = sorted((ids - ALLOWED - TYPES - MACROS) | ((kws & (ENGINE | {"array"})) - ALLOWED - KEYWORDS_OK))
+    if other and not (BUILDERS.search(sql) or named & set(BUILD)):
+        raise ValueError(f"The function{'s' if len(other) > 1 else ''} {', '.join(other[:6])} may not be used here. Use only ordinary SQL functions (sum, count, avg, min, max, round, coalesce, lower, substr, date_trunc, date_diff, strftime, json_extract_string and the like) and this database's own: usd(), pct(), county_label(). "
+                         "A list of columns after a name, as in WITH x(a, b), reads as a function too: name the columns inside the query instead.")
     if BUILDERS.search(sql) or named & set(BUILD):
         raise ValueError("Functions that build long strings or lists (repeat, lpad, rpad, printf, format, string_agg, list, array_agg, range, generate_series) and recursive queries are not allowed. Return plain rows instead.")
     text = re.sub(r";\s*(--[^\n]*\s*)*$", "", stmts[0].query.strip())   # the closing semicolon, and any comment after it
