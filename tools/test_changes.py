@@ -181,5 +181,17 @@ check("after the migration the old condition is ongoing, and the acknowledged on
 at(2028, 3, 1, 0, 0); A.prune()
 check("an alert ended more than the keep time ago is gone, with its history; open ones stay", (row("urn:3"), sorted(r["alert_id"] for r in db.q("SELECT alert_id FROM alerts")), len(hist())), (None, ["replay:x:1", "urn:1", "urn:2"], 0))
 
+# ---- a red condition is never folded away, however long it has stood ----
+at(2028, 3, 2, 0, 0)
+A.ingest_live([wx("nws:KFWD.TO.W.0009:2028", "Tornado Emergency", "Extreme", "2028-03-01T23:00:00Z", "2028-03-09T00:00:00Z"), wx("nws:KFWD.FL.W.0010:2028", "Flood Warning", "Severe", "2028-03-01T23:00:00Z", "2028-03-09T00:00:00Z")], "National Weather Service")
+at(2028, 3, 6, 0, 0)
+a = cur("alice"); red, orange = a["nws:KFWD.TO.W.0009:2028"], a["nws:KFWD.FL.W.0010:2028"]
+check("four days on, both are quiet and neither is new, but only the orange one is ongoing: the red one stands", [(x["quiet"], x["new_for_you"], x["standing"], x["ongoing"]) for x in (red, orange)], [(True, False, True, False), (True, False, False, True)])
+A.ack(red["alert_id"], "alice")
+check("an acknowledged red alert goes to the quiet list like any other", (lambda x: (x["standing"], x["ongoing"]))(cur("alice")[red["alert_id"]]), (False, True))
+b = A.brief(orange["alert_id"])
+check("every brief opens with the same five lines", [l.split(":**")[0] for l in b.splitlines() if l.startswith("- **")], ["- **What", "- **Where", "- **In its path", "- **How old, how sure", "- **What would change this"])
+check("and they say what, where and how much", ("- **What:** Flood Warning, orange (the source says Severe), from National Weather Service." in b, "- **Where:** 1 county: Tarrant, TX." in b, "$50.00B of Defense contracts in the five sectors" in b, "running 97 hours" in b), (True,) * 4)
+
 print(f"changes: {n_checks} checks, FAILED " + ", ".join(fails) if fails else f"changes: all {n_checks} checks passed")
 sys.exit(1 if fails else 0)

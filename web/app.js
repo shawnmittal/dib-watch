@@ -222,7 +222,31 @@ function renderKpis() {
     <div class="kpi ${open.length ? "hot" : ""}"><b class="num">${open.length ? money(sum) : "none"}</b><span>${open.length ? `under ${open.length} open warning${open.length > 1 ? "s" : ""}` : "open warnings"}</span></div>
     ${nw ? `<div class="kpi nw wide"><b class="num">${nw}</b><span>open news signal${nw > 1 ? "s" : ""}, unverified</span></div>` : ""}`;
 }
+/* The left column opens on what is active: the counties under an alert that is new, changed or red, one line each,
+   highest level first. The ranking by risk index is the baseline and is folded below while that list has anything in
+   it; the button brings it back, and the choice holds until the page is loaded again. */
+function renderActive() {
+  const by = new Map();
+  for (const a of S.alerts) {
+    if (a.ongoing || a.status !== "OPEN") continue;
+    for (const c of a.counties) {
+      const r = by.get(c.fips) || { fips: c.fips, name: c.name, state: c.state, total: 0, level: 0, kinds: new Set(), isNew: false };
+      r.total = Math.max(r.total, c.total || 0); r.level = Math.max(r.level, HAZ(a) ? RANK[a.level] || 0 : 0); r.kinds.add(a.kind); r.isNew = r.isNew || !!a.new_for_you; by.set(c.fips, r);
+    }
+  }
+  const rows = [...by.values()].sort((x, y) => (y.kinds.size > 1) - (x.kinds.size > 1) || y.level - x.level || y.total - x.total), shown = rows.slice(0, 10);
+  $("#activeSec").hidden = !rows.length;
+  $("#activeNote").textContent = rows.length > shown.length ? `${shown.length} of ${rows.length}` : "";
+  $("#active").innerHTML = shown.map((r) => `<li tabindex="0" data-f="${esc(r.fips)}" class="${r.fips === S.selected ? "sel" : ""}"><span class="dot lv${r.level}${r.isNew ? " isnew" : ""}" title="${r.level === 4 ? "Red" : r.level === 3 ? "Orange" : "News signal only"}${r.isNew ? ", changed since you last looked" : ""}"></span>
+    <span class="nm">${esc(r.name)}, ${esc(r.state)}</span><span class="kd">${[...r.kinds].map((k) => esc(KIND[k] || String(k).toUpperCase())).join(" + ")}</span><span class="sc num">${money(r.total)}</span></li>`).join("");
+  $("#active").onclick = (e) => { const li = e.target.closest("li"); if (li) openCounty(li.dataset.f, true); };
+  $("#active").onkeydown = (e) => { if (e.key === "Enter") e.target.click(); };
+  const folded = S.rankOpen == null ? rows.length > 0 : !S.rankOpen;
+  $("#rank").hidden = folded; $("#rankFold").textContent = folded ? "show" : "hide"; $("#rankFold").hidden = !rows.length;
+  $("#rankFold").onclick = () => { S.rankOpen = folded; renderActive(); };
+}
 function renderRank() {
+  renderActive();
   $("#byScore").classList.toggle("on", S.rankBy === "score"); $("#byShare").classList.toggle("on", S.rankBy === "share");
   const rows = [...S.rows].sort((a, b) => S.rankBy === "score" ? total(b) - total(a) : b.share - a.share).slice(0, 14);
   $("#rankTitle").textContent = S.rankBy === "score" ? "Highest risk index" : isAll() ? "Largest share of all Defense contracts" : "Largest share of sector";

@@ -29,9 +29,13 @@
   <aside id="left" aria-label="Summary, ranking and weights">
     <div class="sechead colhead"><h2>Summary, ranking and weights</h2><button id="closeL" class="colclose" type="button">Close</button></div>
     <section class="kpis" id="kpis"></section>
+    <section id="activeSec" hidden>
+      <div class="sechead"><h2>Counties with a signal now</h2><span class="fine" id="activeNote"></span></div>
+      <ol id="active"></ol>
+    </section>
     <section>
       <div class="sechead"><h2 id="rankTitle">Counties</h2>
-        <div class="toggle" role="group" aria-label="Rank by"><button id="byScore" class="on">Risk</button><button id="byShare">Share</button></div></div>
+        <div class="toggle" role="group" aria-label="Rank by"><button id="rankFold" type="button" title="The ranking is the baseline: it is folded while counties have a signal, and this brings it back">show</button><button id="byScore" class="on">Risk</button><button id="byShare">Share</button></div></div>
       <ol id="rank"></ol>
     </section>
     <section>

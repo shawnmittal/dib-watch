@@ -21,15 +21,17 @@ with sync_playwright() as p:
     pg.goto(B + "/", wait_until="load"); pg.wait_for_url(B + "/login"); pg.wait_for_timeout(400); pg.screenshot(path=f"{out}/0-login.png")   # no session yet, so the dashboard sends the browser here
     pg.fill("#username", os.environ["DIB_USER"]); pg.fill("#password", os.environ["DIB_PASSWORD"]); pg.click("#signin button"); pg.wait_for_url(B + "/")
     pg.wait_for_timeout(6000)
+    def show_rank(page):   # the ranking is folded while counties have a signal; bring it back before clicking in it
+        if page.evaluate("document.querySelector('#rank').hidden"): page.click("#rankFold"); page.wait_for_timeout(200)
     if "main" in steps: pg.screenshot(path=f"{out}/1-main.png")
     if "all" in steps:   # the All DIB view: every Defense contract, with its own count of warnings
         pg.click("#sectors button[data-id=all]"); pg.wait_for_timeout(2500); pg.screenshot(path=f"{out}/a1-all.png")
-        pg.click("#rank li:first-child"); pg.wait_for_timeout(3500); pg.screenshot(path=f"{out}/a2-all-county.png")
+        show_rank(pg); pg.click("#rank li:first-child"); pg.wait_for_timeout(3500); pg.screenshot(path=f"{out}/a2-all-county.png")
         pg.evaluate("document.querySelector('#drawer').scrollTo(0, 900)"); pg.wait_for_timeout(300); pg.screenshot(path=f"{out}/a3-all-county-lower.png")
         pg.click("#drawer a[data-v=aero]"); pg.wait_for_timeout(3500); pg.screenshot(path=f"{out}/a4-sector-from-county.png")
         pg.click("#drawer .close")
     if "county" in steps:
-        pg.click("#rank li:first-child"); pg.wait_for_timeout(3500); pg.screenshot(path=f"{out}/2-county.png")
+        show_rank(pg); pg.click("#rank li:first-child"); pg.wait_for_timeout(3500); pg.screenshot(path=f"{out}/2-county.png")
         pg.evaluate("document.querySelector('#drawer').scrollTo(0, 700)"); pg.wait_for_timeout(300); pg.screenshot(path=f"{out}/2b-county-lower.png")
         pg.click("#drawer .close")
     checks = {}

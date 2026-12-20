@@ -276,15 +276,18 @@ def mark(alerts, seen_at=None):
 
       new_for_you  the alert is open and changed after seen_at. An account that has never marked the list is treated
                    as having looked config.ALERT_ONGOING_DAYS ago, so a first visit is not a wall of "new".
-      ongoing      it belongs in the quiet list: it is acknowledged, or it is quiet (unchanged for ALERT_ONGOING_DAYS)
-                   and holds no change this account has not seen.
+      standing     it is open, unacknowledged and red. A red condition is never folded into the quiet list, however
+                   long it has stood unchanged: it leaves the main list when it ends, is lowered or is acknowledged.
+      ongoing      it belongs in the quiet list: it is acknowledged, or it is quiet (unchanged for ALERT_ONGOING_DAYS),
+                   holds no change this account has not seen and is not standing.
     Replay alerts are never ongoing: a replay is on screen because someone just started it."""
     now = _now(); floor = now - datetime.timedelta(days=C.ALERT_ONGOING_DAYS)
     seen_at = when(seen_at) or floor
     for a in alerts:
         changed = when(a["changed_at"]) or now
         a["new_for_you"] = not a["is_replay"] and a["status"] == "OPEN" and changed > seen_at
-        a["ongoing"] = not a["is_replay"] and (a["status"] == "ACK" or (a["quiet"] and not a["new_for_you"]))
+        a["standing"] = not a["is_replay"] and a["status"] == "OPEN" and a["level"] == "red"
+        a["ongoing"] = not a["is_replay"] and (a["status"] == "ACK" or (a["quiet"] and not a["new_for_you"] and not a["standing"]))
     return alerts
 
 def history(days=30, limit=200, alert_id=None, scope=None):
@@ -333,14 +336,45 @@ def _sites(a):
     if not near: return []
     return ["", "## Second-tier sites near the event", "", a.get("near_note") or ""] + [f"- {s['text']}" for s in near[:12]] + ([f"- and {len(near) - 12} more"] if len(near) > 12 else [])
 
+# What would change the picture, by kind: the fifth of the five lines. A kind not named here gets the last one.
+WOULD_CHANGE = {"weather": "the Weather Service ending, extending or upgrading the warning. It is read every 5 minutes and each change is recorded.",
+                "volcano": "the source raising or lowering the level, or ash reaching or leaving the counties. It is read every 15 minutes.",
+                "earthquake": "a revised magnitude or impact level, a ShakeMap that redraws the area of strong shaking, or aftershocks. An earthquake stays listed for seven days.",
+                "tsunami": "the warning centre upgrading, downgrading or cancelling the message. A cancellation ends the alert.",
+                "news": "more articles (each extends it), an official source confirming or denying it, or 36 hours with no new article, which clears it.",
+                None: "the source changing or ending its report. Each change is recorded in the alert's history."}
+
+def five_lines(a, scope="focus"):
+    """The five lines every brief opens with, the same for every kind of alert: what, where, what is in its path, how
+    old and how sure, what would change the picture."""
+    cos = a["counties"]; d = a.get("detail") or {}; n = a.get("news") or {}; news = a["kind"] == "news"
+    names = ", ".join(f"{c['name']}, {c['state']}" for c in cos[:3]) + (f" and {len(cos) - 3} more" if len(cos) > 3 else "")
+    what = f"{a['event']}: an unverified news signal ({n.get('n_titles', '?')} headlines, sorted as {n.get('category', 'other')})" if news else \
+           f"{a['event']}, {a['level']}" + (f" (the source says {a['severity']})" if a.get("severity") else "") + f", from {a['source']}"
+    where = (f"{len(cos)} {'county' if len(cos) == 1 else 'counties'}: {names}" if cos else "no tracked county is named in the coverage") + \
+            (". The source drew an area smaller than the counties" if d.get("footprint") == "polygon" else "")
+    money = "all Defense prime contracts" if scope == "all" else "Defense contracts in the five sectors"
+    inside = a.get("near_inside") or 0; near = a.get("near") or []
+    path = (f"{_usd(a['dollars_at_risk'])} of {money} performed in those counties ({C.WINDOW_LABEL})" if cos and a.get("dollars_at_risk") is not None else "no dollars can be tied to it") + \
+           (f"; {inside} second-tier site{'' if inside == 1 else 's'} inside the drawn area ({', '.join(s['name'] for s in near if s['inside'])[:160]})" if inside else
+            f"; {a.get('near_total', len(near))} second-tier sites in those counties, none placed inside a drawn area" if near else "")
+    age = ("a replay of a past event applied to today's data" if a["is_replay"] else
+           (f"running {round(a['hours_running'])} hours" if a.get("hours_running") is not None and a["hours_running"] >= 1 else "under an hour old") +
+           ("; already running when this system first saw it" if a.get("found_running") else ""))
+    sure = "Not verified: news coverage located by an automatic tagger and sorted by a language model" if news else "An official notice, as its source published it"
+    return ["## In five lines", "", f"- **What:** {what}.", f"- **Where:** {where}.", f"- **In its path:** {path}. Dollars are contract obligations, not a damage estimate.",
+            f"- **How old, how sure:** {age}. {sure}.", f"- **What would change this:** {WOULD_CHANGE.get(a['kind'], WOULD_CHANGE[None])}", ""]
+
 def brief(alert_id, scope="focus"):
     a = next((x for x in current(scope) if x["alert_id"] == alert_id), None)
     if not a: return None
     replay = " (REPLAY of a past event)" if a["is_replay"] else ""
-    if a["kind"] == "news": return news_brief(a, replay)
+    if a["kind"] == "news":
+        text = news_brief(a, replay); head, _, rest = text.partition("\n\n")
+        return head + "\n\n" + "\n".join(five_lines(a, scope)) + "\n" + rest
     d = a.get("detail") or {}
     what = "All Defense prime contract obligations" if scope == "all" else "Monitored DoD obligations (five sectors)"
-    lines = [f"# {a['event']}{replay}", "", a["headline"] or "", "",
+    lines = [f"# {a['event']}{replay}", "", a["headline"] or "", ""] + five_lines(a, scope) + ["## Detail", "",
              f"- Source: {a['source']}" + (f" {d['url']}" if str(d.get("url") or "").startswith("https://") else ""),
              f"- Level: {a['level']}" + (f" (the source says {a['severity']})" if a.get("severity") else ""),
              f"- In effect: {a['effective']} to {a['expires']}" if a["is_replay"] else f"- In effect: {in_effect(a)}"]
