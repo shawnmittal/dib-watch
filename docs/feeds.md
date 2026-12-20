@@ -175,6 +175,124 @@ that county's centre is out of reach (Mount Spurr), one found by the nearest sha
 episode are checked in `tools/test_volcanoes.py` on the saved samples with a position, a level or a polygon rewritten; the
 test says which.
 
+### earthquakes: USGS earthquakes, PAGER level and ShakeMap
+
+`dibwatch/feeds/earthquakes.py`, order 230, read every 5 minutes. Earthquakes in or near the United States are kept
+in `earthquake_events` (one row per earthquake, refreshed in place) with the counties each is tied to, and the
+distance, in `earthquake_event_counties`. `earthquakes.in_force()` returns the current rows with their counties.
+
+Publisher: US Geological Survey, Earthquake Hazards Program. Its terms page,
+`https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits`, read on 2026-12-20, says:
+"USGS-authored or produced data and information are considered to be in the U.S. Public Domain" and "When using
+information from USGS information products, publications, or websites, we ask that proper credit be given." No key
+and no account. The feed's own page says of the past-week lists: "Updated every minute."
+
+- `https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_week.geojson`: GeoJSON, every earthquake of
+  magnitude 4.5 or more in the past seven days, worldwide (79 KB on the day). Each entry has the magnitude, place,
+  position, depth, origin time, the PAGER alert level (`alert`), the ShakeMap's highest intensity (`mmi`), the ids
+  the event has had and the list of products it has.
+- `.../summary/significant_week.geojson`: the "significant" earthquakes of the week (3 KB). USGS counts an
+  earthquake as significant by magnitude, felt reports and PAGER level, so this is how one under magnitude 4.5 with a
+  PAGER level of yellow or higher arrives. That reading of "significant" comes from the field's description ("This
+  value is determined on a number of factors, including: magnitude, maximum MMI, felt reports, and estimated impact")
+  and was not tested: no such earthquake was in the list.
+- `https://earthquake.usgs.gov/earthquakes/feed/v1.0/detail/<id>.geojson`: one event's page with all its products
+  (60 to 120 KB). Read only to find the event's preferred ShakeMap, and only for an earthquake that is kept, lists a
+  ShakeMap, and has changed at the source since the page was last read; at most 10 pages a pass, largest first.
+- `https://earthquake.usgs.gov/pdl/products/<ShakeMap id>/contents/download/cont_mmi.json`: that ShakeMap's lines
+  of equal intensity as GeoJSON (1 to 43 KB). Read once per ShakeMap. Its address is taken from the event page and
+  is fetched only when it is on `earthquake.usgs.gov`.
+
+A pass with nothing new is two requests.
+
+Kept. An earthquake (explosions and quarry blasts are counted and left out) whose epicentre is inside a county's
+shape, or within a reach of a county's outline that grows with magnitude: 30 km under magnitude 5.5, 60 km under 6.5,
+150 km under 7.5, 300 km from 7.5. Everything else in the lists is counted as far from any county and not stored.
+An earthquake is current while it is in the lists, which is seven days from its origin time; one USGS deletes or
+revises to under 4.5 stops being current at the next pass, and its row stays.
+
+Level. USGS's PAGER alert level as given: green, yellow, orange, red. PAGER is USGS's estimate of deaths and
+losses; it comes some 20 to 30 minutes after a large earthquake and is revised. An earthquake of magnitude 6.5 or
+more with no PAGER level yet is shown at yellow until PAGER says otherwise, and `level_basis` says so: that is our
+reading, not the source's. Under 6.5 with no PAGER level there is no level.
+
+Counties. Each stored tie says which rule made it in `basis`; `km` is always from the epicentre to the county's
+centre, so for a large county it says how large the county is.
+- The county the epicentre is in, from the county shapes (`feeds/_base.county_at`), or failing that the county whose
+  outline is nearest within 25 km, which is how an epicentre just offshore is placed (the Manhattan Beach
+  earthquake below is 5.1 km off the Los Angeles County outline).
+- With a ShakeMap, every county whose shape meets the area where the ShakeMap estimates intensity VI or more. VI is
+  "strong" shaking, where light damage begins. This is what the source itself gives, and it was checked live (below).
+  The contour file holds lines, not areas, so the area is built with care: a line counts only when it is closed and
+  holds the epicentre or a line of higher intensity, because a closed line can also ring a patch of lower intensity;
+  a line cut by the map's edge is open and is not used. A shape meets the area when a corner of the shape is inside
+  it or a corner of the area is inside the shape; an area that crosses a shape between corners without holding one is
+  missed. When the ShakeMap shows no intensity VI anywhere, only the first rule applies.
+- With no ShakeMap yet, or one whose VI line cannot be used: every county whose centre is within the reach above.
+  This is a guess from magnitude alone and is replaced when the ShakeMap is read.
+- The reach, the 25 km and the choice of intensity VI are starting values and have not been tested against past
+  earthquakes.
+- An earthquake kept and tied to no county (offshore, with strong shaking reaching no county) is stored and counted.
+  One whose place names Guam, the Northern Mariana Islands or American Samoa is counted as unresolved and not
+  stored: the `counties` table has none for them. A place written only as "Mariana Islands region" is not caught by
+  that and counts as far.
+- Without the county shapes file nothing is read: the pass raises and leaves the stored rows as they were.
+
+Alerts. One per earthquake, id `earthquakes:<USGS event id>`, kind `earthquake`, raised at yellow or higher for a
+county in the watch list; green and no level are stored and raise nothing. A change of PAGER level arrives as the
+same alert. USGS can change an event's id when another network's solution becomes the preferred one; the list names
+every id an event has had, and a row keeps the id it was first stored under. `effective` is the origin time and there
+is no `expires`; the alert ends when the earthquake leaves the lists or falls under yellow. `geometry` is the area of
+intensity VI or more when there is one. `detail` carries `origin_name` ("the M 5.0 epicentre"), `url` (the event's
+page), `km` and `basis` per county, `home_county`, `tie_rule` (`shakemap` or `distance`), `reach_km`, `magnitude`,
+`depth_km`, `raw_level`, `level_basis`, `max_intensity`, `felt`, `tsunami_flag`, `current_until` and
+`counties_note`, a sentence saying how the counties are tied.
+
+A failed pass. Either list failing, or answering with something that is not a list, raises and changes nothing. A
+ShakeMap that cannot be read is a part failure: the earthquake keeps the ShakeMap it had, or is tied by distance,
+`earthquakes:poll_warning` names it, and it is asked for again on the next pass.
+
+Checked live on 2026-12-20 at 18:09 UTC with the generic client name; the service did not refuse it. The two lists
+held 115 entries, 112 distinct events, all earthquakes. 1 was kept: M 5.7 in the Rat Islands, Alaska, 146 km deep
+and 34 km off the outline of Aleutians West, PAGER green. Its ShakeMap tops out at intensity III, so it is tied to
+no county. 110 were far from any county, among them four off Alaska (M 5.4, M 4.8 and two of M 4.6), 40 to 109 km
+from the nearest outline against a reach of 30. 1 was unresolved: M 5.6, 244 km north of Saipan. Three entries were at
+PAGER yellow, all abroad (Turkey, Japan, China). No alert was proposed. The first pass took 3.2 seconds and 4
+requests (145 KB); the next took 2.1 seconds and 2 requests (81 KB).
+
+Because the week held nothing under a county, the same code was also run live on the 24 earthquakes of
+`significant_month.geojson`, a list the feed does not otherwise read: 13 were in or near the United States, and
+their 13 event pages and 13 contour files were read in 26 seconds (27 requests, 1.5 MB). 12 were tied to a county
+and 1, 33 km offshore of the Kenai Peninsula, to none. One ShakeMap had intensity VI or more: M 7.4, 295 km ESE of Attu Station, Alaska
+(30 November), whose VI line is one closed line of 36 points that meets Aleutians West and no other county. The
+other twelve top out under VI, and the eleven with an epicentre in or beside a county are tied to that county only: M 5.0 off Manhattan Beach, California
+(28 November, highest intensity 5.87) to Los Angeles County, M 5.2 near Minto, Alaska to Yukon-Koyukuk, M 4.4 near
+Silver Springs, Nevada to Lyon County. Every one of the 13 was PAGER green or had no level.
+
+Not read:
+- Earthquakes under magnitude 4.5 that are not "significant". They are in other lists (`2.5_week.geojson` held 402
+  entries, 245 of them within 100 km of a county) and on the day none of those had a PAGER level above green.
+- Tsunami warnings. The list's `tsunami` flag is kept as a flag and named in the headline. USGS says of it: "The
+  existence or value of this flag does not indicate if a tsunami actually did or will exist." Warnings are NOAA's.
+- The PAGER loss and exposure figures, felt reports ("Did You Feel It?"), aftershock forecasts, and the ShakeMap
+  grid. The grid would give the intensity at any point and so at each site; it is 15 MB an event.
+- Earthquakes in Guam, the Northern Mariana Islands and American Samoa are read and tied to nothing, for want of
+  counties.
+
+Tested on rewritten samples only: no earthquake in or near the United States was at PAGER yellow or higher on the
+day, or in the month. So every alert is checked in `tools/test_earthquakes.py` on real entries with one field
+rewritten, and the test says which: a PAGER level of yellow, a rise to orange and a fall back to green; magnitude
+6.5 or more with no PAGER level; the tie by distance (a magnitude raised to 6.6 with no ShakeMap); a ShakeMap area
+that reaches counties beyond the epicentre's own (the Manhattan Beach contour file with every value raised by 3.5,
+which also gives a line cut by the map's edge and closed lines that are left out); an event whose id changes; a
+ShakeMap that cannot be read; an earthquake that leaves the lists. The M 7.4's ShakeMap area and the county it
+meets are real; an alert carrying that area is not, since PAGER gave it green.
+
+`tools/test_earthquakes.py`: offline, 121 checks, on 9 of the week's 112 entries, the significant list whole, the
+two entries from the month list, one explosion, three event pages cut down to their ShakeMap products, three contour
+files and four county shapes under `tests/fixtures/earthquakes/` (93 KB). Distances were worked out apart from the
+code. Run on Python 3.9 with DuckDB 1.4.5 and on Python 3.12 with DuckDB 1.5.6.
+
 ### subawards: the second tier (USAspending)
 
 `dibwatch/feeds/subawards.py`, order 300. A seed step with no poll: `python -m dibwatch.seed subawards`. The plain
