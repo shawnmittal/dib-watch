@@ -345,7 +345,7 @@ def _shakemap(r, had):
     found = parse_detail(json.loads(raw))
     if not found: r["shakemap"], r["detail_seen"] = None, r["updated_ms"]; return "none"
     if old and old.get("id") == found["id"]: r["detail_seen"] = r["updated_ms"]; return "kept"
-    raw = http.fetch(found["url"], tries=2, timeout=40, min_interval=1, max_bytes=20_000_000); _base.capture(NAME, "contours", raw, keep=200)
+    raw = http.fetch(found["url"], tries=2, timeout=40, min_interval=1, max_bytes=20_000_000, hosts=("earthquake.usgs.gov",)); _base.capture(NAME, "contours", raw, keep=200)
     area = parse_contours(json.loads(raw), r["lon"], r["lat"])
     r["shakemap"] = dict(area, id=found["id"], version=found["version"], max_mmi=found["max_mmi"]); r["detail_seen"] = r["updated_ms"]
     return "read"

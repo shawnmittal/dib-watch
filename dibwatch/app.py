@@ -338,6 +338,22 @@ def volcano_rows(fips):
         out.append({"volcano": r["volcano"], "kind": r["kind"], "level": r["level"], "raw_level": r["raw_level"], "source": r["source"], "sent": r["sent"], "url": r["url"], "km": c["km"], "basis": c["basis"]})
     return out
 
+def notice_rows(fips):
+    """Earthquakes and tsunami messages in force that are tied to a county, whatever their level: one below the level
+    that raises an alert still belongs on the county's panel."""
+    out = []
+    f = FEEDS.get("earthquakes")
+    for r in (f.in_force(fips) if f else []):
+        c = next(c for c in r["counties"] if c["fips"] == fips)
+        out.append({"kind": "earthquake", "title": r["title"], "level": r["level"], "raw_level": r["raw_level"] or r.get("level_basis"), "source": r["source"], "time": r["origin_time"], "url": r["url"],
+                    "how": f"{round(c['km'])} km" if c.get("km") is not None else None, "basis": c["basis"]})
+    f = FEEDS.get("tsunami")
+    for r in (f.in_force(fips=fips) if f else []):
+        c = next(c for c in r["counties"] if c["fips"] == fips)
+        out.append({"kind": "tsunami", "title": c.get("event") or r.get("event"), "level": c["level"], "raw_level": r.get("raw_level"), "source": r["source"], "time": r["sent"], "url": r.get("url"),
+                    "how": c.get("zones"), "basis": c["basis"]})
+    return out
+
 def second_tier(fips, view="all"):
     """The county's second tier from subaward reports, in the shape the panel draws; None when that feed has not been loaded.
     In a sector view it is the part under prime awards of that sector."""
@@ -376,7 +392,7 @@ def county(fips: str, sector: str = "", u: dict = Depends(U.active)):
             "awards": q(f"SELECT award_id, recipient, amount, description, start_date, end_date, internal_id FROM {t['awards']} WHERE sector=? AND fips=? ORDER BY amount DESC", [sid, fips]),
             "hazards": q("SELECT disaster_number, incident_type, declaration_type, fy, title, declared FROM hazards WHERE fips=? ORDER BY declared DESC", [fips]),
             "alerts": [a for a in A.mark(A.current(scope_of(sid)), marks.seen(u["username"])) if any(c["fips"] == fips for c in a["counties"])],   # the scope of the view actually shown
-            "volcanoes": volcano_rows(fips), "second_tier": second_tier(fips, sid)}
+            "volcanoes": volcano_rows(fips), "notices": notice_rows(fips), "second_tier": second_tier(fips, sid)}
 
 @app.get("/api/search", dependencies=READ)
 def search(term: str = Query("", alias="q"), view: str = ""):

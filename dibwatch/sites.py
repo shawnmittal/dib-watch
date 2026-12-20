@@ -69,7 +69,8 @@ def tie(alerts, scope="focus"):
             elif rings and s["lon"] is not None:
                 s["inside"] = geo.inside(geom, s["lon"], s["lat"])
                 if not s["inside"]: s["km"] = round(min(geo.ring_km(r, s["lon"], s["lat"]) for r in rings))
-                s["basis"] = "inside the warned area" if s["inside"] else f"about {s['km']} km from the warned area"
+                area = "the area of strong shaking (ShakeMap intensity VI or more)" if a["kind"] == "earthquake" else "the warned area"
+                s["basis"] = f"inside {area}" if s["inside"] else f"about {s['km']} km from {area}"
             elif a.get("lon") is not None and s["lon"] is not None and d.get("origin_name"):   # an event with a point of origin: a volcano
                 s["inside"] = False; s["km"] = round(geo.km(a["lon"], a["lat"], s["lon"], s["lat"])); s["basis"] = f"{s['km']} km from {d['origin_name']}"
             else: s["inside"] = False; s["basis"] = "in a county the event names"

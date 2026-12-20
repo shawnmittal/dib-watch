@@ -401,7 +401,7 @@ def poll():
     for office, url in FEEDS.items():
         center = CENTER[office]
         try:
-            raw = http.fetch(url, headers={"Accept": "application/atom+xml, application/xml, */*"}, tries=2, timeout=40, min_interval=1, max_bytes=MAX_BYTES)
+            raw = http.fetch(url, headers={"Accept": "application/atom+xml, application/xml, */*"}, tries=2, timeout=40, min_interval=1, max_bytes=MAX_BYTES, hosts=HOSTS)
             entries = parse_atom(raw)
             if not entries or any(e["office"] != office or not e["event"] or not e["product"] for e in entries):   # the feed answered, but not with a message that can be told from another: not a reading of what is listed
                 raise RuntimeError("the feed holds no entry with an event address of this center")
@@ -414,7 +414,7 @@ def poll():
                 cap = None
                 try:
                     if not on_host(e["cap_url"]): raise ValueError(f"the CAP link is not an https address on {HOSTS[0]}; not fetched: {str(e['cap_url'])[:80]}")
-                    capraw = http.fetch(e["cap_url"], headers={"Accept": "application/cap+xml, application/xml, */*"}, tries=2, timeout=40, min_interval=1, max_bytes=MAX_BYTES)
+                    capraw = http.fetch(e["cap_url"], headers={"Accept": "application/cap+xml, application/xml, */*"}, tries=2, timeout=40, min_interval=1, max_bytes=MAX_BYTES, hosts=HOSTS)
                     _base.capture(NAME, f"{office}-cap", capraw, "xml"); cap = parse_cap(capraw)
                 except Exception as ex: warnings.append(f"{office} CAP document not read ({type(ex).__name__}: {str(ex)[:160]}); " + ("the stored row is kept" if have else "stored from the feed entry alone, with no county"))
                 if cap is None:

@@ -154,7 +154,7 @@ async function initMap() {
     <div class="key"><span class="ring"></span>ring size: spend in this view</div>
     <div class="key"><span class="al red"></span>red alert, new or changed</div><div class="key"><span class="al orange"></span>orange alert, new or changed</div>
     <div class="key"><span class="al quiet"></span>ongoing condition</div><div class="key"><span class="al area"></span>area drawn by the source</div>
-    <div class="key"><span class="vo"></span>volcano with a notice in force</div><div class="key"><span class="st"></span>second-tier site near an alert</div><div class="key"><span class="nw"></span>news signal, unverified</div>`;
+    <div class="key"><span class="vo"></span>volcano or epicentre behind an alert</div><div class="key"><span class="st"></span>second-tier site near an alert</div><div class="key"><span class="nw"></span>news signal, unverified</div>`;
   await MapView.init($("#map"), {
     hover(p, x, y, site) {
       const tip = $("#tip"); if (!p && !site) { tip.hidden = true; return; }
@@ -188,7 +188,7 @@ function paintAlerts() {
   if (!S.mapReady) return;
   MapView.setAlerts({ red, orange, quiet, news });
   MapView.setAreas(S.alerts.filter((a) => top(a) && a.geometry).map((a) => ({ rings: ringsOf(a.geometry), level: a.level })));
-  MapView.setPoints(S.alerts.filter((a) => HAZ(a) && a.status === "OPEN" && a.lon != null && a.detail?.origin_name).map((a) => ({ lon: a.lon, lat: a.lat, level: a.level, name: a.detail.origin_name })));
+  MapView.setPoints(S.alerts.filter((a) => HAZ(a) && a.status === "OPEN" && a.lon != null && a.detail?.origin_name && a.kind !== "tsunami")   /* a tsunami's origin is an earthquake that can be an ocean away: its counties are shaded, its origin is not marked */.map((a) => ({ lon: a.lon, lat: a.lat, level: a.level, name: a.detail.origin_name })));
   const seen = new Set();   // a site under two alerts is drawn once
   MapView.setSites(S.alerts.filter(top).flatMap((a) => (a.near || []).map((st) => ({ ...st, alert: a.event }))).filter((st) => !seen.has(st.site_id) && seen.add(st.site_id)));
 }
@@ -521,6 +521,9 @@ async function openCounty(fips, fly = false) {
     ${(d.volcanoes || []).length ? `<section><div class="sechead"><h2>Volcano notices tied to this county</h2></div><table><tr><th>Volcano</th><th>Level</th><th class="r">From county centre</th></tr>
       ${d.volcanoes.map((v) => `<tr><td>${link(v.url, esc(v.volcano))}<small>${esc(v.kind === "ash" ? "ash advisory" : "alert level")} · ${esc(v.source)} · ${utc(v.sent)}</small></td><td><span class="tag lv ${esc(v.level)}">${esc(String(v.level).toUpperCase())}</span><small>${esc(v.raw_level || "")}</small></td><td class="r num">${v.km == null ? "n/a" : `${Math.round(v.km)} km`}<small>${esc(v.basis || "")}</small></td></tr>`).join("")}</table>
       <p class="fine">Orange and red raise an alert; yellow is shown here only. Sources: USGS Volcano Hazards Program; Washington Volcanic Ash Advisory Center (NOAA).</p></section>` : ""}
+    ${(d.notices || []).length ? `<section><div class="sechead"><h2>Earthquakes and tsunami messages tied to this county</h2></div><table><tr><th>Event</th><th>Level</th><th class="r">How it is tied</th></tr>
+      ${d.notices.map((v) => `<tr><td>${link(v.url, esc(v.title || v.kind))}<small>${esc(v.kind)} · ${esc(v.source)} · ${utc(v.time)}</small></td><td><span class="tag lv ${esc(v.level)}">${esc(String(v.level).toUpperCase())}</span><small>${esc(v.raw_level || "")}</small></td><td class="r num">${esc(v.how == null ? "" : String(v.how))}<small>${esc(v.basis || "")}</small></td></tr>`).join("")}</table>
+      <p class="fine">Yellow and higher raise an alert; anything lower is shown here only. A tsunami message is tied to the whole county though only its shore is warned. Sources: USGS Earthquake Hazards Program; the National and Pacific Tsunami Warning Centers (NOAA).</p></section>` : ""}
     ${d.notes.map((n) => `<div class="empty">${esc(n)}</div>`).join("")}
     ${sec ? `<section><div class="sechead"><h2>${esc(lab(d.sector))}</h2></div>
       <div class="big"><div class="kpi"><b class="num">${money(sec.amount)}</b><span>obligated, ${esc(S.meta.window)}</span></div>
