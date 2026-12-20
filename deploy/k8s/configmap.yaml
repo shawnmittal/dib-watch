@@ -19,8 +19,14 @@ data:
   DIB_ASK_PER_HOUR: "60"
   # Hours of GDELT news files read on first start so the news rules have a baseline (24 hours is about 450 MB of downloads).
   DIB_NEWS_BACKFILL_HOURS: "24"
-  # Proxies whose X-Forwarded-For and X-Forwarded-Proto are believed. The NetworkPolicy lets only the ingress
-  # controller's pods reach the pod, so every caller is that proxy. The controller must replace any X-Forwarded-For a
-  # client sends (ingress-nginx and Traefik do unless told to trust forwarded headers): the sign-in limits and the
-  # audit log use that address. Narrow this to the controller's address range if you can, and always if you drop the policy.
-  FORWARDED_ALLOW_IPS: "*"
+  # Proxies whose X-Forwarded-For and X-Forwarded-Proto are believed: addresses or ranges, comma separated. Set this to
+  # where your ingress controller's pods get their addresses (the cluster's pod range, or better the controller's own
+  # node pool or address), for example "10.42.0.0/16". Never "*": the NetworkPolicy keeps other pods out only on a
+  # cluster whose network plugin enforces policies, and where it does not, any pod could then name any client address
+  # in X-Forwarded-For and so walk round the sign-in limits and write false addresses into the audit log.
+  # As shipped (127.0.0.1) no proxy is believed. That is safe and it works, with one cost: every request is seen as
+  # coming from the ingress controller's address, so the audit log shows that address for everyone and the per-address
+  # sign-in limit (50 failures in 15 minutes) is shared by all users. The limits per username still hold.
+  # The controller must also replace any X-Forwarded-For a client sends (ingress-nginx and Traefik do unless told to
+  # trust forwarded headers).
+  FORWARDED_ALLOW_IPS: "127.0.0.1"

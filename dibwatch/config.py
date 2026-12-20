@@ -4,6 +4,31 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 WEB = ROOT / "web"
+
+def load_env():
+    """Read the settings file into the environment. A variable the process was started with wins over the file.
+
+    This runs once, just below, when this module is first imported: before any setting in this file is worked out, and
+    before any other module of the package reads the environment (the package imports this one first). So a setting
+    in the file takes effect whichever way the code is started: the server, the seed job, the account command line.
+    The file is ROOT/.env, or the one DIB_ENV_FILE names (a path that does not exist reads nothing).
+
+    One KEY=value to a line, read the way systemd reads an EnvironmentFile, so the same file can be given to the
+    service unit: a line that starts with # or ; is a comment, spaces round the key and the value go, and one pair of
+    matching quotes round the whole value goes. Text after the value is part of it: there are no comments at the end of
+    a line. The one setting this cannot reach is FORWARDED_ALLOW_IPS, which uvicorn reads before it imports the app; it
+    has to be in the process's own environment (deploy/dib-watch.service gives the unit this file for that reason)."""
+    f = Path(os.environ.get("DIB_ENV_FILE") or ROOT / ".env")
+    try: lines = f.read_text(encoding="utf-8").splitlines()
+    except OSError: return
+    for line in lines:
+        line = line.strip()
+        if not line or line[0] in "#;" or "=" not in line: continue
+        k, v = line.split("=", 1); k, v = k.strip(), v.strip()
+        if len(v) >= 2 and v[0] == v[-1] and v[0] in "\"'": v = v[1:-1]
+        if k: os.environ.setdefault(k, v)
+load_env()   # before anything below reads the environment
+
 # Everything the app writes sits under DATA. DIB_DATA moves it out of the code folder, which is how the container image
 # works: the code is read-only and DIB_DATA is a mounted volume.
 DATA = Path(os.environ.get("DIB_DATA") or ROOT / "data")
@@ -74,13 +99,6 @@ def utcnow():
     """The time now as a plain UTC value, which is how every time in the database is kept."""
     import datetime
     return datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None)
-
-def load_env():
-    f = ROOT / ".env"
-    if f.exists():
-        for line in f.read_text().splitlines():
-            if "=" in line and not line.startswith("#"):
-                k, v = line.split("=", 1); os.environ.setdefault(k.strip(), v.strip())
 
 STATE_FIPS = {"01": "AL", "02": "AK", "04": "AZ", "05": "AR", "06": "CA", "08": "CO", "09": "CT", "10": "DE", "11": "DC", "12": "FL", "13": "GA",
               "15": "HI", "16": "ID", "17": "IL", "18": "IN", "19": "IA", "20": "KS", "21": "KY", "22": "LA", "23": "ME", "24": "MD", "25": "MA",

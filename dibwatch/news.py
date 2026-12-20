@@ -13,8 +13,8 @@ model's reply is read as a few fields: a yes or no, a category from a fixed list
 a site name and a one-line summary that are cut short and stripped to plain characters. So the most a hostile headline
 can do is raise a false signal, word that signal's site and summary, or hide a real signal sorted in the same batch.
 """
-import datetime, html, io, json, re, time, urllib.error, urllib.request, zipfile
-from . import alerts as A, config as C
+import datetime, html, io, json, re, time, urllib.error, urllib.parse, urllib.request, zipfile
+from . import alerts as A, config as C, http
 from .ask import label, llm_extra, llm_settings
 from .db import q, tx, w
 
@@ -112,12 +112,10 @@ def slot_names(end, hours):
 
 def fetch(name):
     """Lines of one 15-minute file, or None when GDELT does not have it (not published yet, or a gap in the archive)."""
-    try:
-        with urllib.request.urlopen(urllib.request.Request(C.NEWS_URL + name, headers={"User-Agent": "dib-watch-prototype/0.1"}), timeout=120) as r: raw = r.read(C.NEWS_MAX_BYTES + 1)
-    except urllib.error.HTTPError as e:
-        if e.code == 404: return None
+    try: raw = http.fetch(C.NEWS_URL + name, tries=2, timeout=120, max_bytes=C.NEWS_MAX_BYTES, hosts=(urllib.parse.urlsplit(C.NEWS_URL).hostname,))
+    except RuntimeError as e:
+        if "-> HTTP 404" in str(e): return None
         raise
-    if len(raw) > C.NEWS_MAX_BYTES: raise ValueError(f"{name} is larger than {C.NEWS_MAX_BYTES // 1_000_000} MB; not read")
     zf = zipfile.ZipFile(io.BytesIO(raw)); info = zf.infolist()[0]
     if info.file_size > 10 * C.NEWS_MAX_BYTES: raise ValueError(f"{name} unpacks to {info.file_size // 1_000_000} MB; not read")
     return io.TextIOWrapper(zf.open(info), encoding="utf-8", errors="replace", newline="\n")

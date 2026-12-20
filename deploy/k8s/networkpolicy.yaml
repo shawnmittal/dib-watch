@@ -23,19 +23,27 @@ spec:
       ports:
         - {protocol: TCP, port: 8600}
   egress:
-    # name lookups
+    # name lookups: the cluster's DNS pods, and the node-local DNS cache where a cluster runs one (its usual address;
+    # change it if yours differs, drop it if you have none)
     - to:
         - namespaceSelector:
             matchLabels: {kubernetes.io/metadata.name: kube-system}
+        - ipBlock:
+            cidr: 169.254.20.10/32
       ports:
         - {protocol: UDP, port: 53}
         - {protocol: TCP, port: 53}
-    # the public data sources, all HTTPS: USAspending, Data Commons, FEMA, the Weather Service, GDELT's bucket, us-atlas.
-    # Private address ranges are left out so the pod cannot reach other things inside your network this way.
+    # the public data sources, all HTTPS: USAspending, Data Commons, FEMA, the Weather Service, USGS, the Census
+    # Bureau, GDELT's bucket, us-atlas. Private address ranges are left out so the pod cannot reach other things inside
+    # your network this way (the application's own client refuses them as well: dibwatch/http.py). The second block is
+    # the same rule for IPv6, for a cluster that has it; on an IPv4-only cluster it matches nothing.
     - to:
         - ipBlock:
             cidr: 0.0.0.0/0
-            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16, 100.64.0.0/10]
+            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16, 100.64.0.0/10, 127.0.0.0/8]
+        - ipBlock:
+            cidr: ::/0
+            except: ["fc00::/7", "fe80::/10", "::1/128", "::ffff:0:0/96", "64:ff9b::/96"]
       ports:
         - {protocol: TCP, port: 443}
     # the model server. Replace this with where yours is: an ipBlock for a machine outside the cluster, as below, or a

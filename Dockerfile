@@ -1,4 +1,5 @@
-# DIB-Watch container image. Build:  docker build -t dib-watch .   (podman works the same)
+# DIB-Watch container image. Build:  docker build -t dib-watch .   (podman works the same; add --format docker to keep
+# the HEALTHCHECK below, which podman's default image format drops. Kubernetes uses its own probes and ignores it.)
 # The code is read-only at /app and runs as an unprivileged user; everything it writes goes to the volume at /data.
 
 # Base: Red Hat's Universal Base Image 10 with Python 3.12, the minimal variant. It is free to use and redistribute,
@@ -26,7 +27,8 @@ COPY LICENSE ./
 COPY dibwatch ./dibwatch
 COPY web ./web
 COPY data/replay ./data/replay
-ENV PYTHONPATH=/deps PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 DIB_DATA=/data HOME=/data
+# /app is on the path so the code is found from any working directory (an exec with another one, a debugger, a job)
+ENV PYTHONPATH=/app:/deps PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 DIB_DATA=/data HOME=/data
 USER 10001:10001
 VOLUME /data
 EXPOSE 8600

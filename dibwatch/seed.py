@@ -190,7 +190,7 @@ def seeded():
     return SEEDED <= have and (C.GEO / "counties.geojson").exists() and bool(q("SELECT 1 FROM meta WHERE key='seeded_at'"))
 
 def main(argv):
-    C.load_env(); connect()
+    connect()
     if "--list" in argv:
         for name in STEPS: print(f"{name:12} base")
         for name, m in FEEDS.items(): print(f"{name:12} feed{'' if name in DEFAULT else ', only when named'}  {(m.__doc__ or '').strip().splitlines()[0]}")

@@ -10,7 +10,7 @@ Settings (environment or .env):  DIB_LLM_URL    OpenAI-compatible base URL, defa
 """
 import datetime, json, logging, os, re, threading, time, urllib.error, urllib.request
 from concurrent.futures import ThreadPoolExecutor
-from . import alerts as A, config as C, seed
+from . import alerts as A, config as C, http, seed
 from . import db
 from .db import q, tables
 
@@ -22,6 +22,7 @@ MAX_TOTAL_CHARS = 100000  # tool results one question may put in front of the mo
 log = logging.getLogger("dibwatch.ask")
 SLOTS = threading.BoundedSemaphore(2)   # the model is shared with other work, so at most two questions at once
 MCP_URL = "https://api.datacommons.org/mcp"
+MCP_HOSTS = ("api.datacommons.org",)
 
 def llm_settings():
     return (os.environ.get("DIB_LLM_URL", "http://localhost:8000/v1").rstrip("/"), os.environ.get("DIB_LLM_MODEL", "qwen3.8-27b"), os.environ.get("DIB_LLM_KEY", ""))
@@ -253,9 +254,9 @@ def query_database(sql, purpose=None):
 # ---------- Data Commons through its hosted MCP server ----------
 def mcp_call(tool, arguments):
     body = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": tool, "arguments": arguments}}
-    h = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream", "X-API-Key": os.environ.get("DC_API_KEY", ""), "User-Agent": "dib-watch-prototype/0.1"}
-    with urllib.request.urlopen(urllib.request.Request(MCP_URL, json.dumps(body).encode(), h), timeout=45) as r:
-        raw, ct = r.read().decode(), r.headers.get("Content-Type", "")
+    # through the shared client and held to the one host, so the key in the header cannot follow a redirect elsewhere
+    seen = {}; h = {"Accept": "application/json, text/event-stream", "X-API-Key": os.environ.get("DC_API_KEY", "")}
+    raw = http.fetch(MCP_URL, body, headers=h, tries=1, timeout=45, hosts=MCP_HOSTS, seen=seen).decode("utf-8", "replace"); ct = seen.get("type", "")
     if "event-stream" in ct: raw = next((l[5:] for l in reversed(raw.splitlines()) if l.startswith("data:")), "{}")
     d = json.loads(raw)
     if d.get("error"): raise RuntimeError(d["error"].get("message", "Data Commons MCP error"))

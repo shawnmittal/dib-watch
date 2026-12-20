@@ -1,22 +1,12 @@
 """Thin clients for the public data services. Standard library only."""
-import json, os, time, urllib.error, urllib.parse, urllib.request
+import os, urllib.parse
+from . import http
 from .config import UA, WINDOW
 
 def _call(url, body=None, headers=None, tries=5, timeout=120):
-    h = {"User-Agent": UA, "Accept": "application/geo+json, application/json"}
-    if body is not None: h["Content-Type"] = "application/json"
-    h.update(headers or {})
-    data = json.dumps(body).encode() if body is not None else None
-    for i in range(tries):
-        try:
-            with urllib.request.urlopen(urllib.request.Request(url, data, h), timeout=timeout) as f:
-                return json.load(f)
-        except urllib.error.HTTPError as e:
-            if e.code in (403, 429, 500, 502, 503, 504) and i < tries - 1: time.sleep(4 * (i + 1)); continue
-            raise RuntimeError(f"{url.split('?')[0]} -> HTTP {e.code}: {e.read().decode()[:200]}")
-        except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
-            if i < tries - 1: time.sleep(2 * (i + 1)); continue
-            raise RuntimeError(f"{url.split('?')[0]} -> {e}")
+    """One JSON reply through the shared client (dibwatch/http.py): public addresses only, and a redirect stays on the
+    host that was asked, so a key sent in a header is never carried to another host."""
+    return http.get_json(url, body, headers=headers, tries=tries, timeout=timeout)
 
 # ---- USAspending
 USA = "https://api.usaspending.gov"

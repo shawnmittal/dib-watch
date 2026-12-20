@@ -16,7 +16,6 @@ from .feeds import discover
 
 FEEDS = {m.NAME: m for m in discover()}   # imported before the database is opened, so each feed's own tables are declared
 
-C.load_env()
 ready = False
 @contextlib.asynccontextmanager
 async def lifespan(_):
@@ -204,18 +203,29 @@ def _first_wait(p):
     age = _age(get_meta(f"app:polled:{p['name']}") or get_meta(f"seeded:{p['name']}"))
     return 0 if age is None else max(0, p["every_seconds"] - age)
 
+# Where the waiting happens. A poll waits on an outside service, now and then for minutes. The event loop's default
+# pool, which asyncio.to_thread() uses, has only (CPUs + 4) threads: six on a two-CPU pod. So the pollers get threads
+# of their own, one each: a source that hangs holds its own poller's thread and nothing else, and the default pool is
+# left to short local work (an acknowledgement, a replay, the audit log, the session check of an open stream).
+# Questions wait on the model server and have their own small pool for the same reason (ASK_POOL, further down).
+POLL_POOL = ThreadPoolExecutor(max(1, len(POLLERS)), thread_name_prefix="poll")
+def in_poll_pool(fn, *args):
+    """Run fn(*args) on the pollers' threads; awaitable."""
+    return asyncio.get_running_loop().run_in_executor(POLL_POOL, fn, *args)
+
 async def poller(p):
-    await asyncio.sleep(await asyncio.to_thread(_first_wait, p))
+    """One feed's loop. Everything it does off the event loop runs on the pollers' own threads (POLL_POOL), never on the default pool."""
+    await asyncio.sleep(await in_poll_pool(_first_wait, p))
     while True:
         new, changed, began = [], [], C.utcnow()
         try:
-            counts, new, warning = await asyncio.to_thread(p["job"])
+            counts, new, warning = await in_poll_pool(p["job"])
             p.update(last_ok=stamp(), error=None, warning=warning and str(warning)[:300], counts=counts)
-            await asyncio.to_thread(set_meta, f"app:polled:{p['name']}", p["last_ok"])
+            await in_poll_pool(set_meta, f"app:polled:{p['name']}", p["last_ok"])
         except Exception as e:  # keep polling; the dashboard shows the error, and the failure is kept (feed_status)
             p["error"] = f"{type(e).__name__}: {str(e)[:300]}"
-            with contextlib.suppress(Exception): await asyncio.to_thread(note_failure, p["name"], p["error"])
-        with contextlib.suppress(Exception): changed = await asyncio.to_thread(A.changed_since, began)   # alerts raised or reopened by this pass
+            with contextlib.suppress(Exception): await in_poll_pool(note_failure, p["name"], p["error"])
+        with contextlib.suppress(Exception): changed = await in_poll_pool(A.changed_since, began)   # alerts raised or reopened by this pass
         p["last_run"] = stamp(); p["runs"] += 1
         if new or changed or p["name"] == "nws" or p["error"]: broadcast({"type": "refresh", "new": new, "changed": changed})
         await asyncio.sleep(2 if p["name"] == "news" and N.STATUS["behind"] else p["every_seconds"])
@@ -386,6 +396,9 @@ def ask_status(): return Q.status()
 ASK_PER_HOUR = int(os.environ.get("DIB_ASK_PER_HOUR") or 60)   # questions one account may ask in an hour; the model is shared
 asked, asking, ASK_LOCK = collections.defaultdict(collections.deque), set(), threading.Lock()   # asking: accounts with a question being answered right now
 
+ASK_POOL = ThreadPoolExecutor(4, thread_name_prefix="ask")   # a question holds a thread for as long as the model takes. The question module answers two at a time and
+                                                             # turns a third away at once, so four threads are two at work and room for the ones being turned away;
+                                                             # more than that wait their turn here, and never on the threads an acknowledgement needs.
 @app.post("/api/ask", dependencies=CHANGE)
 async def ask(request: Request, body: dict = Body(...), u: dict = Depends(U.active)):
     question = str(body.get("question", "")).strip()
@@ -412,7 +425,7 @@ async def ask(request: Request, body: dict = Body(...), u: dict = Depends(U.acti
         finally:
             with ASK_LOCK: asking.discard(name)   # only now may this account ask again
             loop.call_soon_threadsafe(events.put_nowait, None)
-    loop.run_in_executor(None, work)
+    loop.run_in_executor(ASK_POOL, work)
     async def gen():   # one JSON event per line, sent as the model works
         try:
             while True:

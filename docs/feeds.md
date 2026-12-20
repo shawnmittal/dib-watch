@@ -86,6 +86,20 @@ alert back to open. See the top of `dibwatch/alerts.py`.
 12. **Say what the source's terms are** in the module's docstring and in the section below: who publishes it, the
     licence or disclaimer, and what was found when it was checked live, with the date.
 
+## What is fetched
+
+Every request for outside data goes through `dibwatch/http.py`, the older sources in `dibwatch/sources.py` and the
+news files included. The client opens only http and https addresses that resolve to public addresses, connects to
+the address it checked, never follows a redirect from https to http, and keeps a redirect on the host that was
+asked. A call that sends a key or reads from a shared bucket names its hosts (`hosts=`) and is held to them. The
+model server is the one thing not reached this way: it is the operator's own and usually on a private address.
+
+Checked live on 2026-12-20 with one request each: `api.usaspending.gov`, `api.datacommons.org`, `www.fema.gov`,
+`api.weather.gov`, `mesonet.agron.iastate.edu`, `cdn.jsdelivr.net`, `www2.census.gov`, `volcanoes.usgs.gov`,
+`tgftp.nws.noaa.gov` and `storage.googleapis.com` (GDELT's bucket) all answered and none redirected. So no call
+lists a redirect target. A source that starts to redirect fails with a message naming where it was sent; the fix
+is one host added to that call (`redirect_hosts=`). `tools/test_http.py` checks the rules offline.
+
 ## The feeds
 
 ### nws: Weather Service warnings

@@ -313,7 +313,7 @@ def csrf(request: Request, u: dict = Depends(user)):
 
 # ---------- command line ----------
 def main(argv):
-    C.load_env(); os.environ.pop("DIB_ADMIN_USER", None); init()
+    os.environ.pop("DIB_ADMIN_USER", None); init()
     cmd = argv[0] if argv else ""
     def opt(flag, default):
         return argv[argv.index(flag) + 1] if flag in argv and argv.index(flag) + 1 < len(argv) else default

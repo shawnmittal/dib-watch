@@ -212,8 +212,10 @@ What the manifests set up:
 - **Locked-down pod:** non-root, read-only root file system, no capabilities, no service account token, the default
   seccomp profile, memory and CPU limits, and a namespace that enforces the "restricted" pod security standard.
 - **NetworkPolicy:** only the ingress controller's own pods reach the pod (ingress-nginx or Traefik, by their standard
-  labels; change them if yours differ). The app believes the client address that controller passes on. The pod reaches DNS, the public data sources over
-  HTTPS, and the model server, and nothing else inside your network.
+  labels; change them if yours differ). The app believes the client address a proxy passes on only for the proxies
+  named in `FORWARDED_ALLOW_IPS` (`configmap.yaml`); as shipped it believes none, so set it to your controller's
+  address range. The pod reaches DNS, the public data sources over HTTPS, and the model server, and nothing else
+  inside your network.
 - **Probes:** `/healthz` and `/readyz` need no sign-in and say only that the process is up and the database opens.
 - **Backups:** the volume holds `dib.duckdb` (can be rebuilt by seeding) and `users.sqlite` (accounts and the audit
   log, which cannot). Back up the volume, or at least that file.
@@ -229,8 +231,9 @@ Settings the container reads, beyond the model settings above:
 | `DIB_SESSION_IDLE_HOURS`, `DIB_SESSION_MAX_HOURS` | Session limits | 12, 168 |
 | `DIB_ASK_PER_HOUR` | Questions per account per hour | 60 |
 | `DIB_ONGOING_DAYS`, `DIB_LATE_DAYS` | Days after its last change that an alert becomes an ongoing condition; days after its start that a newly seen alert counts as already running | 1, 1 |
+| `DIB_ENV_FILE` | A settings file to read in place of `.env` in the code folder. It is read before any setting is worked out, however the code is started; a variable already in the environment wins | `.env` |
 | `DIB_POLLERS` | `none` turns every live feed off (a test server); a list of names (`nws,news,volcanoes`) keeps only those | all on |
-| `FORWARDED_ALLOW_IPS` | Proxies whose forwarded address and scheme are believed | `127.0.0.1` |
+| `FORWARDED_ALLOW_IPS` | Proxies whose forwarded address and scheme are believed: addresses or ranges, never `*`. uvicorn reads it before the app loads, so it must be in the process's own environment, not only in `.env` | `127.0.0.1` |
 | `DIB_HSTS` | `1` makes the app send `Strict-Transport-Security`. Usually the TLS proxy sends it; the rule covers every port on the host name, so turn it on only when everything on that name is HTTPS | off |
 
 ## Security scans
@@ -401,6 +404,7 @@ walks the whole life with a moved clock.
 - `tools/guard_test.py`: guard test for model-written queries; `tools/news_test.py`: offline checks of the news matching rules
 - `tools/ask_test.py`: question-bar limits against a stand-in model server (too many lookups, too much data, a refused request), and that the database clock is UTC
 - `tools/auth_test.py`: sign-in and permission test against a running test instance
+- `tools/test_http.py`: what the shared HTTP client will open, on a first request and on a redirect; `tools/test_env.py`: the settings file is read before anything else; `tools/test_pools.py`: a feed or a model that hangs cannot hold up the rest
 - `tools/test_changes.py`, `tools/test_nws.py`, `tools/test_volcanoes.py`, `tools/test_subawards.py`: offline tests of
   the alert life and of each feed's parsing, on saved real samples under `tests/fixtures/`
 - `Dockerfile`, `requirements.lock`: the container image and its exact, hashed dependencies; `deploy/k8s/`: Kubernetes

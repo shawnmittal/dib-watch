@@ -1,12 +1,22 @@
 [Unit]
 Description=DIB-Watch (API, alert poller, dashboard)
-After=network-online.target
+# A user unit (systemctl --user), installed as ~/.config/systemd/user/dib-watch.service. The user manager has no
+# network-online.target, so there is nothing to order this after: the server listens on 127.0.0.1, which is always
+# there, and a feed poller that starts before the network is up fails that pass, says so, and tries again at its next
+# turn. To start at boot without anyone signing in:  loginctl enable-linger <user>
 
 [Service]
-# Change the two paths below to where the repository is cloned. 127.0.0.1 serves this machine only; put a TLS proxy
+# Change the three paths below to where the repository is cloned. 127.0.0.1 serves this machine only; put a TLS proxy
 # in front (and set DIB_COOKIE_SECURE=1 in .env) before serving a network, because sign-in sends a password.
 # --proxy-headers believes X-Forwarded-For from this machine only, so the proxy must run here and must overwrite that
 # header; the sign-in limits and the audit log use the address it gives. The shutdown limit ends open dashboards.
+#
+# The settings file. The application reads .env itself (dibwatch/config.py), so every DIB_* setting works without
+# this line; it is here for the one setting the application cannot read for itself: FORWARDED_ALLOW_IPS, which uvicorn
+# takes from its own environment before it loads the application. The leading "-" lets the service start without the
+# file. systemd and the application read the file the same way: KEY=value, # or ; starts a comment line, one pair of
+# quotes round a whole value is dropped, and there are no comments at the end of a line.
+EnvironmentFile=-%h/Documents/dib-watch/.env
 WorkingDirectory=%h/Documents/dib-watch
 ExecStart=%h/Documents/dib-watch/.venv/bin/uvicorn dibwatch.app:app --host 127.0.0.1 --port 8600 --proxy-headers --no-server-header --timeout-graceful-shutdown 10
 Restart=on-failure
