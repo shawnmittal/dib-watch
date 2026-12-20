@@ -1,5 +1,5 @@
 """One DuckDB file holds the seeded tables and the runtime tables. The app is the only writer while it runs."""
-import re, threading, time
+import os, re, threading, time
 import duckdb
 from .config import DB_PATH, DATA
 
@@ -54,18 +54,37 @@ def lockdown():
 # path of the database file, so a model-written query may not name any of them.
 # query() and query_table() run SQL held in a string, which would let a query spell those names in pieces, and the
 # Postgres-style catalog (pg_settings and the rest of pg_catalog) is a second door to the same settings.
-INTERNALS = re.compile(r"\b(pragma|pragma_\w+|duckdb_\w+|pg_\w+|current_setting)\b|\b(query|query_table|which_secret|sql_auto_complete)\s*\(", re.I)
+# SQL allows a comment, or the closing quote of a quoted name, between a function's name and its bracket:
+# query/**/('...') and "query"('...') both ran before the patterns allowed for it. _CALL matches those forms; a block
+# comment is refused outright, because block comments nest and a pattern cannot follow them. Comments are not stripped
+# before matching: a -- inside a string would then hide what follows it from the check.
+RUNS_SQL = ("query", "query_table", "which_secret", "sql_auto_complete")
+BUILD = ("repeat", "lpad", "rpad", "printf", "format", "bar", "string_agg", "group_concat", "listagg", "list", "array_agg", "list_resize", "array_resize", "bitstring", "range", "generate_series")
+_CALL = r'(?:\s|"|--[^\n]*(?:\n|$))*\('
+INTERNALS = re.compile(r"\b(pragma|pragma_\w+|duckdb_\w+|pg_\w+|current_setting)\b|\b(" + "|".join(RUNS_SQL) + ")" + _CALL + r"|/\*", re.I)
 
 # The engine's memory limit does not cover what one expression builds: a query that repeats a string a million times
 # per row, or gathers a huge list, can take gigabytes in a second and get the whole process killed. Three things stand
 # in the way: the functions that do this are refused by name, the engine is asked for no more rows than will be
 # returned, and a watch on the process's memory stops a query that is growing it fast.
-BUILDERS = re.compile(r"\b(repeat|lpad|rpad|printf|format|bar|string_agg|group_concat|listagg|list|array_agg|list_resize|array_resize|bitstring|range|generate_series)\s*\(|\brecursive\b", re.I)
+BUILDERS = re.compile(r"\b(" + "|".join(BUILD) + ")" + _CALL + r"|\brecursive\b", re.I)
 GROWTH_MB = 500
 
+def calls(sql):
+    """The names a statement calls as functions, read with the engine's own tokenizer and not with a pattern, so that
+    nothing written between a name and its bracket (a comment, quotes, a line break) can hide the call. Lower case."""
+    toks = duckdb.tokenize(sql); out = set()
+    for i, (off, kind) in enumerate(toks):
+        if str(kind).rsplit(".", 1)[-1] not in ("identifier", "keyword") or i + 1 >= len(toks): continue
+        if not sql[toks[i + 1][0]:].startswith("("): continue
+        m = re.match(r'"((?:[^"]|"")*)"|([A-Za-z_][\w$]*)', sql[off:])
+        if m: out.add((m.group(1).replace('""', '"') if m.group(1) is not None else m.group(2)).lower())
+    return out
+
+PAGE = os.sysconf("SC_PAGE_SIZE") if hasattr(os, "sysconf") else 4096
 def rss_mb():
     try:
-        with open("/proc/self/statm") as f: return int(f.read().split()[1]) * 4096 // (1 << 20)
+        with open("/proc/self/statm") as f: return int(f.read().split()[1]) * PAGE // (1 << 20)
     except (OSError, ValueError, IndexError): return 0
 
 def select(sql, max_rows=100, timeout=6):
@@ -74,9 +93,10 @@ def select(sql, max_rows=100, timeout=6):
     if not LOCKED: raise RuntimeError("Database is not locked down; refusing to run a model-written query.")
     cur = connect().cursor()
     stmts = cur.extract_statements(sql)
-    if len(stmts) != 1 or stmts[0].type != duckdb.StatementType.SELECT or INTERNALS.search(sql):
-        raise ValueError("Only one read-only SELECT statement over the DIB-Watch tables is allowed.")
-    if BUILDERS.search(sql):
+    named = calls(sql)
+    if len(stmts) != 1 or stmts[0].type != duckdb.StatementType.SELECT or INTERNALS.search(sql) or named & set(RUNS_SQL) or any(re.fullmatch(r"pragma\w*|duckdb_\w+|pg_\w+|current_setting", n) for n in named):
+        raise ValueError("Only one read-only SELECT statement over the DIB-Watch tables is allowed. Block comments (/* */) are not allowed either.")
+    if BUILDERS.search(sql) or named & set(BUILD):
         raise ValueError("Functions that build long strings or lists (repeat, lpad, rpad, printf, format, string_agg, list, array_agg, range, generate_series) and recursive queries are not allowed. Return plain rows instead.")
     text = re.sub(r";\s*(--[^\n]*\s*)*$", "", stmts[0].query.strip())   # the closing semicolon, and any comment after it
     if not re.match(r"(?is)\s*(describe|show|summarize)\b", text):

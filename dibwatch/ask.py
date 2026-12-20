@@ -373,6 +373,37 @@ def llm_stream(messages, final):
             ch = (json.loads(line).get("choices") or [{}])[0]
             if ch.get("delta"): yield ch["delta"]
 
+URL_KEY = re.compile(r"(^|_)url$", re.I)
+def known_urls(urls):
+    """The addresses among these that the database itself holds as a link: a news article, a data source, a notice."""
+    urls = sorted(set(urls))[:60]
+    if not urls: return set()
+    have = {r["url"] for sql in ("SELECT url FROM news_articles WHERE url IN (SELECT unnest(?::VARCHAR[]))", "SELECT url FROM news_hits WHERE url IN (SELECT unnest(?::VARCHAR[]))",
+                                 "SELECT source_url AS url FROM county_series WHERE source_url IN (SELECT unnest(?::VARCHAR[]))", "SELECT source_url AS url FROM county_stats WHERE source_url IN (SELECT unnest(?::VARCHAR[]))")
+            for r in q(sql, [urls])}
+    held = " ".join(r["detail"] for r in q("SELECT detail FROM alerts WHERE status IN ('OPEN','ACK') AND detail IS NOT NULL"))   # the articles of an open news signal, the notice behind a warning
+    return have | {u for u in urls if json.dumps(u)[1:-1] in held}
+
+def links_of(name, data):
+    """The web addresses in a tool's result that the page may turn into links: only values the app put under a key
+    named url (or ending in _url), never an address that merely appears in outside text such as a headline or a
+    contract description. A model-written query can return any text under any column name, so its addresses count
+    only when the database itself holds them as a link."""
+    found = set()
+    def walk(v, key=""):
+        if isinstance(v, dict):
+            for k, x in v.items(): walk(x, str(k))
+        elif isinstance(v, (list, tuple)):
+            for x in v: walk(x, key)
+        elif isinstance(v, str) and URL_KEY.search(key) and re.fullmatch(r"https://[^\s\"'<>)\\]+", v): found.add(v)
+    if name == "query_database" and isinstance(data, dict):
+        cols = data.get("columns") or []
+        for row in data.get("rows") or []:
+            for c, v in zip(cols, row): walk(v, str(c))
+        return sorted(known_urls(found))
+    walk(data)
+    return sorted(found)[:60]
+
 def run_tool(name, raw_args):
     t = time.time()
     try:
@@ -384,10 +415,16 @@ def run_tool(name, raw_args):
         data, sources = {"error": str(e)[:300]}, []
     text = json.dumps(data, separators=(",", ":"), default=str)
     if len(text) > MAX_RESULT_CHARS: text = text[:MAX_RESULT_CHARS] + '... [cut: result too long, ask for less]'
-    return text, sources, round(time.time() - t, 2), "error" in data
+    try: links = links_of(name, data)
+    except Exception: links = []
+    return text, sources, round(time.time() - t, 2), "error" in data, links
 
 def describe(name, raw_args):
-    """One-line label for the step list in the dashboard."""
+    """One-line label for the step list in the dashboard. A malformed argument from the model gives the plain label, never an error."""
+    try: return _describe(name, raw_args)
+    except Exception: return str(FUNCS.get(name, (None, name))[1])
+
+def _describe(name, raw_args):
     try: a = json.loads(raw_args or "{}")
     except ValueError: a = {}
     if not isinstance(a, dict): a = {}
@@ -447,14 +484,14 @@ def answer(question, history=()):
             for i, c in enumerate(order): yield {"t": "step", "i": steps + i, "label": describe(c["name"], c["args"]), "tool": c["name"], "sql": shown_sql(c)}
             with ThreadPoolExecutor(max(1, min(4, len(order)))) as ex:
                 results = list(ex.map(lambda c: run_tool(c["name"], c["args"]), order))
-            for i, (c, (text, src, secs, failed)) in enumerate(zip(order, results)):
+            for i, (c, (text, src, secs, failed, links)) in enumerate(zip(order, results)):
                 room = max(600, MAX_TOTAL_CHARS - used)
                 if len(text) > room: text = text[:room] + "... [cut: this question has gathered all it may; answer with what you have]"
                 used += len(text)
                 msgs.append({"role": "tool", "tool_call_id": c["id"], "content": text})
                 sources += [s for s in src if s not in sources]
-                # the page turns a web link in the answer into a real link only if a lookup returned that address, so text the model was fed cannot plant one
-                yield {"t": "step_done", "i": steps + i, "secs": secs, "failed": failed, "links": sorted(set(re.findall(r"https://[^\s\"'<>)\\]+", text)))[:60]}
+                # the page turns a web link in the answer into a real link only if a lookup returned that address as a link (links_of), so text the model was fed cannot plant one
+                yield {"t": "step_done", "i": steps + i, "secs": secs, "failed": failed, "links": links}
             steps += len(order)
             if skipped:   # every call the model made needs an answer, so the ones past the limit get one that says they did not run
                 msgs[-len(order) - 1]["tool_calls"] += [{"id": c["id"], "type": "function", "function": {"name": c["name"], "arguments": c["args"] or "{}"}} for c in skipped]

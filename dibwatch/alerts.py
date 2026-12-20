@@ -16,7 +16,7 @@ as news. Every change to a live alert is one row in alert_history; an ended aler
 ENDED. An open alert unchanged for config.ALERT_ONGOING_DAYS is an ongoing condition ("quiet").
 Who has looked at what, and who acknowledged what, is per account and is kept in the accounts file (dibwatch/marks.py),
 not here: see mark() and ack()."""
-import datetime, json
+import datetime, functools, json, threading
 from . import config as C, marks, sites
 from .db import q, w, tx, tables, get_meta
 
@@ -25,6 +25,14 @@ LEVEL_OF = {"Extreme": "red", "Severe": "orange", "Moderate": "yellow", "Minor":
 CHANGES = ("opened", "reopened", "raised", "lowered", "closed", "acknowledged")
 
 def rank(level): return LEVELS.index(level) if level in LEVELS else 0
+
+LIFE = threading.RLock()   # store(), end() and ack() each read an alert's state and then write it; one at a time, so an
+                           # acknowledgement cannot be recorded for an alert a poller has just ended, or outlive a raise
+def one_at_a_time(fn):
+    @functools.wraps(fn)
+    def run(*a, **k):
+        with LIFE: return fn(*a, **k)
+    return run
 def get_meta_int(key): return int(float(get_meta(key) or 0))
 
 def monitored(scope="focus"):
@@ -59,6 +67,7 @@ def _opening(began, now):
 # ---------- storing ----------
 HISTORY_SQL = "INSERT INTO alert_history (alert_id, changed_at, change, level, from_level, found_running, recorded_at, note) VALUES (?,?,?,?,?,?,?,?)"
 
+@one_at_a_time
 def store(a, is_replay=False):
     """Add an alert or refresh the one already there, with its counties, as one transaction. Returns True when it is new.
 
@@ -109,6 +118,7 @@ def store(a, is_replay=False):
     if unack: marks.unack([aid])
     return not known
 
+@one_at_a_time
 def end(ids):
     """Close live alerts the source no longer reports. The row stays, with the time it closed, and the closing goes in the history."""
     ids = list(ids)
@@ -156,6 +166,7 @@ def ingest_live(events, source, kind="weather"):
     """A live pass of an event feed: store what is in force and end what is no longer listed. Returns {"new", "open", "ended"}."""
     return ingest_records(kind, _events(events, source, kind))
 
+@one_at_a_time
 def ack(alert_id, username):
     """Acknowledge an open alert. True when this call did it; an alert already acknowledged, ended or unknown gives False."""
     if not q("SELECT 1 FROM alerts WHERE alert_id = ? AND status = 'OPEN'", [alert_id]): return False
