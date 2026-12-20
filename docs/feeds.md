@@ -97,3 +97,69 @@ Weather Service's continuations and updates refresh one alert. Segments of an ev
 cancels, expires or upgrades its part is left out. Checked live on 2026-12-20: 136 messages were 45 events over
 counties, 15 of them in more than one message and 18 with a polygon; 19 messages were not warnings and 21 named
 marine zones only.
+
+### volcanoes: volcano alert levels and ash advisories
+
+Two sources, read every 15 minutes, kept in `volcano_notices` (one row per volcano and source, refreshed in place)
+with the counties each row is tied to, and the distance, in `volcano_notice_counties`. `volcanoes.in_force()` returns
+the rows in force with their counties.
+
+- `https://volcanoes.usgs.gov/vsc/api/volcanoApi/elevated`: JSON, one request, every US volcano above NORMAL / GREEN
+  with its alert level, aviation colour code, position, latest notice and the time the level changed. Publisher: US
+  Geological Survey, Volcano Hazards Program. Its terms page,
+  `https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits`, says: "USGS-authored or
+  produced data and information are considered to be in the U.S. Public Domain" and "When using information from USGS
+  information products, publications, or websites, we ask that proper credit be given."
+- `https://tgftp.nws.noaa.gov/data/raw/fv/`: the Weather Service file server. The folder listing, then
+  `fvxxNN.knes..txt`, each the latest advisory in one of the Washington Volcanic Ash Advisory Center's slots, as
+  plain ICAO text under 1 KB. Publisher: NOAA. `https://www.weather.gov/disclaimer` says: "The information on National
+  Weather Service (NWS) Web pages are in the public domain, unless specifically noted otherwise, and may be used
+  without charge for any lawful purpose so long as you do not: 1) claim it is your own (e.g., by claiming copyright
+  for NWS information -- see below), 2) use it in a manner that implies an endorsement or affiliation with NOAA/NWS,
+  or 3) modify its content and then present it as official government material." A slot file is fetched only when
+  the listing shows a new time or size for it and it is under two days old, so a pass with nothing new is two
+  requests.
+
+Level. USGS, the higher of the alert level and the aviation colour code: WARNING or RED red, WATCH or ORANGE orange,
+ADVISORY or YELLOW yellow, NORMAL or GREEN green, UNASSIGNED none. An ash advisory has no severity word, so its
+level is our reading of the top of the ash, observed or forecast: any ash yellow, FL300 or higher orange, FL450 or
+higher red. An advisory is in force while it is under 24 hours old and reports ash. The two heights and the
+distances below are starting values and have not been tested against past eruptions.
+
+Counties. Only county centres are used, so every tie is approximate and the distance is stored with it.
+- A volcano level: every county whose centre is within 50 km of the volcano at yellow or lower, 100 km at orange,
+  200 km at red. When no centre is that close, the county whose centre is nearest, if it is within 1,100 km. The
+  nearest-centre rule exists for Alaska: the Aleutians West Census Area is a chain of islands whose centre is 646 km
+  from Great Sitkin and 1,056 km from Kiska, and both are in it. The nearest centre is sometimes the county next to
+  the one the volcano stands in.
+- An ash advisory: every county whose centre lies inside one of its polygons (observed or estimated, and forecast
+  at +6, +12 and +18 hours). The polygons are the alert's `geometry`. A cloud narrower than a county can pass
+  between centres and tie none.
+
+Alerts. One per row, id `volcanoes:usgs:<volcano number>` or `volcanoes:vaac:<volcano number>`, raised at orange or
+higher for a county in the watch list; yellow and lower are stored and raise nothing. A change of level arrives as
+the same alert. `detail` carries `origin_name` (the volcano), `km` and `basis` per county, and `counties_note`, a
+sentence saying how the counties are tied. A volcano with both a USGS level and an ash advisory has two alerts,
+from two publishers and over different counties; each names the other in `detail.also`.
+
+Checked live on 2026-12-20 (UTC) with the generic client name; neither service refused it. USGS listed 3 volcanoes:
+Great Sitkin at WATCH / ORANGE since 2021-07-23, tied to Aleutians West (nearest centre, 646 km); Kilauea at
+ADVISORY / YELLOW, tied to Hawaii County (32 km); Ahyi Seamount in the Northern Mariana Islands at ADVISORY /
+YELLOW, tied to none and counted as unresolved. The folder listed 64 files, 8 of them Washington slots; 6 were
+under two days old and were read: 4 advisories with ash (Popocatepetl to FL190, Sangay to FL220, Fuego to FL140,
+Santa Maria to FL130, all yellow) and 2 closing advisories with no ash. No ash lay over a US county. One alert was
+proposed, for Great Sitkin. The first pass took 6.7 seconds and 8 requests; the next took 0.7 seconds and 2.
+
+Not read:
+- The Anchorage centre's advisories (`fvak*.pawu` in the same folder). It is also a Weather Service office and its
+  area is Alaska, which has most of the country's active volcanoes, so ash over Alaska's boroughs is not seen here.
+- The other centres' files in the folder (Darwin, London, Montreal, Tokyo, Toulouse, Wellington and others): other
+  governments' products, whose terms were not read.
+- Levels for volcanoes outside the United States: USGS lists US volcanoes only. The Washington centre's advisories
+  for foreign volcanoes are stored, and tie a county only when a polygon reaches one.
+- Counties for Guam, the Northern Mariana Islands and American Samoa: the `counties` table has none, so their
+  volcanoes are stored and tied to nothing.
+
+Tested on rewritten samples only: on the day no advisory lay over a US county and Great Sitkin was the one volcano
+at ORANGE. So ash over counties, a level rising to red and falling back, and the end of an ash episode are checked in
+`tools/test_volcanoes.py` on the saved samples with a position, a level or a polygon rewritten; the test says which.
