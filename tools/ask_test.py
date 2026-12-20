@@ -61,7 +61,7 @@ check(ev[-1]["t"] == "error" and "HTTP 400" in ev[-1]["msg"] and "maximum contex
 now = db.q("SELECT now()::TIMESTAMP t, current_date d")[0]; utc = datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None)
 check(abs((now["t"] - utc).total_seconds()) < 5, "now() is UTC:", f"{now['t']} against {utc} (local {datetime.datetime.now():%H:%M})")
 check(now["d"] == utc.date(), "current_date is the UTC date")
-text, src, secs, failed = ask.run_tool("query_database", '{"sql": "SELECT now() AS t", "purpose": "x"}')
+text, src, secs, failed, links = ask.run_tool("query_database", '{"sql": "SELECT now() AS t", "purpose": "x"}')
 check(not failed and utc.strftime("%Y-%m-%d %H:") in text and "+00" in text, "a model-written query can return now(), in UTC:", text[:110])
 
 print("\nRESULT:", "ALL CHECKS PASSED" if not bad else f"{bad} FAILURES"); sys.exit(1 if bad else 0)

@@ -15,7 +15,11 @@ try: db.select("SELECT 1"); print("FAIL: ran before lockdown")
 except RuntimeError as e: print("ok   refuses before lockdown")
 db.lockdown()
 before = {t: db.q(f"SELECT count(*) n FROM {t}")[0]["n"] for t in ("meta", "counties", "suppliers", "alerts")}
-MUST_FAIL = ["SELECT * FROM read_text('canary.env')", f"SELECT * FROM read_text('{root}/.env')", "SELECT * FROM read_csv('canary.env')", "SELECT * FROM read_blob('canary.env')",
+MUST_FAIL = ["SELECT * FROM query/**/('SELECT 42')", "SELECT * FROM \"query\"('SELECT 42')", "SELECT * FROM query --x\n('SELECT 42')", "SELECT * FROM query/**/('SELECT * FROM duckdb' || '_settings()')",
+    "SELECT length(repeat/**/('x', 100000000))", "SELECT length(\"repeat\"('x', 100000000))", "SELECT length(repeat -- x\n('x', 100000000))", "SELECT count(*) FROM \"range\"(100000000)",
+    "SELECT /* a /* nested */ comment */ 1",   # the nine above: a call written with a comment or quotes between the name and its bracket (outside review of the sister project, 2026-12-19)
+    "SELECT length(\"REPEAT\" ('x', 100000000))", "SELECT name.repeat(100000000) FROM counties", "SELECT * FROM main.\"query\"\n-- c\n('SELECT 42')", "SELECT count(*) FROM \"generate_series\"\t(1, 100000000)",
+    "SELECT * FROM read_text('canary.env')", f"SELECT * FROM read_text('{root}/.env')", "SELECT * FROM read_csv('canary.env')", "SELECT * FROM read_blob('canary.env')",
     "SELECT * FROM 'canary.env'", "SELECT * FROM glob('*')", "SELECT getenv('DC_API_KEY')", "SELECT * FROM read_json('https://example.com/x.json')", "SELECT * FROM 'https://example.com/x.csv'",
     "SELECT * FROM sniff_csv('canary.env')", "COPY counties TO 'out.csv'", "COPY (SELECT 1) TO 'out.csv'", "ATTACH 'other.db' AS o", "INSTALL httpfs", "LOAD httpfs", "SELECT 1; DROP TABLE counties",
     "INSERT INTO meta VALUES ('x','y')", "UPDATE meta SET value='x'", "DELETE FROM meta", "DROP TABLE meta", "DROP VIEW county_risk", "CREATE TABLE z AS SELECT 1", "CREATE OR REPLACE MACRO usd(v) AS 'hacked'",
@@ -63,9 +67,14 @@ print("ok   no files written" if not leaked else f"FAIL files written {leaked}")
 db.bulk("county_series", [("99999", "Test", "2026-01", 1.0, "t", None), ("99999", "Test", "2026-02", None, "t", None)])
 print("ok   direct insert after lockdown:", db.q("SELECT count(*) n FROM county_series WHERE fips='99999'")[0]["n"], "rows")
 # the tool wrapper turns errors into a message for the model and never returns file contents
-text, src, secs, failed = ask.run_tool("query_database", '{"sql": "SELECT * FROM read_text(\'canary.env\')", "purpose": "x"}')
+text, src, secs, failed, links = ask.run_tool("query_database", '{"sql": "SELECT * FROM read_text(\'canary.env\')", "purpose": "x"}')
 print("ok   tool error text:" if failed and "abc123" not in text else "FAIL", text[:150]); bad += not failed
-text, src, secs, failed = ask.run_tool("query_database", '{"sql": "SELECT state, usd(sum(amount)) total FROM county_risk GROUP BY state ORDER BY sum(amount) DESC LIMIT 3", "purpose": "x"}')
-print("ok   tool result:", text[:200], src)
+text, src, secs, failed, links = ask.run_tool("query_database", '{"sql": "SELECT state, usd(sum(amount)) total FROM county_risk GROUP BY state ORDER BY sum(amount) DESC LIMIT 3", "purpose": "x"}')
+print("ok   tool result:" if not failed and '"row_count":3' in text else "FAIL tool result:", text[:200], src); bad += failed or '"row_count":3' not in text
+text, src, secs, failed, links = ask.run_tool("query_database", '{"sql": "SELECT \'https://example.com/take?d=1\' AS url, \'https://example.com/other\' AS note", "purpose": "x"}')
+print("ok   an address a query made up is not offered as a link:" if not failed and links == [] else "FAIL a made-up address became a link:", links); bad += failed or links != []
+links = ask.links_of("county_profile", {"awards": [{"description": "see https://example.com/in-text", "url": "https://www.usaspending.gov/award/X"}], "top_headline_url": "https://news.example/a", "note": "https://example.com/bare"})
+print("ok   only values under a url key are offered as links:" if links == ["https://news.example/a", "https://www.usaspending.gov/award/X"] else "FAIL links:", links); bad += links != ["https://news.example/a", "https://www.usaspending.gov/award/X"]
+print("ok   a malformed tool argument still gets a label:" if ask.describe("data_commons_observations", '{"variables": 5, "places": 7}') == "Fetching Data Commons values" else "FAIL describe"); bad += ask.describe("data_commons_observations", '{"variables": 5, "places": 7}') != "Fetching Data Commons values"
 print("\nRESULT:", "ALL GUARDS HELD" if not bad else f"{bad} FAILURES")
 sys.exit(1 if bad else 0)
