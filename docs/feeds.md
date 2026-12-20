@@ -440,6 +440,238 @@ Not read:
 `tools/test_tsunami.py`: offline, 129 checks, on 13 files under `tests/fixtures/tsunami/` (121 KB). Run on Python
 3.9 with DuckDB 1.4.5 and on Python 3.12 with DuckDB 1.5.6.
 
+### cyclones: tropical cyclone forecasts from the National Hurricane Center
+
+`dibwatch/feeds/cyclones.py`, order 240, read every 30 minutes. For each storm with advisories in force it reads the
+forecast track, the cone and the wind radii of every new advisory, keeps each advisory, and ties the forecast to
+counties, so an alert can say "Leon County, FL is inside the forecast cone; closest approach forecast 27 Sep 01:56Z,
+85 kt" a day before the storm arrives. `cyclones.in_force()` returns the storms with a current forecast, each with
+its newest advisory and its counties.
+
+**No storm had a forecast when this was built (2026-12-20).** The list read `{"activeStorms": []}`. So the live path,
+a new advisory arriving for a running storm, has not been seen, and a list entry for a storm near land has not been
+seen. The forecast itself was read from past advisories, which the Center keeps at the addresses a live one has.
+
+Publisher: NOAA, National Weather Service: the National Hurricane Center (Atlantic, East Pacific) and the Central
+Pacific Hurricane Center, on one site. Its terms page, `https://www.nhc.noaa.gov/disclaimer.shtml`, read on
+2026-12-20, says: "The information on government servers are in the public domain, unless specifically annotated
+otherwise, and may be used freely by the public. This information shall not be modified in content and then presented
+as offical government material." The same page says the server "is however not an official source for these
+products". The metadata inside the forecast files adds: "Acknowledgement of the National Oceanic and Atmospheric
+Administration, National Weather Service, National Centers for Environmental Prediction or the National Hurricane
+Center would be appreciated in products derived from these data." No key and no account. This feed is a view of the
+forecast for an analyst, not a way to receive a warning.
+
+- `https://www.nhc.noaa.gov/CurrentStorms.json`: the storms with advisories now. Each entry has the storm's id
+  (`al092024`: basin, number, year), name, kind (`TS`, `HU`, `PTC`), wind, pressure, position, and for each product
+  the advisory number, the issue time in UTC and the address of its files. Read every pass; 24 bytes with no storm.
+  The Center publishes a sample of it with four storms (`.../productexamples/NHC_JSON_Sample.json`, of 22 August
+  2023), which is where the layout of an entry was read.
+- `https://www.nhc.noaa.gov/gis/forecast/archive/<storm>_5day_<advisory>.zip` (`trackCone.zipFile` in the list):
+  shapefiles, 28 to 45 KB. Read from it: the forecast points table (`_5day_pts.dbf`: each position's hour, latitude,
+  longitude, maximum wind, gust, kind of storm) and the cone polygon (`_5day_pgn.shp`, 1,000 to 2,500 vertices). The
+  same zip holds the track as a line and the coastal watch and warning lines, which are not read.
+- `https://www.nhc.noaa.gov/gis/forecast/archive/<storm>_fcst_<advisory>.zip` (`forecastWindRadiiGIS.zipFile`):
+  shapefiles, 28 to 106 KB. Read from it: the table of forecast wind radii (`_forecastradii.dbf`), one row per
+  forecast time and wind speed (34, 50, 64 kt) with four distances in nautical miles, one per quadrant, and the times
+  in UTC. The polygons beside the table are not read: the four distances say the same thing.
+
+Both zips are fetched once per advisory, when the list names an advisory that is not held, at most six storms a pass
+and none after two have failed. The addresses come from the list and are fetched only when they are https on
+`www.nhc.noaa.gov`. A shapefile is read with the standard library (`read_dbf`, `read_shp`, `read_zip`); a file inside
+a zip over 5 MB is not opened. A pass with nothing new is one request.
+
+Why this source and not GDACS. A sister project reads cyclone forecasts from GDACS, which relays the Hurricane
+Center's and other warning centres' forecasts for every basin, and its mechanism (per-advisory storage, closest
+approach, the level by wind, the window of hours) is what is used here. The source is the Center itself, because for
+storms that reach a US county it is simpler and better founded:
+
+| | National Hurricane Center (checked here) | GDACS (as the sister project found it; not checked here) |
+| --- | --- | --- |
+| Cone | the Center's own | GDACS's own, drawn round the relayed track |
+| Wind radii | four distances per wind speed, one per quadrant | a circle at the largest of the four |
+| Requests for a new advisory | 2, 55 to 150 KB together | 3, 260 to 670 KB together, on a service that now and then answers HTTP 400 when its database is busy |
+| Terms | public domain, quoted above | not read for this feed |
+| Basins | Atlantic, East Pacific, Central Pacific | every basin |
+| Delay behind the warning centre | none: the Center's own files | not known |
+
+The basins GDACS adds hold no US county: Guam, the Northern Mariana Islands and American Samoa have none in the
+`counties` table. GDACS was reached once on the day (its list of cyclones answered in 0.7 seconds with two storms,
+neither of them current) and nothing more of it was read.
+
+Also checked at the Center and not used:
+- `https://mapservices.weather.noaa.gov/tropical/rest/services/tropical/NHC_tropical_weather/MapServer`: NOAA's map
+  service, 400 layers, with forecast points, track, cone and wind radii per storm slot (`AT1` and so on) as GeoJSON.
+  Layers 6 and 8 (AT1 forecast points and cone) answered `{"type":"FeatureCollection","features":[]}`. With no storm
+  there is nothing to check a parser against, and the service keeps no past advisory, so it could not be tested.
+- The same products as KMZ (`.../storm_graphics/api/AL092024_010adv_CONE.kmz`, `_TRACK.kmz`). The track file gives
+  its times as local time in words ("400 PM CDT Wed Sep 25 2024"); the shapefile tables give hours in UTC.
+
+Kept. Every storm in the list is stored (`cyclone_storms`); the Center lists the three basins from which a storm
+reaches a US county. An entry whose id is not `al`, `ep` or `cp` is counted as unresolved and not stored. A storm
+listed with no forecast files (its last advisory) is stored without a forecast. Every advisory read is kept for good
+(`cyclone_advisories`, `cyclone_points`, `cyclone_advisory_counties`), so two forecasts can be compared;
+`detail.shift` says how far the forecast moved since the advisory before. A storm has a current forecast while the
+list names forecast files for it and its newest advisory held is under 24 hours old.
+
+Times. The forecast counts from a fixed hour (00, 06, 12, 18 UTC) and the advisory is issued three hours later, so
+the forecast positions are 9, 21, 33 ... hours after the issue time. An advisory between the six-hourly ones (`10A`)
+carries a new position and the same forecast. The issue time is the list's; for a past advisory read by its address
+it is the radii table's time at hour 0.
+
+Counties. A county is tied by its centre, in one of three ways, and each stored tie says which in `tie` and in words
+in `basis`:
+- **cone**: the centre is inside the forecast cone. The cone is the Center's own. Its files say of it: "The cone
+  represents the probable track of the center of a tropical cyclone ... the entire track of a tropical cyclone can be
+  expected to remain within the cone roughly 60-70% of the time. It is important to note that the area affected by a
+  tropical cyclone can extend well beyond the confines of the cone".
+- **track**: the centre is outside the cone and the forecast track passes within 100 km of it. The cone is narrow in
+  the first day, some 50 km either side at 12 hours, so the county a storm is about to cross can lie outside it: at
+  Helene's advisory 14, six hours before the centre came ashore, Leon County (Tallahassee) was outside the cone and
+  30 km from the track.
+- **wind**: the centre is outside both and within a forecast 34, 50 or 64 kt wind radius: nearer a forecast position
+  than the distance the Center gives for the quadrant the county lies in. Between two forecast positions (12 hours
+  apart) the position and the radii are read hourly on a straight line, where both positions have that radius; where
+  only one has it, it counts at that position alone. Reading between positions is ours, not the Center's: without it
+  a fast storm's wind field steps over counties (Helene moved 520 km between two positions). The Center gives 64 kt
+  radii to 48 hours ahead and the others to 72.
+- For every tied county the closest approach of the forecast track to its centre is stored: the distance (`km`), the
+  earliest time at that distance (`closest_time`) and the storm's forecast maximum wind then (`wind_kt`), read
+  between the two forecast positions either side. A county inside the cone or near the track that is also within a
+  radius has the radius in `area_kt` and in its basis.
+- The test is on the centre only. A county the cone crosses without holding its centre is not tied by the cone.
+- The cone is thinned before it is stored and tested, so that it can be an alert's `geometry`: a vertex is left out
+  when it lies within 0.005 degrees (about half a kilometre) of the outline the others draw. Over the 74 past
+  advisories read, the whole cones held 18,451 county centres and the thinned ones differed on 12.
+- A storm near the 180th meridian is worked out in one unbroken frame of longitude round its position, and its cone
+  and wind areas are stored in that frame (a longitude can pass -180). Tested on a made-up case only.
+
+Level, per county. The three wind speeds are the Center's own classes; the 100 km and the hours are first settings
+and are not tuned.
+
+| Tied by | Level |
+| --- | --- |
+| cone or track | by the storm's forecast maximum wind at closest approach, because the centre may pass over: red at 64 kt or more (hurricane), orange at 50 to 63, yellow at 34 to 49 (tropical storm), none under 34 |
+| wind | by the strongest radius over the centre: red 64 kt, orange 50, yellow 34 |
+| cone or track, and within a radius | the higher of the two |
+
+A county's level counts only while the forecast time it goes by (closest approach; for a tie by wind alone the first
+hour a radius covers it) is within 72 hours ahead and no more than 12 hours past. A county further ahead is stored
+and shown and raises nothing yet. The 12 hours bridge the wait for the next advisory. The wind for the cone and the
+track is the storm's maximum, not the wind in the county, and every headline says so.
+
+Alerts. One per storm, id `cyclones:<storm id>` (`cyclones:al092024`), kind `cyclone`, raised while the storm has a
+current forecast and a county in the watch list is at yellow or higher inside the window. **The alert's level is the
+highest among the watched counties, not the storm's highest anywhere** (`detail.advisory_level` keeps that). A later
+advisory refreshes the same alert; the window reaching a county raises it with no new advisory; a forecast that moves
+away lowers and then ends it. `effective` is the issue time of the first advisory of the unbroken run for which the
+rule held; `expires` is the latest forecast time among the counties. `geometry` is the cone; `lon` and `lat` are the
+storm's position at issue time; `severity` is the storm's kind and wind ("Hurricane, 75 kt"). The headline leads with
+the county at the highest level, then the soonest, then the one with the most dollars. `detail` carries the storm
+(`storm_id`, `origin_name`, `name`, `storm_type`, `status`, `basin`, `center`, `url`, `storm_wind_kt`,
+`storm_gust_kt`), the advisory (`advisory`, `advisory_time`, `updated`, `max_forecast_kt`, `forecast_hours`,
+`forecast_to`, `previous_advisory`, `shift`, `advisories_held`, `crosses_180`), per county `km`, `basis`, `tie`,
+`closest_time`, `wind_kt`, `levels`, `area_kt` and `wind_time`, and `closest_approach` (the county the headline leads
+with), `level_reason`, `advisory_level`, `by_level`, `counties_tied`, `watched_tied`, `watched_later` (watched
+counties at a level further ahead than 72 hours), `lead_hours`, `past_hours`, `areas`, `hazard` and `counties_note`.
+`cyclones.features()` and `cyclones.forecast_map()` give the cone, the forecast line, the positions and the wind
+areas as GeoJSON for a map layer; nothing calls them yet.
+
+The same storm from two feeds. The Weather Service's hurricane and tropical storm warnings for counties are what
+`nws` reads, as alerts of kind `weather` (not seen: none was in force). The two are not merged: a storm can stand as
+a `cyclone` alert, from the forecast, and as `weather` alerts, from the warnings. The warnings are the official word
+for a county; the forecast is earlier and wider.
+
+A failed pass. The list failing, or answering with something that is not a list of storms, raises and changes
+nothing. An advisory whose files cannot be read, are not zips of shapefiles or are on another host is a part
+failure: nothing of that advisory is stored, the storm keeps the advisory it had, `cyclones:poll_warning` names it,
+and it is asked for again on the next pass.
+
+Checked live on 2026-12-20 between 18:18 and 18:50 UTC with the generic client name; the site did not refuse it and
+did not redirect. The list held no storm; a seed took 0.8 seconds and one request, and proposed no alert over 814
+watched counties. 148 zips of 74 past advisories of six storms were fetched through the feed's own functions, one
+request at a time at least a second apart (the first two answered in 0.1 and 1.0 seconds): Helene (2024, advisories 1 to 16 and
+10A), Ian (2022, 8 to 25), Milton (2024, 1 to 21), Beryl (2024, 28 to 40), Hone (2024, Central Pacific, 8, 10, 12)
+and Hilary (2023, East Pacific, 14, 16). All 74 built. Twelve were run against the seeded county list and are in
+the test:
+
+| Advisory | Counties tied (cone, track, wind) | Watched counties at a level inside the window | All-contract dollars in those |
+| --- | --- | --- | --- |
+| Helene 1, 23 Sep 2024 15:00, a 25 kt disturbance | 817 (802, 0, 15) | 8 yellow | $29.70B; Orange FL $21.79B and Hillsborough FL $6.99B, both by the 34 kt radius |
+| Helene 6, 24 Sep 21:00, 45 kt | 570 (503, 0, 67) | 4 red, 12 orange, 57 yellow | $94.61B |
+| Helene 10, 25 Sep 21:00, 75 kt | 548 (332, 2, 214) | 12 red, 16 orange, 82 yellow | $141.33B; largest Madison AL $28.82B (inside the cone at 45 kt, yellow), Orange FL $21.79B, Brevard FL $17.05B, Duval FL $8.57B, Hillsborough FL $6.99B (all by the 34 kt radius) |
+| Helene 14, 26 Sep 21:00, 110 kt | 470 (179, 62, 229) | 16 red, 13 orange, 89 yellow | $115.32B |
+| Helene 15, 27 Sep 03:00, 120 kt, about to come ashore | 464 (163, 73, 228) | 12 red, 24 orange, 72 yellow | $110.82B |
+| Helene 16, 27 Sep 09:00, 60 kt over Georgia | 419 (132, 71, 216) | 13 orange, 83 yellow | $53.15B |
+| Ian 23, 28 Sep 2022 11:00, 135 kt | 314 (278, 7, 29) | 8 red, 4 orange, 29 yellow | $80.87B; Orange FL and Brevard FL inside the cone, orange; Hillsborough FL red |
+| Milton 19, 9 Oct 2024 21:00, 105 kt | 79 (7, 13, 59) | 12 red, 2 orange, 24 yellow | $79.26B; Orange FL, Brevard FL and Hillsborough FL inside the cone, red |
+| Beryl 39, 8 Jul 2024 09:00, 70 kt at landfall | 373 (340, 25, 8) | 3 red, 7 orange, 2 yellow | $10.87B; Harris TX $7.22B, 45 km from the track, orange |
+| Hone 10, 24 Aug 2024 21:00, 55 kt | 1 (0, 0, 1) | 1 yellow | $0.06B: Hawaii County, by the 34 kt radius |
+| Hilary 14, 19 Aug 2023 21:00, 95 kt | 10 (3, 2, 5) | 1 orange, 7 yellow | $49.83B; San Diego CA $36.30B inside the cone, the track 2 km from its centre, orange |
+
+Helene 10A is the twelfth, with the forecast of 10. With the second tier loaded, Helene's advisory 10 holds 51
+second-tier sites inside the cone among its alerting counties ($9.27B in subawards, Huntsville $6.18B of it).
+
+The rule against each advisory as it stood. Every advisory of four storms was run as of its own issue time, for the
+watched county the centre went on to cross or pass beside. Where the centre came ashore is from the Center's public
+advisories, fetched the same day: Helene's of 27 September 03:00, "very close to making landfall in the Florida Big
+Bend"; Ian's of 28 September 18:00 and 21:00, the centre 40 km from Fort Myers and then 10 km east of Punta Gorda;
+Milton's of 10 October 00:00, "close to making landfall along the coast of west-central Florida"; Beryl's of 8 July
+09:00, "makes landfall near Matagorda Texas".
+
+| Storm, county | Cone first over the county's centre | County's level first counted | Then |
+| --- | --- | --- | --- |
+| Helene 2024, Taylor FL | advisory 1, 23 Sep 15:00, 84 hours before the centre arrived | advisory 3, 24 Sep 03:00, 72 hours before, red | red at every advisory to 15 but one: at advisory 10 the track lay 120 km west and Taylor was orange by the 50 kt radius. Not tied at 16 |
+| Ian 2022, Lee FL | advisory 18, 27 Sep 15:00, a little over a day before | advisory 11, 25 Sep 21:00, yellow by the 34 kt radius, about three days before; orange at 17; red from 18 | red to advisory 25. Until 27 September the forecast track ran to the north, toward Tampa, and Lee was 120 to 245 km from it |
+| Milton 2024, Sarasota FL | advisory 1, 5 Oct 15:00, 105 hours before | advisory 6, 6 Oct 21:00, 75 hours before, red | red at every advisory to 20 |
+| Beryl 2024, Matagorda TX | advisory 28, 5 Jul 15:00, at under 34 kt | advisory 30, 6 Jul 03:00, 54 hours before, orange | between orange and red five times in ten advisories, as the forecast wind at closest approach moved between 58 and 75 kt |
+
+What this shows and does not:
+- The lead is capped by the rule's own 72 hours. The cone was over Taylor and Sarasota a day earlier than that.
+- These are the advisories' own issue times. A user has less: the files appear some minutes after the issue time
+  (not measured, with no storm running) and the list is read every 30 minutes.
+- Four cases, all storms that came. Nothing here counts how often a county is at red for a storm that turns away.
+- The level moves when a forecast wind crosses 50 or 64 kt between advisories, and each move is a "raised" or a
+  "lowered" in the alert's history (Beryl). It also moves when the track shifts a county out of the cone (Helene 10).
+- The wind field of a large storm is wide and so is a five-day cone. Helene's advisory 10 counted $141B of contracts
+  in 110 watched counties, 82 of them at yellow: Orange County, Florida, 360 km from the track, by the 34 kt radius,
+  and Madison County, Alabama, inside the cone at 45 kt. The dollars are whole counties', as for every alert.
+
+Not read:
+- The coastal watch and warning lines in the same zip, storm surge products, wind speed probabilities, the
+  arrival-time graphics, the advisory text, and the outlook areas for storms that have not formed.
+- Storms of the West Pacific and other basins, which the Center does not list. Counties for Guam, the Northern
+  Mariana Islands, American Samoa and the Virgin Islands: the `counties` table has none, so a cone over the Virgin
+  Islands ties nothing and is not counted as unresolved.
+- Past positions of the storm (the best track).
+- Rain and inland flooding, which the forecast track does not describe. Helene's worst damage inland was from rain.
+
+Not verified:
+- A list entry during a real storm near land, and whether its `trackCone.zipFile` is the archive address (it is in the
+  Center's sample).
+- How long after the issue time the files appear, and whether the list names an advisory before its files are there.
+  If it does, the pass records a part failure and asks again 30 minutes later.
+- The kind words in a live list beyond `TD`, `TS` and `PTC` (the sample's). The files use `HU`, `MH`, `TS`, `TD`,
+  `STS`, `STD`, `PC`.
+- A position's status is the files' own word and is not always right: a forecast position after the storm has left
+  the tropics reads "Post-Tropical Cyclone" in one column and "Subtropical Storm" in another (the first is kept), and
+  a potential tropical cyclone's first position reads "Post-Tropical Cyclone" (the storm's title is used instead).
+- A cone in more than one part, a storm across the 180th meridian, and a Central Pacific list entry.
+
+Tested on rewritten samples only, and `tools/test_cyclones.py` says where: every list with a storm in it (the list
+holds only the present, so the Center's sample entry for Tropical Storm Franklin is rewritten to name each storm,
+advisory, issue time and files); two storms in one list; a forecast across the 180th meridian (Hone's moved 25.5
+degrees west); a file that fails, is not a zip or is on another host; radii read between positions, on a made-up
+track of two positions. The advisories themselves are real: Helene's advisory 10 is read from the Center's own bytes
+(the two zips with the files the feed does not read taken out), and eleven more are saved as the feed's reader gave
+them (the tables' columns it reads, and the cone thinned) and are put back into zips by the test.
+
+`tools/test_cyclones.py`: offline, 134 checks, on 15 files under `tests/fixtures/cyclones/` (99 KB), with a made-up
+database of 22 counties at their real centres. Which centres each cone holds was worked out apart from the code on
+the Center's whole cones with a winding-number test, the distances with the spherical law of cosines, and the
+closest approach by walking the track minute by minute (it agrees to 0.1 km, and in time to 2 minutes within 100 km
+of the track and 15 minutes at 500 km). Run on Python 3.9 with DuckDB 1.4.5 and on Python 3.12 with DuckDB 1.5.6.
+
 
 ### subawards: the second tier (USAspending)
 
