@@ -10,7 +10,7 @@ from fastapi import Body, Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.datastructures import MutableHeaders
-from . import alerts as A, ask as Q, auth as U, config as C, marks, news as N, seed
+from . import alerts as A, ask as Q, auth as U, config as C, marks, news as N, seed, situations as SIT
 from .db import close, connect, get_meta, lockdown, q, set_meta, tables
 from .feeds import discover
 
@@ -449,7 +449,14 @@ def alerts(scope: str = "focus", u: dict = Depends(U.active)):
             "ongoing_days": C.ALERT_ONGOING_DAYS, "late_days": C.ALERT_LATE_DAYS,
             "counts": {"new_or_changed": len(fresh), "new_for_you": sum(1 for a in live if a["new_for_you"]), "ongoing": len(live) - len(fresh),
                        "red_new_or_changed": sum(1 for a in fresh if a["level"] == "red" and a["status"] == "OPEN")},
+            "situations": SIT.current(sc, live),   # the counties where two or more kinds of alert stand at once, from the same alerts
             "feed_status": feed_status()}
+
+@app.get("/api/situations", dependencies=READ)
+def situations(scope: str = "focus", u: dict = Depends(U.active)):
+    """One fused picture per county where alerts of different kinds stand at once (dibwatch/situations.py has the rule)."""
+    sc = scope_of(scope)
+    return {"situations": SIT.current(sc, A.mark(A.current(sc), marks.seen(u["username"]))), "scope": sc, "rule": SIT.RULE}
 
 @app.post("/api/alerts/seen", dependencies=CHANGE)
 def alerts_seen(u: dict = Depends(U.active)):
@@ -471,6 +478,10 @@ async def ack(alert_id: str, request: Request, u: dict = Depends(U.active)):
 
 @app.get("/api/brief/{alert_id:path}", response_class=PlainTextResponse, dependencies=READ)
 def brief(alert_id: str, scope: str = "focus"):
+    if alert_id.startswith("situation:"):   # a situation's own text: what stands together over its counties
+        s = next((x for x in SIT.current(scope_of(scope)) if x["id"] == alert_id), None)
+        if s is None: raise HTTPException(404, "No such situation now")
+        return SIT.text(s)
     b = A.brief(alert_id, scope_of(scope))
     if b is None: raise HTTPException(404, "Unknown alert")
     return b

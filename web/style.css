@@ -74,6 +74,7 @@ body.lc #left, body.rc #right { display: none; }   /* a folded column leaves its
 .alert.lv-red { background: linear-gradient(90deg, #ff5a5226, #ff5a5200 70%) var(--panel2); } .alert.lv-red .risk { color: #ff8a84; }
 .alert.lv-orange { border-left-color: var(--warn); } .alert.lv-yellow { border-left: 4px dashed var(--yellow); } .alert.lv-none, .alert.lv-green { border-left-color: var(--muted); }
 .alert.is-replay { border-style: dashed; border-left-style: solid; }
+.alert.sit { border-left-width: 6px; } .alert.sit .say { color: var(--fg); line-height: 1.4; }
 .tags { display: flex; flex-wrap: wrap; gap: 4px; } .tags .tag { margin-right: 0; }
 .tag.kind { background: var(--line); color: var(--fg); } .tag.lv.red { background: var(--alertbg); color: #ffb1ac; } .tag.lv.orange { background: #3a2a12; color: #ffd08a; } .tag.lv.yellow { background: #33300f; color: #f3e48f; } .tag.lv.none, .tag.lv.green, .tag.lv.signal { background: var(--line); color: var(--muted); }
 .tag.wd { background: none; color: var(--muted); box-shadow: inset 0 0 0 1px var(--line); }

@@ -40,7 +40,7 @@
 <rect x="330" y="512" width="232" height="68" rx="8" fill="#101823" stroke="#2a3b52" stroke-width="1.5"/>
 <text x="344" y="535" font-size="14" fill="#e4ebf3" font-weight="600" text-anchor="start" >Question bar</text>
 <text x="550" y="535" font-size="11" fill="#8a9bb0" font-weight="400" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">ask.py</text>
-<text x="344" y="555" font-size="12" fill="#8a9bb0" font-weight="400" text-anchor="start" >ten read-only tools</text>
+<text x="344" y="555" font-size="12" fill="#8a9bb0" font-weight="400" text-anchor="start" >eleven read-only tools</text>
 <rect x="640" y="52" width="200" height="404" rx="8" fill="#101823" stroke="#2a3b52" stroke-width="1.5"/>
 <text x="654" y="75" font-size="14" fill="#e4ebf3" font-weight="600" text-anchor="start" >DuckDB</text>
 <text x="828" y="75" font-size="11" fill="#8a9bb0" font-weight="400" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">data/dib.duckdb</text>

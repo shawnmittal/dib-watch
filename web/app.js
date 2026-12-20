@@ -19,7 +19,7 @@ const S = { me: null, meta: null, sector: null, rows: [], byFips: new Map(), wei
 
 /* Alerts are of two sorts: an event over counties (a weather warning, a volcano notice) and a news signal about a supplier. */
 const HAZ = (a) => a.kind !== "news";
-const KIND = { weather: "WEATHER", volcano: "VOLCANO", ash: "ASH", news: "NEWS" };
+const KIND = { weather: "WEATHER", volcano: "VOLCANO", ash: "ASH", earthquake: "EARTHQUAKE", tsunami: "TSUNAMI", news: "NEWS" };
 const RANK = { red: 4, orange: 3, signal: 3, yellow: 2, green: 1 };
 const cap = (t) => t ? t[0].toUpperCase() + t.slice(1) : "";
 const ms = (t) => { const d = new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(t || "") ? t : (t || "") + "Z"); return isNaN(d) ? null : d.getTime(); };
@@ -251,7 +251,7 @@ async function loadAlerts(fresh = [], quiet = false) {
   const asked = scope(), opt = quiet ? QUIET : undefined;
   const [d, h] = await Promise.all([api(`/api/alerts?scope=${asked}`, opt), api(`/api/alerts/history?scope=${asked}`, opt).catch(() => ({ changes: [], days: 30 }))]);
   if (asked !== scope()) return;   // the view changed while this was loading; the newer request will paint
-  S.alerts = d.alerts; S.meta.poll = d.poll; S.news = d.news; S.feeds = d.feed_status || [];
+  S.alerts = d.alerts; S.situations = d.situations || []; S.meta.poll = d.poll; S.news = d.news; S.feeds = d.feed_status || [];
   S.info = { seen_at: d.seen_at, now: d.now, ongoing_days: d.ongoing_days, counts: d.counts || {} }; S.history = h.changes || []; S.historyDays = h.days || 30;
   renderFeeds();
   const replaying = S.alerts.some((a) => a.is_replay);
@@ -325,6 +325,17 @@ function newsCard(a, opt = {}) {
     ${opt.compact ? "" : `<div class="act">${ackPart(a)}${briefBtn(a)}</div>`}</div>`;
 }
 const card = (a, opt) => a.kind === "news" ? newsCard(a, opt) : hazardCard(a, opt);
+/* A situation: the counties where two or more kinds of alert stand at once, with the server's own sentences (built by rule, no model). */
+const AGREE = { linked: "ONE EVENT", may_follow: "MAY BE LINKED", separate: "SEPARATE", independent: "INDEPENDENT" };
+function situationCard(s) {
+  const cos = s.counties, title = cos.length === 1 ? `${cos[0].name}, ${cos[0].state}` : `${cos.length} counties`;
+  return `<div class="alert sit lv-${esc(s.level || "none")} ${s.is_replay ? "is-replay" : ""} ${s.new_for_you ? "isnew" : ""}">
+    <div class="tags">${s.is_replay ? '<span class="tag">REPLAY</span>' : s.new_for_you ? '<span class="tag new">NEW</span>' : ""}${s.kinds.map((k) => `<span class="tag ${k === "news" ? "nw" : "kind"}">${esc(KIND[k] || String(k).toUpperCase())}</span>`).join("")}${s.level ? `<span class="tag lv ${esc(s.level)}">${esc(s.level.toUpperCase())}</span>` : ""}${s.agreement ? `<span class="tag wd" title="${esc(s.reading)}">${esc(AGREE[s.agreement] || s.agreement)}</span>` : ""}</div>
+    <div class="top"><b>${esc(title)}</b><span class="risk num">${money(s.total)}</span></div>
+    ${s.sentences.map((t) => `<div class="cos say">${esc(t)}</div>`).join("")}
+    <div class="cos">${cos.slice(0, 4).map((c) => `<a data-f="${esc(c.fips)}">${esc(c.name)}, ${esc(c.state)}</a> ${money(c.total)}`).join(" · ")}${cos.length > 4 ? ` · and ${cos.length - 4} more` : ""}</div>
+    <div class="act"><a href="/api/brief/${encodeURIComponent(s.id)}?scope=${scope()}" data-brief="${esc(s.id)}" role="button">Brief</a></div></div>`;
+}
 function renderAlerts() {
   const n = ongoingDays(), nd = S.news || {}, where = isAll() ? "counties with Defense work" : "monitored counties";
   const order = (x, y) => (y.is_replay - x.is_replay) || ((y.new_for_you ? 1 : 0) - (x.new_for_you ? 1 : 0)) || ((RANK[y.level] || 0) - (RANK[x.level] || 0)) || ((y.dollars_at_risk || 0) - (x.dollars_at_risk || 0));
@@ -337,7 +348,9 @@ function renderAlerts() {
     A warning counts only where a county holds ${money(S.meta.spend_floor)} or more of ${isAll() ? "Defense contracts of any kind" : "monitored spend"}. Dollars are contract obligations for work performed in the county, not an estimate of damage. Red is the source's "Extreme", orange its "Severe".</details>`;
   const lv = (l) => l ? `<span class="tag lv ${esc(l)}">${esc(String(l).toUpperCase())}</span>` : "";
   const changes = S.history.map((h) => `<li><span class="num">${utc(h.changed_at)}</span><span><span class="tag ch ${esc(h.change)}">${esc(String(h.change).toUpperCase())}</span>${h.from_level ? `${lv(h.from_level)}<span aria-hidden="true">&rarr; </span>` : ""}${lv(h.level)}${esc(h.event || h.alert_id)}${h.status === "ENDED" && h.change !== "closed" ? " <em>(since closed)</em>" : ""}${h.found_running ? ` <em>(already running when first seen, ${utc(h.recorded_at)})</em>` : ""}</span></li>`).join("");
-  $("#alerts").innerHTML = `<div class="sechead sub"><h2>New or changed</h2><span class="fine">last ${daysText(n)}, or since you last looked</span></div>`
+  const sits = S.situations || [];
+  $("#alerts").innerHTML = (sits.length ? `<div class="sechead sub"><h2>What stands together</h2><span class="fine" title="${esc(sits[0].rule)}">counties under two or more kinds of alert</span></div>${sits.map(situationCard).join("")}` : "")
+    + `<div class="sechead sub"><h2>New or changed</h2><span class="fine">last ${daysText(n)}, or since you last looked</span></div>`
     + (fresh.map((a) => card(a)).join("") || `<div class="empty">Nothing new or changed over ${where}.${!S.alerts.length && can("analyst") ? " Use <b>Replay real event</b> to run a past storm through the same pipeline." : ""}</div>`)
     + `<details id="ongoing"${keep.og ? " open" : ""}><summary>Ongoing conditions <b class="badge">${ongoing.length}</b></summary>
         <p class="fine">Open alerts unchanged for ${daysText(n)} or more${acked ? `, and the ${acked} acknowledged` : ""}. Each comes back to the list above when its level changes.</p>

@@ -34,7 +34,7 @@ box(C2, 86, W2, 60, "Seed job", ["totals, suppliers, scores, second tier"], mono
 box(C2, 204, W2, 68, "Feed pollers", ["one module per feed:", "event to counties to an alert"], mono="feeds/", stroke=ALERT)
 box(C2, 296, W2, 68, "News poller", ["two rules pick out headlines"], mono="news.py", stroke=NEWS)
 box(C2, 404, W2, 68, "Language model", ["any OpenAI-compatible endpoint"], stroke=WARN, fill=PANEL2, tcol="#ffd08a")
-box(C2, 512, W2, 68, "Question bar", ["ten read-only tools"], mono="ask.py")
+box(C2, 512, W2, 68, "Question bar", ["eleven read-only tools"], mono="ask.py")
 # column 3: database
 box(C3, 52, W3, 404, "DuckDB", [], mono="data/dib.duckdb")
 for i, (head, sub, col) in enumerate((("Spend and risk scores", "per county: five sectors, All DIB", ACC), ("Suppliers and second tier", "by county; towns placed as sites", ACC),

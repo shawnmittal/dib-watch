@@ -97,6 +97,10 @@ database.
   raised or lowered), and every change is kept as history. "New or changed" holds what changed in the last day or
   since you last pressed "Mark all as seen"; the rest is folded away as ongoing conditions. A new install does not
   present warnings that were already days old as news. See "Alerts by change" below.
+- **What stands together:** where two or more kinds of alert are open over the same county (a weather warning beside
+  a news signal, an earthquake beside a tsunami message), the alert column opens with one card for it: what stands
+  there, the dollars and second-tier sites held there, and whether the signals belong together. The sentences are
+  built by rule from what the feeds stored; no model writes them. See "Situations" below.
 - **Feed status:** the page says when each outside source last answered and last failed, and why, and keeps saying
   it after a restart. A failed poll ends no alert.
 - **News signals:** reads the GDELT Project's file of news articles every 15 minutes, keeps headlines that name a
@@ -390,6 +394,28 @@ account, and the page adds what is new for the account looking.
 The two periods are settings: `DIB_ONGOING_DAYS` and `DIB_LATE_DAYS`, both 1 by default. `tools/test_changes.py`
 walks the whole life with a moved clock.
 
+## Situations
+
+An alert is one rule's reading of one feed. A situation is every open alert over the same county, side by side
+(`dibwatch/situations.py`, `GET /api/situations`).
+
+- **Which counties get a card:** two or more kinds of alert are open over the county in the view being looked at.
+  Two weather warnings are one kind and make no card. Counties under exactly the same set of alerts share one card.
+- **What it says:** a first sentence naming each alert with its level and start; a second with the county's dollars
+  and the second-tier sites inside the drawn areas (a site inside every drawn area is named first); a third with
+  the reading.
+- **The reading** is one of four words, each by a stated rule. `linked`: an earthquake and a tsunami message are one
+  event seen by two sources. `may_follow`: a news signal sorted as a closure, an outage, a fire or an accident,
+  whose coverage began after the hazard did, may be its consequence; the card says nothing confirms it. `separate`:
+  any other news signal, or one whose coverage began first. `independent`: two official hazards of different kinds.
+  A card that holds a replay gives no reading.
+- The card's Brief gives the same as plain text, and the question bar has a lookup for it.
+
+The rule is a starting point: on most days no county is under two kinds of alert and the section is not shown.
+`tools/test_situations.py` checks the rule, the grouping and the sentences word for word on made-up alerts; no real
+pair of alerts of different kinds was open while this was built, so it has been seen live only with one made-up
+news signal placed beside a real weather warning.
+
 ## Layout
 
 - `dibwatch/config.py`: sectors, window, weights, spend floor, replay events, the alert periods
@@ -399,15 +425,17 @@ walks the whole life with a moved clock.
   life of an alert, shared by live and replay
 - `dibwatch/feeds/`: one module per feed, found by file name (`nws`, `volcanoes`, and the second tier); the rules for
   writing one are in `docs/feeds.md`. `dibwatch/http.py`: the one paced, retrying client they share
+- `dibwatch/situations.py`: one fused picture per county where alerts of different kinds stand at once
 - `dibwatch/sites.py`: points below the county, tied to an event's own area
 - `dibwatch/auth.py`: accounts, password hashing, sessions, roles, audit log, and the account command line;
   `dibwatch/marks.py`: who acknowledged what, and when each account last looked
 - `dibwatch/news.py`: news signals from GDELT; `dibwatch/news_names.json`: everyday names for suppliers
-- `dibwatch/ask.py`: question bar: the ten tools, the system prompt and the model loop
+- `dibwatch/ask.py`: question bar: the eleven tools, the system prompt and the model loop
 - `tools/guard_test.py`: guard test for model-written queries; `tools/news_test.py`: offline checks of the news matching rules
 - `tools/ask_test.py`: question-bar limits against a stand-in model server (too many lookups, too much data, a refused request, a figure from memory), and that the database clock is UTC; `tools/ask_questions.py`: 22 kept questions put to the real model, each checked against facts in the seeded data (`tools/ask_questions.json`)
 - `tools/auth_test.py`: sign-in and permission test against a running test instance
 - `tools/test_http.py`: what the shared HTTP client will open, on a first request and on a redirect; `tools/test_env.py`: the settings file is read before anything else; `tools/test_pools.py`: a feed or a model that hangs cannot hold up the rest
+- `tools/test_situations.py`: offline check of situations on made-up alerts
 - `tools/test_changes.py`, `tools/test_nws.py`, `tools/test_volcanoes.py`, `tools/test_subawards.py`: offline tests of
   the alert life and of each feed's parsing, on saved real samples under `tests/fixtures/`
 - `Dockerfile`, `requirements.lock`: the container image and its exact, hashed dependencies; `deploy/k8s/`: Kubernetes

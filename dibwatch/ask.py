@@ -210,6 +210,19 @@ def alert_changes(days=2):
             "note": "One row per change to a live alert, newest first: opened, reopened (back after ending), raised or lowered (its level changed), closed, acknowledged. "
                     "Closed alerts stay in this list. Replays are never recorded here. The list is cut at 60 rows; for counts over a longer period use query_database on alert_changes."}, ["DIB-Watch alert history"]
 
+def situations(sector=None):
+    """The counties where alerts of two or more kinds stand at once, each with the sentences the dashboard shows."""
+    from . import situations as SIT   # here, not at the top: that module reads alerts, as this one does
+    scope = scope_of(sector or "all")
+    rows = SIT.current(scope)
+    return {"situations": [{"counties": [{"county": label(c["name"], c["state"], c["fips"]) if c.get("name") else c["fips"], "fips": c["fips"], "defense_contracts": usd(c["total"])} for c in s["counties"][:8]], "county_count": len(s["counties"]),
+                            "kinds": s["kinds"], "level": s["level"], "what_stands": " ".join(s["sentences"]), "reading": s["agreement"],
+                            "alerts": [{"event": a["event"], "kind": a["kind"], "level": a["level"], "since": a["began"], "replay": a["is_replay"]} for a in s["alerts"]],
+                            "sites": [x["text"] or x["name"] for x in s["sites"][:5]]} for s in rows[:12]],
+            "situation_count": len(rows), "view": "all Defense contracts" if scope == "all" else "the five sectors",
+            "note": SIT.RULE + " reading is one of: linked (one event seen by two sources), may_follow (a news signal that may be a consequence of the hazard; unconfirmed), separate, independent. "
+                    "An empty list means no county is under two kinds of alert now; the single alerts are in weather_warnings and news_signals."}, ["DIB-Watch alerts, fused by county"]
+
 def news_signals():
     out = []
     for a in A.current():
@@ -350,6 +363,8 @@ TOOLS = [
      P(sector=dict(SECTOR_P, description="Optional: count only this sector's spend, or all for every Defense contract")), "Checking warnings"),
     (alert_changes, "What changed in the alerts lately: every alert opened, back after ending, raised or lowered in level, closed or acknowledged in the last days, newest first. Use it for questions like what is new since yesterday or what ended today.",
      P(days={"type": "integer", "description": "How many days back, 1 to 30; default 2"}), "Reading alert changes"),
+    (situations, "Counties where two or more KINDS of alert stand at once (a weather warning beside a news signal, an earthquake beside a tsunami message), each with what stands there, the dollars and sites held there, and whether the signals belong together. Use it for questions like where do signals pile up, what needs attention first, or is the news about a county explained by a warning there.",
+     P(sector=SECTOR_P), "Reading what stands together"),
     (news_signals, "Unverified news signals open now: headlines that name a tracked supplier and report a disruption (explosion, fire, strike, layoffs, closure, cyberattack), or a burst of incident headlines located in one monitored county. Each has the top headline with its link, the counties and the spend involved.",
      P(), "Checking news signals"),
     (query_database, "Run one read-only SQL SELECT (DuckDB dialect) over the DIB-Watch database. Use it for counts, totals, group-bys, filters and comparisons across many counties that the other tools cannot do. At most 100 rows come back, so aggregate or LIMIT. Include fips and county when listing counties.\n" + SCHEMA,
@@ -379,6 +394,7 @@ What the system holds:
 - The second tier, when loaded: what prime contractors report paying to subcontractors, by county and by town, and the towns as sites that an alert lists when they lie inside a warned area.
 - Volcano notices: USGS alert levels for US volcanoes and the Washington centre's ash advisories, tied to counties. Orange and red raise an alert of kind volcano; they come back from the warnings tool with the weather warnings.
 - News signals: headlines collected by the GDELT Project that name a supplier tracked in the five sectors or cluster in one of their counties, sorted by a language model. They are unverified. When you report one, call it an unverified news signal and give its top headline as a link.
+- Situations: the counties where alerts of two or more kinds stand at once, with a sentence on whether they belong together, built by rule. The situations tool returns them.
 - Data Commons for any other public statistic about a place.
 
 Rules:
