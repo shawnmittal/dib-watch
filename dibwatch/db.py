@@ -95,6 +95,13 @@ def select(sql, max_rows=100, timeout=6):
     finally: timer.cancel(); done.set()
     return cols, rows[:max_rows], len(rows) > max_rows
 
+REGISTERED = []
+def register(sql):
+    """A module's own tables (a feed's detail tables), created when the file is opened. Call at import time."""
+    REGISTERED.append(sql)
+    if _con is not None:
+        with LOCK: _con.execute(sql)
+
 RUNTIME = """
 CREATE TABLE IF NOT EXISTS alerts (alert_id VARCHAR PRIMARY KEY, event VARCHAR, severity VARCHAR, headline VARCHAR, effective VARCHAR, expires VARCHAR,
   source VARCHAR, is_replay BOOLEAN, status VARCHAR, first_seen TIMESTAMP, dollars_at_risk DOUBLE, supplier_count INTEGER, county_count INTEGER);
@@ -102,8 +109,23 @@ CREATE TABLE IF NOT EXISTS alert_counties (alert_id VARCHAR, fips VARCHAR);
 ALTER TABLE alerts ADD COLUMN IF NOT EXISTS kind VARCHAR DEFAULT 'weather';
 ALTER TABLE alerts ADD COLUMN IF NOT EXISTS detail VARCHAR;
 ALTER TABLE alert_counties ADD COLUMN IF NOT EXISTS amount DOUBLE;
-ALTER TABLE alerts ADD COLUMN IF NOT EXISTS acked_by VARCHAR;
-ALTER TABLE alerts ADD COLUMN IF NOT EXISTS acked_at TIMESTAMP;
+-- The life of an alert (dibwatch/alerts.py). began: when the condition began by the source's own account. first_seen: when
+-- this system first stored it. changed_at: when it last changed (opened, back after ending, level raised or lowered); for
+-- an alert that was already running when first seen (found_running) the opening is dated at began. closed_at: when it ended.
+-- Whether an alert is acknowledged is its status; who did it and when is kept in the accounts file (dibwatch/marks.py).
+ALTER TABLE alerts ADD COLUMN IF NOT EXISTS began TIMESTAMP;
+ALTER TABLE alerts ADD COLUMN IF NOT EXISTS changed_at TIMESTAMP;
+ALTER TABLE alerts ADD COLUMN IF NOT EXISTS last_change VARCHAR;
+ALTER TABLE alerts ADD COLUMN IF NOT EXISTS found_running BOOLEAN;
+ALTER TABLE alerts ADD COLUMN IF NOT EXISTS closed_at TIMESTAMP;
+ALTER TABLE alerts ADD COLUMN IF NOT EXISTS level VARCHAR;      -- red, orange, yellow or green on one scale for every kind; severity keeps the source's own word
+ALTER TABLE alerts ADD COLUMN IF NOT EXISTS lon DOUBLE;
+ALTER TABLE alerts ADD COLUMN IF NOT EXISTS lat DOUBLE;
+ALTER TABLE alerts ADD COLUMN IF NOT EXISTS geometry VARCHAR;   -- the event's own area as GeoJSON text, when the source gives one
+-- One row per change to a live alert: opened, reopened, raised, lowered, closed, acknowledged. changed_at: the time the
+-- change counts from (as alerts.changed_at). recorded_at: this system's clock when it wrote the row.
+CREATE TABLE IF NOT EXISTS alert_history (alert_id VARCHAR, changed_at TIMESTAMP, change VARCHAR, level VARCHAR, from_level VARCHAR,
+  found_running BOOLEAN, recorded_at TIMESTAMP, note VARCHAR);
 CREATE TABLE IF NOT EXISTS news_files (name VARCHAR PRIMARY KEY, state VARCHAR, read_at TIMESTAMP, articles INTEGER, kept INTEGER);
 CREATE TABLE IF NOT EXISTS news_articles (url VARCHAR, supplier VARCHAR, seen TIMESTAMP, source VARCHAR, title VARCHAR, title_key VARCHAR, fips VARCHAR, states VARCHAR,
   is_replay BOOLEAN, verdict VARCHAR, category VARCHAR, state_hint VARCHAR, alert_id VARCHAR, PRIMARY KEY (url, supplier));
@@ -126,6 +148,7 @@ def connect():
         _con = duckdb.connect(str(DB_PATH))
         _con.execute("SET GLOBAL TimeZone='UTC'")   # now() and current_date follow the machine's zone otherwise, and every stored time here is UTC
         _con.execute(RUNTIME)
+        for sql in REGISTERED: _con.execute(sql)
     return _con
 
 def close():
@@ -170,3 +193,7 @@ def bulk(table, rows):
 
 def set_meta(key, value):
     w("INSERT OR REPLACE INTO meta VALUES (?, ?)", [key, str(value)])
+
+def get_meta(key, default=None):
+    r = q("SELECT value FROM meta WHERE key = ?", [key])
+    return r[0]["value"] if r else default

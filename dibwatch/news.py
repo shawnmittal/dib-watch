@@ -184,13 +184,15 @@ Reply with only one JSON object: {{"incident": true or false, "category": one of
 
 # ---------- turning sorted headlines into alerts ----------
 def save(aid, is_new, event, headline, first, last, counties, dollars, nsup, detail, is_replay):
-    """Create or refresh one news alert. counties maps county to the dollars at risk there, or None for the county's whole monitored spend."""
-    expires = iso(last + C.NEWS_TTL_HOURS * HOUR); body = json.dumps(detail)
-    ops = [(f"INSERT OR REPLACE INTO alerts ({A.COLS}) VALUES (?,?,NULL,?,?,?,'GDELT news, unverified',?,'OPEN',now(),?,?,?,'news',?)", [aid, event, headline, iso(first), expires, is_replay, dollars, nsup, len(counties), body])
-           if is_new else ("UPDATE alerts SET expires = ?, dollars_at_risk = ?, county_count = ?, detail = ? WHERE alert_id = ?", [expires, dollars, len(counties), body, aid]),
-           ("DELETE FROM alert_counties WHERE alert_id = ?", [aid])]
-    if counties: ops.append(("INSERT INTO alert_counties (alert_id, fips, amount) VALUES (?,?,?)", [(aid, f, amt) for f, amt in counties.items()], True))
-    tx(ops)   # one transaction, so a reader never sees the signal without its counties
+    """Create or refresh one news alert. counties maps county to the dollars at risk there, or None for the county's whole monitored spend.
+    It is stored through alerts.store(), so a signal has the same life as any other alert: opened, then closed when it clears."""
+    expires = iso(last + C.NEWS_TTL_HOURS * HOUR)
+    if is_new: start = iso(first)
+    else:   # a refresh keeps what the signal was raised with: its name, its first headline, its start
+        old = q("SELECT event, headline, effective, supplier_count FROM alerts WHERE alert_id = ?", [aid])[0]
+        event, headline, start, nsup = old["event"], old["headline"], old["effective"], old["supplier_count"]
+    A.store({"alert_id": aid, "kind": "news", "event": event, "headline": headline, "effective": start, "expires": expires, "source": "GDELT news, unverified",
+             "detail": detail, "counties": counties, "dollars_at_risk": dollars, "supplier_count": nsup, "county_count": len(counties)}, is_replay)
 
 def place(a, s):
     """The supplier's counties that one article points to: the state named in the headline first, then the places in its text."""
@@ -285,7 +287,7 @@ def cycle(max_files=8):
         STATUS["error"] = None
     except (urllib.error.URLError, OSError, ValueError, KeyError) as e:   # headlines wait unsorted until the model is back
         new = []; STATUS["error"] = f"The model did not sort the headlines: {str(getattr(e, 'reason', e))[:120]}"
-    w("UPDATE alerts SET status = 'ENDED' WHERE kind = 'news' AND NOT is_replay AND status IN ('OPEN','ACK') AND expires < ?", [iso(now)])
+    A.end([r["alert_id"] for r in q("SELECT alert_id FROM alerts WHERE kind = 'news' AND NOT is_replay AND status IN ('OPEN','ACK') AND expires < ?", [iso(now)])])
     old = now - datetime.timedelta(days=C.NEWS_KEEP_DAYS)
     for table, col in (("news_articles", "seen"), ("news_hits", "seen"), ("news_files", "read_at")): w(f"DELETE FROM {table} WHERE {col} < ?" + ("" if table == "news_files" else " AND NOT is_replay"), [old])
     return new

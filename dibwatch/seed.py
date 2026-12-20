@@ -4,11 +4,16 @@ Run with the app stopped:   .venv/bin/python -m dibwatch.seed                   
                             .venv/bin/python -m dibwatch.seed spend dc              (chosen steps)
                             .venv/bin/python -m dibwatch.seed spend:all suppliers:all scores   (refresh one view and leave the others as they are)
                             .venv/bin/python -m dibwatch.seed --if-empty            (seed only when nothing is there yet; the container runs this at start)
+                            .venv/bin/python -m dibwatch.seed --list                (every step, and which ones a plain run leaves out)
+
+The steps after "replay" are the feed modules in dibwatch/feeds that have a seed() of their own. A feed that marks
+itself SEED_DEFAULT = False (it is slow or optional) runs only when named.
 """
 import collections, datetime, json, math, os, sys, threading, time
 from concurrent.futures import ThreadPoolExecutor
 from . import config as C, sources as S, geo
 from .db import connect, q, w, bulk, set_meta, tables, tx
+from .feeds import discover
 
 FETCH = threading.Lock()   # two first visits to the same county must not both insert its rows
 
@@ -176,6 +181,8 @@ def replay():
         log(f"  replay {ev['id']}: {len(alerts)} warnings, {len({c for a in alerts for c in a['fips']})} counties, types {collections.Counter(a['event'] for a in alerts).most_common(4)}")
 
 STEPS = {"shapes": shapes, "spend": spend, "suppliers": suppliers, "dc": dc, "fema": fema, "scores": scores, "replay": replay}
+FEEDS = {m.NAME: m for m in discover() if hasattr(m, "seed")}      # feed modules with a seed step of their own, run after the steps above
+DEFAULT = list(STEPS) + [n for n, m in FEEDS.items() if getattr(m, "SEED_DEFAULT", True)]
 SEEDED = {"counties", "county_spend", "county_scores", "county_stats", "hazards"}
 def seeded():
     """True when a full seed has finished: the tables the app needs, the map shapes and the finish mark are all there."""
@@ -184,17 +191,33 @@ def seeded():
 
 def main(argv):
     C.load_env(); connect()
-    if "--if-empty" in argv:   # container start: seed a new volume once, leave a seeded one alone
+    if "--list" in argv:
+        for name in STEPS: print(f"{name:12} base")
+        for name, m in FEEDS.items(): print(f"{name:12} feed{'' if name in DEFAULT else ', only when named'}  {(m.__doc__ or '').strip().splitlines()[0]}")
+        return
+    if_empty = "--if-empty" in argv
+    if if_empty:   # container start: seed a new volume once, leave a seeded one alone
         if seeded(): return log("already seeded, nothing to do")
         shipped = all((C.REPLAY / f"{ev['id']}.json").exists() for ev in C.REPLAY_EVENTS)
-        argv = [s for s in STEPS if not (s == "replay" and shipped)]   # the replay files come with the code
+        argv = [s for s in DEFAULT if not (s == "replay" and shipped)]   # the replay files come with the code
+    argv = [a for a in argv if not a.startswith("--")]
     if (not argv or "dc" in argv) and not os.environ.get("DC_API_KEY"):   # say so now, not several minutes into the run
         sys.exit("DC_API_KEY is not set. Get a free key at https://apikeys.datacommons.org and put DC_API_KEY=<key> in .env.")
-    for arg in (argv or list(STEPS)):   # "spend:all" runs a step for the named views only
+    unknown = [a for a in argv if a.partition(":")[0] not in STEPS and a not in FEEDS]
+    if unknown: sys.exit(f"Unknown step {unknown}. Run with --list to see the steps.")
+    failed = []
+    for arg in (argv or DEFAULT):   # "spend:all" runs a step for the named views only
         name, _, only = arg.partition(":")
-        log(arg); STEPS[name](only.split(",")) if only else STEPS[name]()
+        log(arg)
+        if name in STEPS: STEPS[name](only.split(",")) if only else STEPS[name]()
+        else:
+            try: log(f"  {FEEDS[name].seed()}")
+            except Exception as e:   # a later feed that is down must not undo the base seed; the summary says which
+                failed.append(name); log(f"  FAILED: {type(e).__name__}: {str(e)[:300]}"); continue
+        set_meta(f"seeded:{name}", C.utcnow().strftime("%Y-%m-%d %H:%M UTC"))
     set_meta("seeded_at", C.utcnow().strftime("%Y-%m-%d %H:%M UTC"))
-    log("done")
+    log("done" if not failed else f"done, with failures: {failed}")
+    if failed and not if_empty: sys.exit(1)
 
 if __name__ == "__main__":
     main(sys.argv[1:])

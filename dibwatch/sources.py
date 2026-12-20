@@ -70,8 +70,6 @@ def fema_declarations(since_fy=2016):
         if len(part) < 10000: return rows
 
 # ---- Weather
-def nws_active():
-    return _call("https://api.weather.gov/alerts/active?severity=Severe,Extreme", tries=2, timeout=40)
 def iem_events(valid):
     return _call("https://mesonet.agron.iastate.edu/api/1/vtec/county_zone.geojson?valid=" + urllib.parse.quote(valid), timeout=180)
 def us_atlas():

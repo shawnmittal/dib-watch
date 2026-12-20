@@ -3,15 +3,18 @@
 Run:  .venv/bin/uvicorn dibwatch.app:app --host 127.0.0.1 --port 8600
 One process only: it owns the DuckDB file and keeps the alert stream and sign-in throttle in memory.
 """
-import asyncio, collections, contextlib, json, os, signal, threading, time
+import asyncio, collections, contextlib, datetime, json, os, signal, threading, time
 from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import urlsplit
 from fastapi import Body, Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.datastructures import MutableHeaders
-from . import alerts as A, ask as Q, auth as U, config as C, news as N, seed, sources as S
-from .db import close, connect, lockdown, q, tables, w
+from . import alerts as A, ask as Q, auth as U, config as C, marks, news as N, seed
+from .db import close, connect, get_meta, lockdown, q, set_meta, tables
+from .feeds import discover
+
+FEEDS = {m.NAME: m for m in discover()}   # imported before the database is opened, so each feed's own tables are declared
 
 C.load_env()
 ready = False
@@ -23,8 +26,9 @@ async def lifespan(_):
     if not seed.SEEDED <= have:   # a seed that never ran, or stopped part way
         raise RuntimeError("No seeded data, or the seed job did not finish. Run: .venv/bin/python -m dibwatch.seed")
     U.init(); await asyncio.to_thread(U.nobody)   # the stand-in hash is made now, so the first unknown username takes no longer than any other
+    await asyncio.to_thread(A.migrate)   # a database from before alerts had a history is brought up to date in place
     lockdown()
-    tasks = [asyncio.create_task(poller()), asyncio.create_task(news_poller())]
+    tasks = [asyncio.create_task(poller(p)) for p in POLLERS.values() if p["on"]]
     # The server waits for open responses before it runs the shutdown half of this function, and an alert stream never
     # ends by itself. So end the streams as soon as the stop signal arrives, then hand the signal on to the server.
     loop = asyncio.get_running_loop()
@@ -44,7 +48,6 @@ async def lifespan(_):
     await asyncio.to_thread(close)   # waits for a write in progress, then writes the DuckDB log into the main file
 app = FastAPI(title="DIB-Watch", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)   # no API explorer: it would be a page anyone could open without signing in
 clients = set()
-poll = {"last": None, "warnings": 0, "error": None, "polls": 0}
 
 def broadcast(msg):
     """Tell every open dashboard to refresh. Call it from the event loop only (the queues are not thread-safe)."""
@@ -110,26 +113,105 @@ class Hardening:
                 await send({"type": "http.response.body", "body": b"Request too large."})
 app.add_middleware(Hardening)
 
-async def poller():
-    while True:
-        try:
-            payload = await asyncio.to_thread(S.nws_active)
-            await asyncio.to_thread(A.save_capture, payload)
-            new, n = await asyncio.to_thread(A.ingest_live, payload)
-            poll.update(last=C.utcnow().strftime("%Y-%m-%d %H:%M UTC"), warnings=n, error=None, polls=poll["polls"] + 1)
-            broadcast({"type": "refresh", "new": new})
-        except Exception as e:  # keep polling; the dashboard shows the error
-            poll["error"] = str(e)[:200]; broadcast({"type": "refresh", "new": []})
-        await asyncio.sleep(C.POLL_SECONDS)
+# ---------- pollers ----------
+# Each runs in a worker thread after the engine is locked, so it may write tables but the engine itself reads no file.
+# A poller that fails says so in its status (shown by /api/alerts) and tries again at its next turn. The time of the
+# last success and of the last failure, with its reason, are kept in the database, so they are still on the page after
+# a restart. A failed poll ends no alert: what the source said last stays until it answers again.
+def stamp(t=None): return (t or C.utcnow()).strftime("%Y-%m-%d %H:%M UTC")
 
-async def news_poller():
+def _on(name):
+    """DIB_POLLERS=none turns every poller off (a test server); a list of names keeps only those."""
+    want = os.environ.get("DIB_POLLERS", "").strip().lower()
+    return want != "none" and (not want or name in [x.strip() for x in want.split(",")])
+
+def feed_job(feed):
+    """One pass of a feed module: poll the source, then let the feed propose its alerts."""
+    def job():
+        new = feed.poll() or []
+        if hasattr(feed, "evaluate"):
+            r = A.evaluate_feed(feed); new = r["new"]
+        return (feed.counts() if hasattr(feed, "counts") else {}), new, get_meta(f"{feed.NAME}:poll_warning") or None
+    return job
+
+def news_job():
+    new = N.cycle()
+    return {"behind": N.STATUS["behind"]}, new, N.STATUS["error"]   # the model not sorting headlines is a part failure: the files were still read
+
+SPACED = 6 * 3600   # a poller this slow or slower does not run at once on a restart: see _first_wait()
+POLLERS = {}
+def add_poller(name, label, note, job, every):
+    POLLERS[name] = {"name": name, "label": label, "note": note, "job": job, "every_seconds": every, "on": _on(name), "last_run": None, "last_ok": None, "error": None, "warning": None, "runs": 0, "counts": {}}
+for _f in FEEDS.values():
+    if hasattr(_f, "poll") and _f.NAME == "nws": add_poller(_f.NAME, _f.LABEL, _f.NOTE, feed_job(_f), _f.POLL_SECONDS)
+add_poller("news", "GDELT news files", "The news articles GDELT has read, published every 15 minutes; headlines are sorted by the language model.", news_job, C.NEWS_POLL_SECONDS)
+for _f in FEEDS.values():
+    if hasattr(_f, "poll") and _f.NAME != "nws": add_poller(_f.NAME, _f.LABEL, _f.NOTE, feed_job(_f), _f.POLL_SECONDS)
+
+def note_failure(name, error):
+    """Keep a poller's last failure in the database, so it is still on the page after a restart."""
+    set_meta(f"app:poll_failed:{name}", stamp()); set_meta(f"app:poll_error:{name}", error)
+
+STALE_AFTER = 3   # a feed whose last success is older than this many of its own intervals is shown as stale
+def _age(text):
+    """Seconds since a stored time, 'YYYY-MM-DD HH:MM UTC'; None when there is none."""
+    try: return (C.utcnow() - datetime.datetime.strptime(str(text)[:16], "%Y-%m-%d %H:%M")).total_seconds()
+    except (TypeError, ValueError): return None
+
+# Sources read once by the seed job and not polled: label, the seed step that reads it, a standing note.
+SEEDED_ROWS = (("usaspending", "USAspending contract totals", "spend", "County totals, suppliers and awards; read by the seed job, and once per county when it is first opened."),
+               ("datacommons", "Data Commons workforce figures", "dc", "Read by the seed job, and once per county when it is first opened."),
+               ("fema", "FEMA disaster declarations", "fema", "Read by the seed job."))
+
+def feed_status():
+    """One line per outside source: when it last answered, when it last failed and why.
+    state: 'failing' when the last failure is newer than the last success; 'off' when its poller is not running on this
+    server; 'stale' when the last success is older than STALE_AFTER of its intervals; 'seeded' for a source the seed job
+    reads once; otherwise 'ok'. warning is a part failure the last pass survived."""
+    m = {r["key"]: r["value"] for r in q("SELECT key, value FROM meta WHERE key LIKE 'app:poll%' OR key LIKE 'seeded:%' OR key = 'seeded_at'")}
+    rows = []
+    for name, p in POLLERS.items():
+        ok, bad = m.get(f"app:polled:{name}") or m.get(f"seeded:{name}"), m.get(f"app:poll_failed:{name}")
+        failing = bool(bad) and (not ok or bad[:16] > ok[:16]); age = _age(ok)
+        rows.append({"id": name, "label": p["label"], "note": p["note"], "last_success": ok, "last_failure": bad, "error": m.get(f"app:poll_error:{name}") if bad else None,
+                     "warning": p["warning"], "polling": p["on"], "every_seconds": p["every_seconds"], "counts": p["counts"],
+                     "state": "off" if not p["on"] else "failing" if failing else "stale" if age is None or age > STALE_AFTER * p["every_seconds"] + 600 else "ok"})
+    for name, label, step, note in SEEDED_ROWS:
+        rows.append({"id": name, "label": label, "note": note, "last_success": m.get(f"seeded:{step}") or m.get("seeded_at"), "last_failure": None, "error": None, "warning": None,
+                     "polling": False, "every_seconds": None, "counts": {}, "state": "seeded"})
+    for f in FEEDS.values():   # a feed with a seed step and no poller: second-tier data and the like
+        if f.NAME in POLLERS or not hasattr(f, "seed"): continue
+        done = m.get(f"seeded:{f.NAME}")
+        rows.append({"id": f.NAME, "label": f.LABEL, "note": f.NOTE, "last_success": done, "last_failure": None, "error": None, "warning": None, "polling": False, "every_seconds": None,
+                     "counts": {}, "state": "seeded" if done else "absent"})
+    return rows
+
+def poll_view():
+    """The Weather Service poller in the shape older clients read."""
+    p = POLLERS["nws"]
+    return {"last": p["last_ok"], "warnings": p["counts"].get("warnings", 0), "error": p["error"], "polls": p["runs"]}
+
+def _first_wait(p):
+    """A feed polled every six hours or less often waits until its interval has passed since it last ran, so a restart does not ask the source again."""
+    if p["every_seconds"] < SPACED: return 0
+    age = _age(get_meta(f"app:polled:{p['name']}") or get_meta(f"seeded:{p['name']}"))
+    return 0 if age is None else max(0, p["every_seconds"] - age)
+
+async def poller(p):
+    await asyncio.sleep(await asyncio.to_thread(_first_wait, p))
     while True:
+        new, changed, began = [], [], C.utcnow()
         try:
-            new = await asyncio.to_thread(N.cycle)
-            if new: broadcast({"type": "refresh", "new": new})
-        except Exception as e:  # GDELT unreachable or a bad file: say so and try again
-            N.STATUS["error"] = f"News feed error: {str(e)[:160]}"
-        await asyncio.sleep(2 if N.STATUS["behind"] else C.NEWS_POLL_SECONDS)
+            counts, new, warning = await asyncio.to_thread(p["job"])
+            p.update(last_ok=stamp(), error=None, warning=warning and str(warning)[:300], counts=counts)
+            await asyncio.to_thread(set_meta, f"app:polled:{p['name']}", p["last_ok"])
+        except Exception as e:  # keep polling; the dashboard shows the error, and the failure is kept (feed_status)
+            p["error"] = f"{type(e).__name__}: {str(e)[:300]}"
+            with contextlib.suppress(Exception): await asyncio.to_thread(note_failure, p["name"], p["error"])
+        with contextlib.suppress(Exception): changed = await asyncio.to_thread(A.changed_since, began)   # alerts raised or reopened by this pass
+        p["last_run"] = stamp(); p["runs"] += 1
+        if new or changed or p["name"] == "nws" or p["error"]: broadcast({"type": "refresh", "new": new, "changed": changed})
+        await asyncio.sleep(2 if p["name"] == "news" and N.STATUS["behind"] else p["every_seconds"])
 
 # ---------- health, for a process supervisor or Kubernetes; no sign-in and nothing worth hiding ----------
 @app.get("/healthz")
@@ -188,7 +270,7 @@ def user_reset(user_id: int, request: Request, u: dict = Depends(U.active)):
 
 @app.delete("/api/users/{user_id}", dependencies=ADMIN)
 def user_delete(user_id: int, request: Request, u: dict = Depends(U.active)):
-    gone = U.delete_user(user_id, u["id"]); U.audit(u["username"], "account_deleted", gone["username"], U.client_ip(request)); return {"ok": True}
+    gone = U.delete_user(user_id, u["id"]); marks.forget(gone["username"]); U.audit(u["username"], "account_deleted", gone["username"], U.client_ip(request)); return {"ok": True}
 
 @app.get("/api/audit", dependencies=[Depends(U.role("admin"))])
 def audit(limit: int = 200): return {"entries": U.audit_log(limit)}
@@ -212,7 +294,7 @@ def meta_dict():
     # "sectors" lists every view that has data, the All DIB view first
     return {"sectors": [dict(s, total=tot[s["id"]]["total"], counties=tot[s["id"]]["n"], tracked=tot[s["id"]]["tracked"], full_at=s.get("full_at", C.FULL_AT)) for s in C.VIEWS if s["id"] in tot],
             "window": C.WINDOW_LABEL, "weights": C.WEIGHTS, "spend_floor": C.SPEND_FLOOR, "seeded_at": m.get("seeded_at"), "fema_note": m.get("fema_note"),
-            "replays": replays, "poll": poll, "poll_seconds": C.POLL_SECONDS,
+            "replays": replays, "poll": poll_view(), "poll_seconds": C.POLL_SECONDS, "ongoing_days": C.ALERT_ONGOING_DAYS, "late_days": C.ALERT_LATE_DAYS,
             "suppliers_tracked": q("SELECT count(DISTINCT recipient) n FROM suppliers")[0]["n"],
             "monitored_total": q("SELECT sum(amount) t FROM county_spend WHERE amount>0")[0]["t"],
             "focus_tracked": len(A.monitored())}
@@ -311,17 +393,37 @@ async def ask(request: Request, body: dict = Body(...), u: dict = Depends(U.acti
         finally: stop.set()
     return StreamingResponse(gen(), media_type="application/x-ndjson", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
+# Alerts are listed by change. The life of an alert (began, changed_at, quiet) is the same for everyone and comes from
+# alerts.current(); what is new for the account asking comes from the time it last marked the list as seen, which is
+# kept in the accounts file (marks.py) and added here by alerts.mark(). Nothing per account goes into DuckDB.
+HISTORY_DAYS, HISTORY_MAX = 30, 366
+
 @app.get("/api/alerts", dependencies=READ)
-def alerts(scope: str = "focus"): return {"alerts": A.current(scope_of(scope)), "scope": scope_of(scope), "poll": poll, "news": N.status()}
+def alerts(scope: str = "focus", u: dict = Depends(U.active)):
+    sc = scope_of(scope); seen_at = marks.seen(u["username"])
+    live = A.mark(A.current(sc), seen_at)
+    fresh = [a for a in live if not a["ongoing"]]
+    return {"alerts": live, "scope": sc, "poll": poll_view(), "news": N.status(), "seen_at": seen_at, "now": C.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "ongoing_days": C.ALERT_ONGOING_DAYS, "late_days": C.ALERT_LATE_DAYS,
+            "counts": {"new_or_changed": len(fresh), "new_for_you": sum(1 for a in live if a["new_for_you"]), "ongoing": len(live) - len(fresh),
+                       "red_new_or_changed": sum(1 for a in fresh if a["level"] == "red" and a["status"] == "OPEN")},
+            "feed_status": feed_status()}
+
+@app.post("/api/alerts/seen", dependencies=CHANGE)
+def alerts_seen(u: dict = Depends(U.active)):
+    """This account has looked at the alert list: what changed before now is no longer new for it. Any role; it changes nothing anyone else sees."""
+    return {"ok": True, "seen_at": marks.set_seen(u["username"], C.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ"))}
+
+@app.get("/api/alerts/history", dependencies=READ)
+def alerts_history(scope: str = "focus", days: int = Query(HISTORY_DAYS, ge=1, le=HISTORY_MAX), limit: int = Query(100, ge=1, le=500)):
+    return {"scope": scope_of(scope), "days": days, "changes": A.history(days=days, limit=limit, scope=scope_of(scope)), "kinds": list(A.CHANGES),
+            "note": "One row per change to a live alert, newest first; ended alerts stay in the list. changed_at is the time the change counts from: "
+                    "for an alert that was already running when this system first saw it, that is the condition's own start, and recorded_at is when the row was written."}
 
 @app.post("/api/alerts/{alert_id:path}/ack", dependencies=ANALYST)
 async def ack(alert_id: str, request: Request, u: dict = Depends(U.active)):
     # an alert that has ended stays ended, and the first person to acknowledge is the one recorded
-    def mark():
-        was_open = bool(q("SELECT 1 FROM alerts WHERE alert_id=? AND status='OPEN'", [alert_id]))
-        w("UPDATE alerts SET status='ACK', acked_by=?, acked_at=? WHERE alert_id=? AND status='OPEN'", [u["username"], C.utcnow(), alert_id])
-        return was_open and bool(q("SELECT 1 FROM alerts WHERE alert_id=? AND status='ACK' AND acked_by=?", [alert_id, u["username"]]))
-    mine = await asyncio.to_thread(mark)
+    mine = await asyncio.to_thread(A.ack, alert_id, u["username"])
     if mine: await asyncio.to_thread(U.audit, u["username"], "alert_acknowledged", alert_id, U.client_ip(request))   # only an acknowledgement that happened goes in the log
     broadcast({"type": "refresh", "new": []}); return {"ok": True, "acknowledged": mine}
 

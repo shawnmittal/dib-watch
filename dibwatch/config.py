@@ -10,6 +10,8 @@ DATA = Path(os.environ.get("DIB_DATA") or ROOT / "data")
 DB_PATH = Path(os.environ.get("DIB_DB") or DATA / "dib.duckdb")   # DIB_DB points a test run at a copy
 USERS_DB = Path(os.environ.get("DIB_USERS_DB") or DATA / "users.sqlite")   # accounts, sessions and the audit log; kept out of the DuckDB file so no model-written query can read it
 CAPTURES = DATA / "captures"
+CACHE = DATA / "cache"                       # downloads worth keeping between seed runs
+FIXTURES = ROOT / "tests" / "fixtures"       # saved responses the offline tests read
 GEO = DATA / "geo" if os.environ.get("DIB_DATA") else WEB / "data"   # county and state shapes written by the seed job, served at /static/data
 REPLAY = ROOT / "data" / "replay"                                    # replay files ship with the code
 
@@ -33,6 +35,16 @@ WEIGHTS = {"concentration": 0.60, "workforce": 0.20, "hazard": 0.20}
 SPEND_FLOOR = 25_000_000        # a county needs this much spend (the five sectors added up, or all contracts in the All DIB view) before a warning counts
 POLL_SECONDS = 300
 UA = "(dib-watch-prototype, no-contact)"
+
+# Alerts are shown by change, not by condition (dibwatch/alerts.py, "the life of an alert").
+# ALERT_ONGOING_DAYS: an open alert whose last change (opened, back after ending, level raised or lowered) is this many
+#   days old or more is an ongoing condition: it moves to the quiet list until it changes again.
+# ALERT_LATE_DAYS: an alert the system first sees more than this many days after the condition began was already
+#   running, so its opening is dated at the condition's own start, not at the time it was first seen. A new install,
+#   or a restart after a long stop, then does not present old conditions as news. Never shorter than ALERT_ONGOING_DAYS.
+ALERT_ONGOING_DAYS = float(os.environ.get("DIB_ONGOING_DAYS") or 1)
+ALERT_LATE_DAYS = max(float(os.environ.get("DIB_LATE_DAYS") or 1), ALERT_ONGOING_DAYS)
+HISTORY_KEEP_DAYS = 400         # rows of alert_history older than this are dropped, with the ended alerts they belong to
 
 # Real past events offered by the replay button. Times are UTC; warnings come from the Iowa Environmental Mesonet archive.
 REPLAY_EVENTS = [

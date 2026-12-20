@@ -43,3 +43,29 @@ def contains(geometry, x, y):
     """True when a GeoJSON Polygon or MultiPolygon contains the point. Holes are ignored."""
     polys = geometry["coordinates"] if geometry["type"] == "MultiPolygon" else [geometry["coordinates"]]
     return any(_in_ring(x, y, poly[0]) for poly in polys if poly)
+
+def km(lon1, lat1, lon2, lat2):
+    """Great-circle distance in kilometres."""
+    import math
+    p1, p2, dl = math.radians(lat1), math.radians(lat2), math.radians(lon2 - lon1)
+    a = math.sin((p2 - p1) / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return 6371.0 * 2 * math.asin(min(1.0, math.sqrt(a)))
+
+def polygons(geometry):
+    """The outer rings of a GeoJSON Polygon, MultiPolygon, GeometryCollection or FeatureCollection, as a list of rings."""
+    if not geometry: return []
+    t = geometry.get("type")
+    if t == "Polygon": return [geometry["coordinates"][0]] if geometry.get("coordinates") else []
+    if t == "MultiPolygon": return [poly[0] for poly in geometry.get("coordinates") or [] if poly]
+    if t == "GeometryCollection": return [r for g in geometry.get("geometries") or [] for r in polygons(g)]
+    if t == "FeatureCollection": return [r for f in geometry.get("features") or [] for r in polygons(f.get("geometry"))]
+    if t == "Feature": return polygons(geometry.get("geometry"))
+    return []
+
+def inside(geometry, x, y):
+    """True when any outer ring of the geometry contains the point. Holes are ignored."""
+    return any(_in_ring(x, y, r) for r in polygons(geometry))
+
+def ring_km(ring, x, y):
+    """Distance in kilometres from a point to the nearest corner of a ring: rough, and enough to order what is near an area."""
+    return min((km(x, y, px, py) for px, py in ring), default=None)
