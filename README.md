@@ -202,16 +202,16 @@ the command line.
 The image is built on Red Hat's Universal Base Image 10 (Python 3.12). It runs as user 10001 with a read-only root
 file system; everything it writes goes to one volume at `/data`.
 
-Each release is published as `ghcr.io/shawnmittal/dib-watch:<version>` (the manifests use `0.3.0`). To build your own:
+Each release is published as `ghcr.io/shawnmittal/dib-watch:<version>` (the manifests use `0.3.1`). To build your own:
 
-    docker build -t registry.example.com/dib-watch:0.3.0 .       # podman works the same
-    docker push registry.example.com/dib-watch:0.3.0
+    docker build -t registry.example.com/dib-watch:0.3.1 .       # podman works the same
+    docker push registry.example.com/dib-watch:0.3.1
 
 To try it on one machine without Kubernetes:
 
     docker run --rm -p 127.0.0.1:8600:8600 -v dibwatch:/data --read-only --tmpfs /tmp --cap-drop ALL \
       -e DC_API_KEY=<key> -e DIB_ADMIN_USER=admin -e DIB_ADMIN_PASSWORD='<12 characters or more, one-time>' \
-      --entrypoint sh registry.example.com/dib-watch:0.3.0 \
+      --entrypoint sh registry.example.com/dib-watch:0.3.1 \
       -c 'python -m dibwatch.seed --if-empty && exec python -m uvicorn dibwatch.app:app --host 0.0.0.0 --port 8600'
 
 For a cluster, the manifests are in `deploy/k8s/`:
@@ -275,7 +275,7 @@ way. To run them yourself:
 
     trivy fs --scanners vuln,secret --file-patterns 'pip:requirements\.lock' .
     trivy config --ignorefile .trivyignore .
-    trivy image --scanners vuln,secret,misconfig registry.example.com/dib-watch:0.3.0
+    trivy image --scanners vuln,secret,misconfig registry.example.com/dib-watch:0.3.1
 
 At the last run (Trivy 0.77.0, 2026-12-20) all three were clean: no known vulnerability in the base image or in the 15
 pinned Python packages, no secret, and no misconfiguration in the Dockerfile or the manifests. One check is switched
