@@ -1,0 +1,154 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?><alert xmlns="urn:oasis:names:tc:emergency:cap:1.2">
+  <identifier>PAAQ-1-so1aq0</identifier>
+  <sender>ntwc@noaa.gov</sender>
+  <sent>2024-12-05T18:49:53-00:00</sent>
+  <status>Actual</status>
+  <msgType>Alert</msgType>
+  <source>NTWC</source>
+  <scope>Public</scope>
+  <code>IPAWSv1.0</code>
+  <incidents>so1aq0</incidents>
+  <info>
+    <category>Geo</category>
+    <event>Tsunami Warning</event>
+    <responseType>Prepare</responseType>
+    <urgency>Immediate</urgency>
+    <severity>Extreme</severity>
+    <certainty>Likely</certainty>
+    <eventCode>
+      <valueName>SAME</valueName>
+      <value>TSW</value>
+    </eventCode>
+    <onset>2024-12-05T18:49:53-00:00</onset>
+    <expires>2024-12-05T20:49:53-00:00</expires>
+    <senderName>NWS National Tsunami Warning Center Palmer AK</senderName>
+    <headline>A tsunami Warning is now in effect which includes the coastal areas of California and Oregon from Davenport, California (10 miles NW of Santa Cruz) to Douglas/Lane Line, Oregon (10 miles SW of Florence).</headline>
+    <description>A tsunami Warning is now in effect which includes the coastal areas of California and Oregon from Davenport, California (10 miles NW of Santa Cruz) to Douglas/Lane Line, Oregon (10 miles SW of Florence). - Event details: Preliminary magnitude 7.3 (Mwp) earthquake / Lat: 40.348, Lon: -124.733 at 2024-12-05T18:44:24 UTC Tsunami warnings mean that a tsunami with significant inundation is expected or occurring.  Warnings indicate that widespread dangerous coastal flooding accompanied by powerful currents are possible and may continue for several hours after the initial wave arrival. </description>
+    <instruction>Actions to protect human life and property willvary within tsunami warning areas.If you are in a tsunami warning area:  Evacuate inland or to higher ground above and beyond designated tsunami hazard zones or move to an upper floor of a multi-story building depending on your situation.Additional Information and Next Update:   The tsunami message will remain in effect until further notice.   Refer to the internet site tsunami.gov for more information.  This message will be updated in 30 minutes or sooner if the situation warrants. </instruction>
+    <web>http://ntwc.arh.noaa.gov/events/PAAQ/2024/12/05/so1aq0/1/WEAK51/WEAK51.txt</web>
+    <parameter>
+      <valueName>EventLocationName</valueName>
+      <value>45 miles SW of Eureka, California</value>
+    </parameter>
+    <parameter>
+      <valueName>EventPreliminaryMagnitude</valueName>
+      <value>7.3</value>
+    </parameter>
+    <parameter>
+      <valueName>EventPreliminaryMagnitudeType</valueName>
+      <value>Mwp</value>
+    </parameter>
+    <parameter>
+      <valueName>EventOriginTime</valueName>
+      <value>2024-12-05T18:44:24-00:00</value>
+    </parameter>
+    <parameter>
+      <valueName>EventDepth</valueName>
+      <value>13 kilometers</value>
+    </parameter>
+    <parameter>
+      <valueName>EventLatLon</valueName>
+      <value>40.348,-124.733 0.000</value>
+    </parameter>
+    <parameter>
+      <valueName>VTEC</valueName>
+      <value>/O.NEW.PAAQ.TS.W.0022.241205T1849Z-000000T0000Z/</value>
+    </parameter>
+    <parameter>
+      <valueName>NWSUGC</valueName>
+      <value>PZZ530-531-CAZ006-505-506-508-509-109-104-103-101-ORZ021-022-051949-</value>
+    </parameter>
+    <parameter>
+      <valueName>ProductDefinition</valueName>
+      <value>Tsunami warnings mean that a tsunami with significant inundation is expected or occurring.  Warnings indicate that widespread dangerous coastal flooding accompanied by powerful currents are possible and may continue for several hours after the initial wave arrival. </value>
+    </parameter>
+    <parameter>
+      <valueName>WEAK51</valueName>
+      <value>Public Tsunami Warnings, Watches, and Advisories for AK, BC, and US West Coast</value>
+    </parameter>
+    <parameter>
+      <valueName>CMAMtext</valueName>
+      <value>Tsunami danger on the coast. Go to high ground or move inland. Listen to local news. –NWS</value>
+    </parameter>
+    <parameter>
+      <valueName>EAS-ORG</valueName>
+      <value>WXR</value>
+    </parameter>
+    <resource>
+      <resourceDesc>Energy Map</resourceDesc>
+      <mimeType>image/jpeg</mimeType>
+      <uri>http://ntwc.arh.noaa.gov/events/PAAQ/2024/12/05/so1aq0/1/WEAK51/energyso1aq0.jpg</uri>
+    </resource>
+    <resource>
+      <resourceDesc>Tsunami Travel Time Map</resourceDesc>
+      <mimeType>image/jpeg</mimeType>
+      <uri>http://ntwc.arh.noaa.gov/events/PAAQ/2024/12/05/so1aq0/1/WEAK51/ttvuso1aq0-01.jpg</uri>
+    </resource>
+    <resource>
+      <resourceDesc>Event Data as a JSON document</resourceDesc>
+      <mimeType>application/json</mimeType>
+      <uri>http://ntwc.arh.noaa.gov/events/PAAQ/2024/12/05/so1aq0/1/WEAK51/PAAQ.json</uri>
+    </resource>
+    <area>
+      <areaDesc>Coastal areas between and including Davenport, California (10 miles NW of Santa Cruz) to Douglas/Lane Line, Oregon (10 miles SW of Florence)</areaDesc>
+      <geocode>
+        <valueName>UGC</valueName>
+        <value>PZZ530</value>
+      </geocode>
+      <geocode>
+        <valueName>UGC</valueName>
+        <value>PZZ531</value>
+      </geocode>
+      <geocode>
+        <valueName>UGC</valueName>
+        <value>CAZ006</value>
+      </geocode>
+      <geocode>
+        <valueName>UGC</valueName>
+        <value>CAZ505</value>
+      </geocode>
+      <geocode>
+        <valueName>UGC</valueName>
+        <value>CAZ506</value>
+      </geocode>
+      <geocode>
+        <valueName>UGC</valueName>
+        <value>CAZ508</value>
+      </geocode>
+      <geocode>
+        <valueName>UGC</valueName>
+        <value>CAZ509</value>
+      </geocode>
+      <geocode>
+        <valueName>UGC</valueName>
+        <value>CAZ109</value>
+      </geocode>
+      <geocode>
+        <valueName>UGC</valueName>
+        <value>CAZ104</value>
+      </geocode>
+      <geocode>
+        <valueName>UGC</valueName>
+        <value>CAZ103</value>
+      </geocode>
+      <geocode>
+        <valueName>UGC</valueName>
+        <value>CAZ101</value>
+      </geocode>
+      <geocode>
+        <valueName>UGC</valueName>
+        <value>ORZ021</value>
+      </geocode>
+      <geocode>
+        <valueName>UGC</valueName>
+        <value>ORZ022</value>
+      </geocode>
+    </area>
+  </info>
+<Signature xmlns="http://www.w3.org/2000/09/xmldsig#"><SignedInfo><CanonicalizationMethod Algorithm="http://www.w3.org/TR/2001/REC-xml-c14n-20010315#WithComments"/><SignatureMethod Algorithm="http://www.w3.org/2000/09/xmldsig#dsa-sha1"/><Reference URI=""><Transforms><Transform Algorithm="http://www.w3.org/2000/09/xmldsig#enveloped-signature"/></Transforms><DigestMethod Algorithm="http://www.w3.org/2000/09/xmldsig#sha1"/><DigestValue>Gb5sJa9lRw0PkgQEZEKw5pIH3UM=</DigestValue></Reference></SignedInfo><SignatureValue>B110hKAkp7GtAYSLE1Xn56CMIXGEJRoQH5SWMFM6UFIXwUWe4/ZH0w==</SignatureValue><KeyInfo><KeyValue><DSAKeyValue><P>/X9TgR11EilS30qcLuzk5/YRt1I870QAwx4/gLZRJmlFXUAiUftZPY1Y+r/F9bow9subVWzXgTuA&#13;
+HTRv8mZgt2uZUKWkn5/oBHsQIsJPu6nX/rfGG/g7V+fGqKYVDwT7g/bTxR7DAjVUE1oWkTL2dfOu&#13;
+K2HXKu/yIgMZndFIAcc=</P><Q>l2BQjxUjC8yykrmCouuEC/BYHPU=</Q><G>9+GghdabPd7LvKtcNrhXuXmUr7v6OuqC+VdMCz0HgmdRWVeOutRZT+ZxBxCBgLRJFnEj6EwoFhO3&#13;
+zwkyjMim4TwWeotUfI0o4KOuHiuzpnWRbqN/C/ohNWLx+2J6ASQ7zKTxvqhRkImog9/hWuWfBpKL&#13;
+Zl6Ae1UlZAFMO/7PSSo=</G><Y>XonR3Yg1PO+Hpheh7NMm5UHT3amv+Z0OpCibPuHTwnyyfTUJQLaX249PGVvgM/CPS8MTN24lqbYx&#13;
+NI9dXJLAvIb16cW6eJx+kivl9ObemdndlUkM15quv7dN94sP5GF9RtppDXuq9BD/4lv3ya/TGxjX&#13;
+iMTf93pJwabei82X7Fs=</Y></DSAKeyValue></KeyValue></KeyInfo></Signature></alert>
