@@ -1,0 +1,694 @@
+{
+ "results": [
+  {
+   "Sub-Award ID": "6580183271",
+   "Sub-Awardee Name": "NORTHROP GRUMMAN SYSTEMS CORPORATION",
+   "Sub-Award Date": "2025-03-01",
+   "Sub-Award Amount": 6580183271.0,
+   "Awarding Sub Agency": "Department of the Navy",
+   "Prime Award ID": "N0001921C0040",
+   "Prime Recipient Name": "LOCKHEED MARTIN CORPORATION",
+   "Sub-Award Description": "ISDD 2.0 BLOCK 4 TVE - COST ISDD 2.0 BLOCK 4 TVE - FEE",
+   "Sub-Recipient UEI": "T9XKQSKMW4J1",
+   "NAICS": {
+    "code": "336411",
+    "description": "AIRCRAFT MANUFACTURING"
+   },
+   "prime_award_generated_internal_id": "CONT_AWD_N0001921C0040_9700_-NONE-_-NONE-",
+   "Sub-Award Primary Place of Performance": {
+    "location_country_code": "USA",
+    "state_code": null,
+    "city_name": null,
+    "county_code": null,
+    "zip5": null
+   },
+   "Sub-Recipient Location": {
+    "location_country_code": "USA",
+    "state_code": "CA",
+    "city_name": "EL SEGUNDO",
+    "county_code": "037",
+    "zip5": "90245"
+   }
+  },
+  {
+   "Sub-Award ID": "DNRBCSK2PEG1",
+   "Sub-Awardee Name": "TRIO MANUFACTURING INC",
+   "Sub-Award Date": "2025-09-23",
+   "Sub-Award Amount": 4203176897.0,
+   "Awarding Sub Agency": "Department of the Army",
+   "Prime Award ID": "W31P4Q23C0036",
+   "Prime Recipient Name": "RAYTHEON COMPANY",
+   "Sub-Award Description": "NON-COMPLEX MACHINED.",
+   "Sub-Recipient UEI": "DNRBCSK2PEG1",
+   "NAICS": {
+    "code": "336414",
+    "description": "GUIDED MISSILE AND SPACE VEHICLE MANUFACTURING"
+   },
+   "prime_award_generated_internal_id": "CONT_AWD_W31P4Q23C0036_9700_-NONE-_-NONE-",
+   "Sub-Award Primary Place of Performance": {
+    "location_country_code": "USA",
+    "state_code": null,
+    "city_name": null,
+    "county_code": null,
+    "zip5": null
+   },
+   "Sub-Recipient Location": {
+    "location_country_code": "USA",
+    "state_code": "CA",
+    "city_name": "EL SEGUNDO",
+    "county_code": "037",
+    "zip5": "90245"
+   }
+  },
+  {
+   "Sub-Award ID": "FYAQJSR3A631",
+   "Sub-Awardee Name": "LEADING TECHNOLOGY COMPOSITES INC",
+   "Sub-Award Date": "2025-04-22",
+   "Sub-Award Amount": 4106662315.0,
+   "Awarding Sub Agency": "Department of the Army",
+   "Prime Award ID": "W31P4Q24C0022",
+   "Prime Recipient Name": "LOCKHEED MARTIN CORPORATION",
+   "Sub-Award Description": "ARMOR PANEL ASSEMBLY.",
+   "Sub-Recipient UEI": "FYAQJSR3A631",
+   "NAICS": {
+    "code": "336414",
+    "description": "GUIDED MISSILE AND SPACE VEHICLE MANUFACTURING"
+   },
+   "prime_award_generated_internal_id": "CONT_AWD_W31P4Q24C0022_9700_-NONE-_-NONE-",
+   "Sub-Award Primary Place of Performance": {
+    "location_country_code": "USA",
+    "state_code": null,
+    "city_name": null,
+    "county_code": null,
+    "zip5": null
+   },
+   "Sub-Recipient Location": {
+    "location_country_code": "USA",
+    "state_code": "KS",
+    "city_name": "WICHITA",
+    "county_code": "173",
+    "zip5": "67213"
+   }
+  },
+  {
+   "Sub-Award ID": "6538818664",
+   "Sub-Awardee Name": "GOODRICH CORPORATION",
+   "Sub-Award Date": "2024-04-01",
+   "Sub-Award Amount": 54988234.0,
+   "Awarding Sub Agency": "Defense Contract Management Agency",
+   "Prime Award ID": "N0001923C0003",
+   "Prime Recipient Name": "LOCKHEED MARTIN CORPORATION",
+   "Sub-Award Description": "ASSY  CTOL MLG - LHS ASSY  CTOL MLG - RHS ASSY  STOVL MLG-LHS ASSY  STOVL MLG-RHS NLG ASSY",
+   "Sub-Recipient UEI": "M5F4KN9X3757",
+   "NAICS": {
+    "code": "336411",
+    "description": "AIRCRAFT MANUFACTURING"
+   },
+   "prime_award_generated_internal_id": "CONT_AWD_N0001923C0003_9700_-NONE-_-NONE-",
+   "Sub-Award Primary Place of Performance": {
+    "location_country_code": "USA",
+    "state_code": "TX",
+    "city_name": "HALTOM CITY",
+    "county_code": "439",
+    "zip5": "76137"
+   },
+   "Sub-Recipient Location": {
+    "location_country_code": "USA",
+    "state_code": "TX",
+    "city_name": "HALTOM CITY",
+    "county_code": "439",
+    "zip5": "76137"
+   }
+  },
+  {
+   "Sub-Award ID": "2754647-00",
+   "Sub-Awardee Name": "GOODRICH CORPORATION",
+   "Sub-Award Date": "2025-10-03",
+   "Sub-Award Amount": 49729676.0,
+   "Awarding Sub Agency": "Department of the Air Force",
+   "Prime Award ID": "FA852624F0002",
+   "Prime Recipient Name": "BOEING COMPANY, THE",
+   "Sub-Award Description": "AEROSPACE SUPPORT",
+   "Sub-Recipient UEI": "M5F4KN9X3757",
+   "NAICS": {
+    "code": "336411",
+    "description": "AIRCRAFT MANUFACTURING"
+   },
+   "prime_award_generated_internal_id": "CONT_AWD_FA852624F0002_9700_FA852621D0001_9700",
+   "Sub-Award Primary Place of Performance": {
+    "location_country_code": "USA",
+    "state_code": null,
+    "city_name": null,
+    "county_code": null,
+    "zip5": null
+   },
+   "Sub-Recipient Location": {
+    "location_country_code": "USA",
+    "state_code": "TX",
+    "city_name": "HALTOM CITY",
+    "county_code": "439",
+    "zip5": "76137"
+   }
+  },
+  {
+   "Sub-Award ID": "4203132572",
+   "Sub-Awardee Name": "REINHOLD INDUSTRIES INC",
+   "Sub-Award Date": "2025-07-28",
+   "Sub-Award Amount": 23171880.0,
+   "Awarding Sub Agency": "Department of the Army",
+   "Prime Award ID": "W31P4Q23C0036",
+   "Prime Recipient Name": "RAYTHEON COMPANY",
+   "Sub-Award Description": "COMPOSITES,PRECISION MACHINED,MACHINE SHOP WORK,MOLDED PLASTICS,FAB,MOLD PLAST/RUBBR,GUIDANCE & CONTROL,MAJOR ASSEMBLIES,ANTENNAS & PEDESTALS,SEALS.",
+   "Sub-Recipient UEI": "YJ6NCA6FZ6M6",
+   "NAICS": {
+    "code": "336414",
+    "description": "GUIDED MISSILE AND SPACE VEHICLE MANUFACTURING"
+   },
+   "prime_award_generated_internal_id": "CONT_AWD_W31P4Q23C0036_9700_-NONE-_-NONE-",
+   "Sub-Award Primary Place of Performance": {
+    "location_country_code": "USA",
+    "state_code": null,
+    "city_name": null,
+    "county_code": null,
+    "zip5": null
+   },
+   "Sub-Recipient Location": {
+    "location_country_code": "USA",
+    "state_code": "CA",
+    "city_name": "SANTA FE SPRINGS",
+    "county_code": "037",
+    "zip5": "90670"
+   }
+  },
+  {
+   "Sub-Award ID": "A000102880",
+   "Sub-Awardee Name": "SAFRAN POWER UNITS DALLAS, INC.",
+   "Sub-Award Date": "2024-09-11",
+   "Sub-Award Amount": 20420117.0,
+   "Awarding Sub Agency": "Department of the Navy",
+   "Prime Award ID": "N0001923C0021",
+   "Prime Recipient Name": "KRATOS UNMANNED AERIAL SYSTEMS, INC.",
+   "Sub-Award Description": "TURBINE AND TURBINE GENERATOR SET UNIT MANUFACTURING",
+   "Sub-Recipient UEI": "DKU4TUM9CR61",
+   "NAICS": {
+    "code": "336411",
+    "description": "AIRCRAFT MANUFACTURING"
+   },
+   "prime_award_generated_internal_id": "CONT_AWD_N0001923C0021_9700_-NONE-_-NONE-",
+   "Sub-Award Primary Place of Performance": {
+    "location_country_code": "USA",
+    "state_code": null,
+    "city_name": null,
+    "county_code": null,
+    "zip5": null
+   },
+   "Sub-Recipient Location": {
+    "location_country_code": "USA",
+    "state_code": "TX",
+    "city_name": "GRAND PRAIRIE",
+    "county_code": null,
+    "zip5": "75052"
+   }
+  },
+  {
+   "Sub-Award ID": "355708",
+   "Sub-Awardee Name": "ELBITAMERICA, INC.",
+   "Sub-Award Date": "2024-02-23",
+   "Sub-Award Amount": 13328222.6,
+   "Awarding Sub Agency": "Department of the Army",
+   "Prime Award ID": "W56HZV23F0395",
+   "Prime Recipient Name": "BAE SYSTEMS LAND & ARMAMENTS L.P.",
+   "Sub-Award Description": "MATERIAL",
+   "Sub-Recipient UEI": "TBLKC12FCDH8",
+   "NAICS": {
+    "code": "336992",
+    "description": "MILITARY ARMORED VEHICLE, TANK, AND TANK COMPONENT MANUFACTURING"
+   },
+   "prime_award_generated_internal_id": "CONT_AWD_W56HZV23F0395_9700_W56HZV22D0083_9700",
+   "Sub-Award Primary Place of Performance": {
+    "location_country_code": "USA",
+    "state_code": "TX",
+    "city_name": "FT WORTH",
+    "county_code": "439",
+    "zip5": "76179"
+   },
+   "Sub-Recipient Location": {
+    "location_country_code": "USA",
+    "state_code": "TX",
+    "city_name": "FORT WORTH",
+    "county_code": "439",
+    "zip5": "76179"
+   }
+  },
+  {
+   "Sub-Award ID": "POR000000016754",
+   "Sub-Awardee Name": "MINBURN TECHNOLOGY GROUP, LLC",
+   "Sub-Award Date": "2024-07-22",
+   "Sub-Award Amount": 9800894.19,
+   "Awarding Sub Agency": "Missile Defense Agency",
+   "Prime Award ID": "HQ079618F8003",
+   "Prime Recipient Name": "JACOBS TECHNOLOGY INC.",
+   "Sub-Award Description": "8013 - MICROSOFT OY1 PMT",
+   "Sub-Recipient UEI": "WN8JFVZTBCA5",
+   "NAICS": {
+    "code": "541712",
+    "description": "RESEARCH AND DEVELOPMENT IN THE PHYSICAL, ENGINEERING, AND LIFE SCIENCES (EXCEPT BIOTECHNOLOGY)"
+   },
+   "prime_award_generated_internal_id": "CONT_AWD_HQ079618F8003_9700_HQ079617D0001_9700",
+   "Sub-Award Primary Place of Performance": {
+    "location_country_code": "USA",
+    "state_code": "CO",
+    "city_name": "SCHRIEVER SFB",
+    "county_code": "041",
+    "zip5": "80912"
+   },
+   "Sub-Recipient Location": {
+    "location_country_code": "USA",
+    "state_code": "VA",
+    "city_name": "GREAT FALLS",
+    "county_code": "059",
+    "zip5": "22066"
+   }
+  },
+  {
+   "Sub-Award ID": "IR20245012 MOD2",
+   "Sub-Awardee Name": "COLOSSAL CONTRACTING LLC",
+   "Sub-Award Date": "2024-04-01",
+   "Sub-Award Amount": 8732812.0,
+   "Awarding Sub Agency": "Missile Defense Agency",
+   "Prime Award ID": "HQ085722F8003",
+   "Prime Recipient Name": "JACOBS TECHNOLOGY INC.",
+   "Sub-Award Description": "CISCO SMARTNET RENEWAL",
+   "Sub-Recipient UEI": "F4M9NB1HD785",
+   "NAICS": {
+    "code": "541712",
+    "description": "RESEARCH AND DEVELOPMENT IN THE PHYSICAL, ENGINEERING, AND LIFE SCIENCES (EXCEPT BIOTECHNOLOGY)"
+   },
+   "prime_award_generated_internal_id": "CONT_AWD_HQ085722F8003_9700_HQ079617D0001_9700",
+   "Sub-Award Primary Place of Performance": {
+    "location_country_code": "USA",
+    "state_code": "CO",
+    "city_name": "SCHRIEVER, SFB",
+    "county_code": "041",
+    "zip5": "80912"
+   },
+   "Sub-Recipient Location": {
+    "location_country_code": "USA",
+    "state_code": "MD",
+    "city_name": "ANNAPOLIS",
+    "county_code": "003",
+    "zip5": "21401"
+   }
+  },
+  {
+   "Sub-Award ID": "2319155",
+   "Sub-Awardee Name": "COLLINS ELBIT VISION SYSTEMS, LLC",
+   "Sub-Award Date": "2023-11-14",
+   "Sub-Award Amount": 7360863.0,
+   "Awarding Sub Agency": "Department of the Air Force",
+   "Prime Award ID": "FA863421F0026",
+   "Prime Recipient Name": "BOEING COMPANY, THE",
+   "Sub-Award Description": "SYSTEMS",
+   "Sub-Recipient UEI": "Y3MNMYARMEK8",
+   "NAICS": {
+    "code": "336411",
+    "description": "AIRCRAFT MANUFACTURING"
+   },
+   "prime_award_generated_internal_id": "CONT_AWD_FA863421F0026_9700_FA863420D2704_9700",
+   "Sub-Award Primary Place of Performance": {
+    "location_country_code": "USA",
+    "state_code": "TX",
+    "city_name": "FORTH WORTH",
+    "county_code": "439",
+    "zip5": "76179"
+   },
+   "Sub-Recipient Location": {
+    "location_country_code": "USA",
+    "state_code": "TX",
+    "city_name": "FORT WORTH",
+    "county_code": "439",
+    "zip5": "76179"
+   }
+  },
+  {
+   "Sub-Award ID": "13SEA 212521",
+   "Sub-Awardee Name": "BENDER CCP, INC.",
+   "Sub-Award Date": "2025-03-06",
+   "Sub-Award Amount": 4513645.0,
+   "Awarding Sub Agency": "Department of the Navy",
+   "Prime Award ID": "N4523A24C0551",
+   "Prime Recipient Name": "VIGOR MARINE LLC",
+   "Sub-Award Description": "WORK ITEM: 561-11-001 STEERING GEAR HYDRAULIC PUMP; REPLACE- PARAGRAPHS 3.2-3.2.3, 3.3-3.5, -  EXCEPTIONS AND INCLUSIONS NOTED ON VENDOR BAFO BID. ALL WORK WILL PERFORMED IN ACCORDANCE WITH NAVSEA STANDARD ITEMS FY23, CH-3.",
+   "Sub-Recipient UEI": "FLN7GYVCS5M7",
+   "NAICS": {
+    "code": "336611",
+    "description": "SHIP BUILDING AND REPAIRING"
+   },
+   "prime_award_generated_internal_id": "CONT_AWD_N4523A24C0551_9700_-NONE-_-NONE-",
+   "Sub-Award Primary Place of Performance": {
+    "location_country_code": "USA",
+    "state_code": null,
+    "city_name": null,
+    "county_code": null,
+    "zip5": null
+   },
+   "Sub-Recipient Location": {
+    "location_country_code": "USA",
+    "state_code": null,
+    "city_name": "VERNON",
+    "county_code": null,
+    "zip5": ""
+   }
+  },
+  {
+   "Sub-Award ID": "10017127",
+   "Sub-Awardee Name": "LOCKHEED MARTIN CORP",
+   "Sub-Award Date": "2024-08-23",
+   "Sub-Award Amount": 3500000.0,
+   "Awarding Sub Agency": "Department of the Air Force",
+   "Prime Award ID": "FA283424CB002",
+   "Prime Recipient Name": "SIERRA NEVADA COMPANY, LLC",
+   "Sub-Award Description": "SERVICES",
+   "Sub-Recipient UEI": "ZFN2JJXBLZT3",
+   "NAICS": {
+    "code": "336411",
+    "description": "AIRCRAFT MANUFACTURING"
+   },
+   "prime_award_generated_internal_id": "CONT_AWD_FA283424CB002_9700_-NONE-_-NONE-",
+   "Sub-Award Primary Place of Performance": {
+    "location_country_code": "USA",
+    "state_code": "TX",
+    "city_name": "FT. WORTH",
+    "county_code": "439",
+    "zip5": "76108"
+   },
+   "Sub-Recipient Location": {
+    "location_country_code": "USA",
+    "state_code": "MD",
+    "city_name": "BETHESDA",
+    "county_code": "031",
+    "zip5": "20817"
+   }
+  },
+  {
+   "Sub-Award ID": "09.07.16",
+   "Sub-Awardee Name": "BROWNSTONE CONSTRUCTION INC",
+   "Sub-Award Date": "2026-03-06",
+   "Sub-Award Amount": 2104495.66,
+   "Awarding Sub Agency": "Department of the Navy",
+   "Prime Award ID": "N6274225F9998",
+   "Prime Recipient Name": "GRANITE-OBAYASHI 2, A JOINT VENTURE",
+   "Sub-Award Description": "CAST IN PLACE FOUNDATION FOR POWER PLANT BUILDING, FIRE PUMP BUILDING, FIRE WATER STORAGE TANK, ASSET V1 AND V2 W/ LPS FOUNDATIONS, ASSET T WITH SAFETY CAMERA MAST, TRANSFORMER 1, TRANSFORMER 2 AND DUMPSTER ENCLOSURE, ASSESS CONTROL AND SECURITY FORCES.",
+   "Sub-Recipient UEI": "K9ZEKJDHKAZ6",
+   "NAICS": {
+    "code": "236220",
+    "description": "COMMERCIAL AND INSTITUTIONAL BUILDING CONSTRUCTION"
+   },
+   "prime_award_generated_internal_id": "CONT_AWD_N6274225F9998_9700_N6274223D1323_9700",
+   "Sub-Award Primary Place of Performance": {
+    "location_country_code": "USA",
+    "state_code": null,
+    "city_name": null,
+    "county_code": null,
+    "zip5": null
+   },
+   "Sub-Recipient Location": {
+    "location_country_code": "USA",
+    "state_code": "GU",
+    "city_name": "DEDEDO",
+    "county_code": "010",
+    "zip5": "96929"
+   }
+  },
+  {
+   "Sub-Award ID": "GDIT-46755",
+   "Sub-Awardee Name": "OASIS SYSTEMS LLC",
+   "Sub-Award Date": "2024-01-29",
+   "Sub-Award Amount": 2049081.58,
+   "Awarding Sub Agency": "Department of the Navy",
+   "Prime Award ID": "N0016721F3000",
+   "Prime Recipient Name": "GENERAL DYNAMICS INFORMATION TECHNOLOGY, INC.",
+   "Sub-Award Description": "SERVICES",
+   "Sub-Recipient UEI": "M5CCTLDK2SU3",
+   "NAICS": {
+    "code": "541330",
+    "description": "ENGINEERING SERVICES"
+   },
+   "prime_award_generated_internal_id": "CONT_AWD_N0016721F3000_9700_N0017819D7693_9700",
+   "Sub-Award Primary Place of Performance": {
+    "location_country_code": "USA",
+    "state_code": "MA",
+    "city_name": "ROCKVILLE",
+    "county_code": "031",
+    "zip5": "20850"
+   },
+   "Sub-Recipient Location": {
+    "location_country_code": "USA",
+    "state_code": "MA",
+    "city_name": "ROCKVILLE",
+    "county_code": "031",
+    "zip5": "20850"
+   }
+  },
+  {
+   "Sub-Award ID": "L5CPKG0205 MOD3",
+   "Sub-Awardee Name": "SKA INTERNATIONAL GROUP FZCO",
+   "Sub-Award Date": "2025-08-29",
+   "Sub-Award Amount": 2046266.45,
+   "Awarding Sub Agency": "Department of the Army",
+   "Prime Award ID": "W52P1J19F0403",
+   "Prime Recipient Name": "FLUOR INTERCONTINENTAL, INC.",
+   "Sub-Award Description": "SCOPE OF WORK: AFR009 BMA LABOR SERVICES\nCONTRACT L5CP-403-KG0205",
+   "Sub-Recipient UEI": "GUKZZ1U4B5N9",
+   "NAICS": {
+    "code": "561210",
+    "description": "FACILITIES SUPPORT SERVICES"
+   },
+   "prime_award_generated_internal_id": "CONT_AWD_W52P1J19F0403_9700_W52P1J19D0046_9700",
+   "Sub-Award Primary Place of Performance": {
+    "location_country_code": "USA",
+    "state_code": null,
+    "city_name": null,
+    "county_code": null,
+    "zip5": null
+   },
+   "Sub-Recipient Location": {
+    "location_country_code": "ARE",
+    "state_code": null,
+    "city_name": "DUBAI",
+    "county_code": null,
+    "zip5": ""
+   }
+  },
+  {
+   "Sub-Award ID": "4500731677",
+   "Sub-Awardee Name": "THE ELECTRIC HEATER CO",
+   "Sub-Award Date": "2024-07-16",
+   "Sub-Award Amount": 2038203.2,
+   "Awarding Sub Agency": "Department of the Navy",
+   "Prime Award ID": "N0002416C2116",
+   "Prime Recipient Name": "HUNTINGTON INGALLS INCORPORATED",
+   "Sub-Award Description": "HEATER,VARIOUS,264 KW, 22.5 GPM,WATER",
+   "Sub-Recipient UEI": "RJGEKQDTZKT8",
+   "NAICS": {
+    "code": "336611",
+    "description": "SHIP BUILDING AND REPAIRING"
+   },
+   "prime_award_generated_internal_id": "CONT_AWD_N0002416C2116_9700_-NONE-_-NONE-",
+   "Sub-Award Primary Place of Performance": {
+    "location_country_code": "USA",
+    "state_code": "CT",
+    "city_name": "STRATFORD",
+    "county_code": "120",
+    "zip5": "06615"
+   },
+   "Sub-Recipient Location": {
+    "location_country_code": "USA",
+    "state_code": "CT",
+    "city_name": "STRATFORD",
+    "county_code": "120",
+    "zip5": "06615"
+   }
+  },
+  {
+   "Sub-Award ID": "4500731677",
+   "Sub-Awardee Name": "THE ELECTRIC HEATER CO",
+   "Sub-Award Date": "2024-07-16",
+   "Sub-Award Amount": 2038203.2,
+   "Awarding Sub Agency": "Department of the Navy",
+   "Prime Award ID": "N0002416C2116",
+   "Prime Recipient Name": "HUNTINGTON INGALLS INCORPORATED",
+   "Sub-Award Description": "HEATER,VARIOUS,264 KW, 22.5 GPM,WATER",
+   "Sub-Recipient UEI": "RJGEKQDTZKT8",
+   "NAICS": {
+    "code": "336611",
+    "description": "SHIP BUILDING AND REPAIRING"
+   },
+   "prime_award_generated_internal_id": "CONT_AWD_N0002416C2116_9700_-NONE-_-NONE-",
+   "Sub-Award Primary Place of Performance": {
+    "location_country_code": "USA",
+    "state_code": "CT",
+    "city_name": "STRATFORD",
+    "county_code": "120",
+    "zip5": "06615"
+   },
+   "Sub-Recipient Location": {
+    "location_country_code": "USA",
+    "state_code": "CT",
+    "city_name": "STRATFORD",
+    "county_code": "120",
+    "zip5": "06615"
+   }
+  },
+  {
+   "Sub-Award ID": "4106421255",
+   "Sub-Awardee Name": "TELEDYNE DEFENSE ELECTRONICS, LLC",
+   "Sub-Award Date": "2024-11-07",
+   "Sub-Award Amount": 1293898.5,
+   "Awarding Sub Agency": "Department of the Army",
+   "Prime Award ID": "W31P4Q20C0023",
+   "Prime Recipient Name": "LOCKHEED MARTIN CORPORATION",
+   "Sub-Award Description": "RELAY  SOLID STATE.",
+   "Sub-Recipient UEI": "GXVNPAMM8JH9",
+   "NAICS": {
+    "code": "336414",
+    "description": "GUIDED MISSILE AND SPACE VEHICLE MANUFACTURING"
+   },
+   "prime_award_generated_internal_id": "CONT_AWD_W31P4Q20C0023_9700_-NONE-_-NONE-",
+   "Sub-Award Primary Place of Performance": {
+    "location_country_code": "USA",
+    "state_code": "CA",
+    "city_name": "HAWTHORNE",
+    "county_code": "037",
+    "zip5": "90250"
+   },
+   "Sub-Recipient Location": {
+    "location_country_code": "USA",
+    "state_code": "CA",
+    "city_name": "HAWTHORNE",
+    "county_code": "037",
+    "zip5": "90250"
+   }
+  },
+  {
+   "Sub-Award ID": "4106502955",
+   "Sub-Awardee Name": "TTI INC.",
+   "Sub-Award Date": "2024-12-03",
+   "Sub-Award Amount": 1121498.2,
+   "Awarding Sub Agency": "Department of the Army",
+   "Prime Award ID": "W31P4Q24C0022",
+   "Prime Recipient Name": "LOCKHEED MARTIN CORPORATION",
+   "Sub-Award Description": "RELAY 4PDT 2AMP 28V TRANSIENT SUPPRESSIO",
+   "Sub-Recipient UEI": "U6JRN865H4E3",
+   "NAICS": {
+    "code": "336414",
+    "description": "GUIDED MISSILE AND SPACE VEHICLE MANUFACTURING"
+   },
+   "prime_award_generated_internal_id": "CONT_AWD_W31P4Q24C0022_9700_-NONE-_-NONE-",
+   "Sub-Award Primary Place of Performance": {
+    "location_country_code": "USA",
+    "state_code": null,
+    "city_name": null,
+    "county_code": null,
+    "zip5": null
+   },
+   "Sub-Recipient Location": {
+    "location_country_code": "USA",
+    "state_code": "TX",
+    "city_name": "FORT WORTH",
+    "county_code": "439",
+    "zip5": "76106"
+   }
+  },
+  {
+   "Sub-Award ID": "4106207369",
+   "Sub-Awardee Name": "GOLETA STAR LLC",
+   "Sub-Award Date": "2024-03-28",
+   "Sub-Award Amount": 1094997.45,
+   "Awarding Sub Agency": "Department of the Navy",
+   "Prime Award ID": "N0002424F6213",
+   "Prime Recipient Name": "LOCKHEED MARTIN CORPORATION",
+   "Sub-Award Description": "NRE PHASE C RADAR",
+   "Sub-Recipient UEI": "UVLHTQMZE7V4",
+   "NAICS": {
+    "code": "334511",
+    "description": "SEARCH, DETECTION, NAVIGATION, GUIDANCE, AERONAUTICAL, AND NAUTICAL SYSTEM AND INSTRUMENT MANUFACTURING"
+   },
+   "prime_award_generated_internal_id": "CONT_AWD_N0002424F6213_9700_N0002419D6200_9700",
+   "Sub-Award Primary Place of Performance": {
+    "location_country_code": "USA",
+    "state_code": "CA",
+    "city_name": "TORRANCE",
+    "county_code": "037",
+    "zip5": "90505"
+   },
+   "Sub-Recipient Location": {
+    "location_country_code": "USA",
+    "state_code": "CA",
+    "city_name": "TORRANCE",
+    "county_code": "037",
+    "zip5": "90505"
+   }
+  },
+  {
+   "Sub-Award ID": "4501742569",
+   "Sub-Awardee Name": "ONTIC ENGINEERING & MANUFACTURING, INC",
+   "Sub-Award Date": "2025-05-22",
+   "Sub-Award Amount": 1055278.4,
+   "Awarding Sub Agency": "Defense Logistics Agency",
+   "Prime Award ID": "SPRPA120F0016",
+   "Prime Recipient Name": "BELL TEXTRON INC.",
+   "Sub-Award Description": "FLOODLIGHT",
+   "Sub-Recipient UEI": "GMLHMNMB79G9",
+   "NAICS": {
+    "code": "336413",
+    "description": "OTHER AIRCRAFT PARTS AND AUXILIARY EQUIPMENT MANUFACTURING"
+   },
+   "prime_award_generated_internal_id": "CONT_AWD_SPRPA120F0016_9700_SPRPA120D9401_9700",
+   "Sub-Award Primary Place of Performance": {
+    "location_country_code": "USA",
+    "state_code": null,
+    "city_name": null,
+    "county_code": null,
+    "zip5": null
+   },
+   "Sub-Recipient Location": {
+    "location_country_code": "USA",
+    "state_code": "CA",
+    "city_name": "CHATSWORTH",
+    "county_code": null,
+    "zip5": "91311"
+   }
+  },
+  {
+   "Sub-Award ID": "LRIP LOT 7/8",
+   "Sub-Awardee Name": "AERO-GLEN INTERNATIONAL LLC",
+   "Sub-Award Date": "2025-05-30",
+   "Sub-Award Amount": 1012862.44,
+   "Awarding Sub Agency": "Department of the Navy",
+   "Prime Award ID": "N0001920C0047",
+   "Prime Recipient Name": "SIKORSKY AIRCRAFT CORPORATION",
+   "Sub-Award Description": "AIRCRAFT PARTS AND SERVICE",
+   "Sub-Recipient UEI": "KBG2E3D7JNK9",
+   "NAICS": {
+    "code": "336411",
+    "description": "AIRCRAFT MANUFACTURING"
+   },
+   "prime_award_generated_internal_id": "CONT_AWD_N0001920C0047_9700_-NONE-_-NONE-",
+   "Sub-Award Primary Place of Performance": {
+    "location_country_code": "USA",
+    "state_code": null,
+    "city_name": null,
+    "county_code": null,
+    "zip5": null
+   },
+   "Sub-Recipient Location": {
+    "location_country_code": "USA",
+    "state_code": "TX",
+    "city_name": "FORT WORTH",
+    "county_code": null,
+    "zip5": "76177"
+   }
+  }
+ ]
+}
