@@ -1,0 +1,125 @@
+AK|721|AFC|Southern Kachemak Bay|AK721|Kenai Peninsula Borough|02122|A||60.7460|-147.9191
+AK|722|AFC|Southwest Kenai Peninsula|AK722|Kenai Peninsula Borough|02122|A||60.6187|-150.7315
+AK|723|AFC|Northwest Kenai Peninsula|AK723|Kenai Peninsula Borough|02122|A||59.8552|-149.8885
+AK|725|AFC|Southern Kenai Mtns/Seward|AK725|Kenai Peninsula Borough|02122|A||60.6052|-149.5591
+AK|728|AFC|West Prince William Sound and Whittier|AK728|Chugach Census Area|02063|A||59.9549|-151.2863
+AK|729|AFC|Tyonek|AK729|Kenai Peninsula Borough|02122|A||60.3611|-152.9914
+AK|731|AFC|Valdez|AK731|Chugach Census Area|02063|A||61.0907|-146.4061
+AK|735|AFC|Cordova|AK735|Chugach Census Area|02063|A||60.6122|-144.5265
+AK|771|AFC|Kodiak Island Northeast|AK771|Kodiak Island Borough|02150|A||57.8834|-152.7946
+AK|772|AFC|Kodiak Island Southwest|AK772|Kodiak Island Borough|02150|A||57.5852|-154.3415
+AK|773|AFC|Chignik and Perryville|AK773|Lake and Peninsula Borough|02164|A||56.4241|-158.2939
+AK|781|AFC|Aleutians East Borough|AK781|Aleutians East Borough|02013|A||55.4039|-161.8623
+AK|785|AFC|Unalaska and Nikolski|AK785|Aleutians West Census Area|02016|A||53.6028|-167.2076
+AK|787|AFC|Atka and Adak|AK787|Aleutians West Census Area|02016|A||52.0651|-175.0805
+AK|791|AFC|Shemya and Attu Islands|AK791|Aleutians West Census Area|02016|h||52.3658|175.5395
+AK|795|AFC|Pribilof Islands|AK795|Aleutians West Census Area|02016|A||56.9151|-169.9829
+AK|317|AJK|City and Borough of Yakutat|AK317|Yakutat|02282|A||59.9007|-140.4000
+AK|318|AJK|Municipality of Skagway|AK318|Skagway|02230|A||59.5634|-135.3363
+AK|319|AJK|Haines Borough and Klukwan|AK319|Haines|02100|A||59.1231|-135.5029
+AK|320|AJK|Glacier Bay|AK320|Hoonah-Angoon|02105|A||58.7919|-136.3740
+AK|321|AJK|Eastern Chichagof Island|AK321|Hoonah-Angoon|02105|A||58.0322|-135.5308
+AK|322|AJK|Cape Fairweather to Lisianski Strait|AK322|Hoonah-Angoon|02105|A||58.3895|-136.9144
+AK|323|AJK|City and Borough of Sitka|AK323|Sitka|02220|A||57.2368|-135.3018
+AK|324|AJK|Admiralty Island|AK324|Hoonah-Angoon|02105|A||57.7037|-134.0857
+AK|325|AJK|City and Borough of Juneau|AK325|Juneau|02110|A||58.4584|-134.1787
+AK|326|AJK|Petersburg Borough|AK326|Petersburg Borough|02195|A||57.1338|-132.9279
+AK|327|AJK|Western Kupreanof and Kuiu Island|AK327|Prince of Wales-Hyder|02198|A||56.6439|-133.8989
+AK|328|AJK|Prince of Wales Island|AK328|Prince of Wales-Hyder|02198|A||55.5002|-132.8808
+AK|329|AJK|City and Borough of Wrangell|AK329|Wrangell|02275|A||56.3326|-132.0115
+AK|330|AJK|Ketchikan Gateway Borough|AK330|Ketchikan|02130|A||55.5970|-130.9302
+AK|331|AJK|City of Hyder|AK331|Prince of Wales-Hyder|02198|A||55.9569|-130.1734
+AK|332|AJK|Annette Island|AK332|Prince of Wales-Hyder|02198|A||55.1277|-131.4853
+CA|101|EKA|Coastal Del Norte|CA101|Del Norte|06015|P|nw|41.0243|-124.0956
+CA|103|EKA|Northern Coastal Humboldt|CA103|Humboldt|06023|P|nw|41.0243|-124.0956
+CA|104|EKA|Southwestern Humboldt|CA104|Humboldt|06023|P|nw|41.0243|-124.0956
+CA|109|EKA|Coastal Mendocino|CA109|Mendocino|06045|P|nw|39.3778|-123.7271
+GU|001|GUM|Guam|GU001|Guam|66010|G||13.4435|144.7774
+MP|001|GUM|Rota|MP001|Rota|69100|G||14.1576|145.2148
+MP|002|GUM|Tinian|MP002|Tinian|69120|G||15.0030|145.6267
+MP|003|GUM|Saipan|MP003|Saipan|69110|G||15.1889|145.7534
+HI|001|HFO|Niihau|HI001|Kauai|15007|H||21.8970|-160.1570
+HI|003|HFO|Kauai Southwest|HI003|Kauai|15007|H||22.0073|-159.6639
+HI|006|HFO|Waianae Coast|HI006|Honolulu|15003|H||21.4436|-158.1698
+HI|007|HFO|Oahu North Shore|HI007|Honolulu|15003|H||21.5991|-158.1007
+HI|009|HFO|Olomana|HI009|Honolulu|15003|H||21.3809|-157.7459
+HI|016|HFO|Kahoolawe|HI016|Maui|15009|H||20.5503|-156.6118
+HI|017|HFO|Maui Windward West|HI017|Maui|15009|H||20.9195|-156.5762
+HI|018|HFO|Maui Leeward West|HI018|Maui|15009|H||20.8913|-156.6446
+HI|023|HFO|Kona|HI023|Hawaii|15001|H||19.4131|-155.8806
+HI|026|HFO|Kohala|HI026|Hawaii|15001|H||19.8824|-155.8068
+HI|029|HFO|Kauai North|HI029|Kauai|15007|H||22.1834|-159.5254
+HI|030|HFO|Kauai East|HI030|Kauai|15007|H||22.0490|-159.3899
+HI|031|HFO|Kauai South|HI031|Kauai|15007|H||21.9140|-159.4781
+HI|032|HFO|East Honolulu|HI032|Honolulu|15003|H||21.2897|-157.7260
+HI|033|HFO|Honolulu Metro|HI033|Honolulu|15003|H||21.3203|-157.8849
+HI|034|HFO|Ewa Plain|HI034|Honolulu|15003|H||21.3526|-158.0226
+HI|035|HFO|Koolau Windward|HI035|Honolulu|15003|H||21.5539|-157.9014
+HI|037|HFO|Molokai Windward|HI037|Maui|15009|H||21.1494|-156.8556
+HI|038|HFO|Molokai Southeast|HI038|Maui|15009|H||21.0970|-156.8249
+HI|039|HFO|Molokai North|HI039|Maui|15009|H||21.1843|-157.0947
+HI|040|HFO|Molokai West|HI040|Maui|15009|H||21.1572|-157.2611
+HI|041|HFO|Molokai Leeward South|HI041|Maui|15009|H||21.1257|-157.0866
+HI|042|HFO|Lanai Windward|HI042|Maui|15009|H||20.8828|-156.9154
+HI|043|HFO|Lanai Leeward|HI043|Maui|15009|H||20.8420|-157.0005
+HI|044|HFO|Lanai South|HI044|Maui|15009|H||20.7633|-156.8905
+HI|045|HFO|Maui Central Valley North|HI045|Maui|15009|H||20.8708|-156.4171
+HI|046|HFO|Maui Central Valley South|HI046|Maui|15009|H||20.8082|-156.4688
+HI|047|HFO|Windward Haleakala|HI047|Maui|15009|H||20.8318|-156.1940
+HI|048|HFO|Kipahulu|HI048|Maui|15009|H||20.7034|-156.0527
+HI|049|HFO|South Maui/Upcountry|HI049|Maui|15009|H||20.7293|-156.3795
+HI|050|HFO|South Haleakala|HI050|Hawaii|15001|H||20.6382|-156.2465
+HI|051|HFO|Big Island South|HI051|Hawaii|15001|H||19.0603|-155.7364
+HI|052|HFO|Big Island Southeast|HI052|Hawaii|15001|H||19.2625|-155.3822
+HI|053|HFO|Big Island East|HI053|Hawaii|15001|H||19.6291|-155.1341
+HI|054|HFO|Big Island North|HI054|Hawaii|15001|H||20.0641|-155.5960
+CA|087|LOX|Catalina Island|CA087|Los Angeles|06037|P|sw|33.3820|-118.4331
+CA|340|LOX|San Luis Obispo County Beaches|CA340|San Luis Obispo|06079|P|sw|35.3656|-120.8857
+CA|341|LOX|San Luis Obispo County Inland Central Coast|CA341|San Luis Obispo|06079|P|sw|35.1214|-120.5471
+CA|342|LOX|Santa Lucia Mountains|CA342|San Luis Obispo|06079|P|sw|35.4597|-120.7950
+CA|346|LOX|Santa Barbara County Central Coast Beaches|CA346|Santa Barbara|06083|P|sw|34.7179|-120.5534
+CA|349|LOX|Santa Barbara County Southwestern Coast|CA349|Santa Barbara|06083|P|sw|34.5052|-120.3013
+CA|350|LOX|Santa Barbara County Southeastern Coast|CA350|Santa Barbara|06083|P|sw|34.4344|-119.7142
+CA|354|LOX|Ventura County Beaches|CA354|Ventura|06111|P|sw|34.2116|-119.2077
+CA|362|LOX|Malibu Coast|CA362|Los Angeles|06037|P|sw|34.0408|-118.6777
+CA|366|LOX|Los Angeles County Beaches|CA366|Los Angeles|06037|P|sw|33.8457|-118.3308
+CA|367|LOX|Palos Verdes Hills|CA367|Los Angeles|06037|P|sw|33.7652|-118.3624
+CA|549|LOX|San Miguel and Santa Rosa Islands|CA549|Santa Barbara|06083|P|sw|33.9774|-120.1462
+CA|550|LOX|Santa Cruz and Anacapa Islands|CA550|Santa Barbara|06083|P|sw|34.0138|-119.7416
+OR|021|MFR|South Central Oregon Coast|OR021|Coos|41011|P|sw|43.1810|-124.1567
+OR|021|MFR|South Central Oregon Coast|OR021|Curry|41015|P|sw|43.1810|-124.1567
+OR|021|MFR|South Central Oregon Coast|OR021|Douglas|41019|P|sw|43.1810|-124.1567
+OR|022|MFR|Curry County Coast|OR022|Curry|41015|P|sw|42.3420|-124.3010
+CA|006|MTR|San Francisco|CA006|San Francisco|06075|P|ww|37.7558|-122.4423
+CA|505|MTR|Coastal North Bay Including Point Reyes National Seashore|CA505|Marin|06041|P|ww|38.2364|-122.9543
+CA|505|MTR|Coastal North Bay Including Point Reyes National Seashore|CA505|Sonoma|06097|P|ww|38.2364|-122.9543
+CA|506|MTR|North Bay Interior Valleys|CA506|Marin|06041|P|ww|38.3698|-122.6419
+CA|506|MTR|North Bay Interior Valleys|CA506|Napa|06055|P|ww|38.3698|-122.6419
+CA|506|MTR|North Bay Interior Valleys|CA506|Sonoma|06097|P|ww|38.3698|-122.6419
+CA|508|MTR|San Francisco Bay Shoreline|CA508|Alameda|06001|P|ww|37.5938|-122.1650
+CA|508|MTR|San Francisco Bay Shoreline|CA508|Contra Costa|06013|P|ww|37.5938|-122.1650
+CA|508|MTR|San Francisco Bay Shoreline|CA508|San Mateo|06081|P|ww|37.5938|-122.1650
+CA|508|MTR|San Francisco Bay Shoreline|CA508|Santa Clara|06085|P|ww|37.5938|-122.1650
+CA|509|MTR|San Fransisco Peninsula Coast|CA509|San Mateo|06081|P|ww|37.3740|-122.3923
+CA|509|MTR|San Fransisco Peninsula Coast|CA509|Santa Cruz|06087|P|ww|37.3740|-122.3923
+CA|529|MTR|Northern Monterey Bay|CA529|Santa Cruz|06087|P|ww|36.9757|-121.9005
+CA|530|MTR|Southern Monterey Bay and Big Sur Coast|CA530|Monterey|06053|P|ww|36.6165|-121.7566
+OR|101|PQR|Clatsop County Coast|OR101|Clatsop|41007|P|nw|46.0848|-123.8453
+OR|102|PQR|Tillamook County Coast|OR102|Tillamook|41057|P|nw|45.3813|-123.8935
+OR|103|PQR|Central Coast of Oregon|OR103|Lincoln|41041|P|wc|44.5185|-124.0171
+OR|103|PQR|Central Coast of Oregon|OR103|Lane|41039|P|wc|44.5185|-124.0171
+WA|201|PQR|South Washington Coast|WA201|Pacific|53049|P|sw|46.5078|-123.9011
+WA|001|SEW|San Juan County|WA001|San Juan|53055|P|nw|48.5786|-122.9627
+WA|310|SEW|Lowlands of Western Whatcom County|WA310|Whatcom|53073|P|nw|48.8802|-122.5156
+WA|311|SEW|Lowlands of Western Skagit and Northwestern Snohomish Counties|WA311|Skagit|53057|P|nw|48.4097|-122.3548
+WA|311|SEW|Lowlands of Western Skagit and Northwestern Snohomish Counties|WA311|Snohomish|53061|P|nw|48.4097|-122.3548
+WA|324|SEW|Port Townsend Area|WA324|Jefferson|53031|P|nw|48.0209|-122.8132
+WA|325|SEW|Eastern Strait of Juan de Fuca|WA325|Clallam|53009|P|nw|48.0671|-123.2742
+WA|326|SEW|Western Strait of Juan de Fuca|WA326|Clallam|53009|P|nw|48.1939|-124.0838
+WA|330|SEW|Northern Washington Coast|WA330|Clallam|53009|P|nw|48.0130|-124.5431
+WA|330|SEW|Northern Washington Coast|WA330|Jefferson|53031|P|nw|48.0130|-124.5431
+WA|331|SEW|Grays Harbor County Coast|WA331|Grays Harbor|53027|P|nw|47.1439|-124.1310
+WA|332|SEW|Lower Chehalis River Valley|WA332|Grays Harbor|53027|P|nw|46.9998|-123.7874
+WA|333|SEW|Island County|WA333|Island|53029|P|nw|48.1631|-122.5483
+CA|043|SGX|San Diego County Coastal Areas|CA043|San Diego|06073|P|sw|32.9783|-117.2367
+CA|552|SGX|Orange County Coastal|CA552|Orange|06059|P|sw|33.7028|-117.7899

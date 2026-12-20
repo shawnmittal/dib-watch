@@ -307,6 +307,140 @@ two entries from the month list, one explosion, three event pages cut down to th
 files and four county shapes under `tests/fixtures/earthquakes/` (93 KB). Distances were worked out apart from the
 code. Run on Python 3.9 with DuckDB 1.4.5 and on Python 3.12 with DuckDB 1.5.6.
 
+### tsunami: messages from the two US tsunami warning centers
+
+`dibwatch/feeds/tsunami.py`, order 210, read every 2 minutes. Kept in `tsunami_messages` (one row per event and
+product, refreshed by each later message) with the counties each row is tied to, and each county's own level, in
+`tsunami_message_counties`. `tsunami.in_force()` returns the rows in force with their counties.
+
+- `https://www.tsunami.gov/events/xml/PAAQAtom.xml` (National Tsunami Warning Center, Palmer: Alaska, the west
+  coast, the Atlantic and Gulf coasts) and `https://www.tsunami.gov/events/xml/PHEBAtom.xml` (Pacific Tsunami Warning
+  Center, Honolulu: Hawaii, the territories, and messages for other countries). Each is an Atom feed of about 2 KB
+  that holds only the center's latest message, with the earthquake's position and magnitude, a category word and a
+  link to the message as a CAP 1.2 document (4 to 40 KB). The feeds are read every pass. The CAP document is fetched
+  only when the entry has changed, and only from `www.tsunami.gov` over https, so a quiet pass is two requests.
+- `https://www.weather.gov/gis/ZoneCounty`: the Weather Service's "County-Public Forecast Zones Correlation file",
+  pipe-delimited text of 350 KB, one line per forecast zone and county. The page links the file in force and the
+  next one (`bp16ap26.dbx` is the file of 16 April 2026); the newest whose date has come is used. Kept in
+  `tsunami_zones` and under `cache/tsunami/`, and looked for again every 30 days.
+- Publisher of all three: NOAA, National Weather Service. tsunami.gov links `https://www.weather.gov/disclaimer` as
+  its disclaimer. Read on 2026-12-20, it says: "The information on National Weather Service (NWS) Web pages are in
+  the public domain, unless specifically noted otherwise, and may be used without charge for any lawful purpose so
+  long as you do not: 1) claim it is your own (e.g., by claiming copyright for NWS information -- see below), 2) use
+  it in a manner that implies an endorsement or affiliation with NOAA/NWS, or 3) modify its content and then present
+  it as official government material." And: "Timely delivery of data and products from this server through the
+  Internet is not guaranteed." This feed is a view of the messages for an analyst, not a way to receive a warning.
+
+Level. One message carries several parts (CAP `info` blocks), each with its own event name and stretch of coast: a
+warning for one coast, an advisory for the next, a watch beyond, and stretches that have been cancelled. Each part's
+level is read from its name: Tsunami Warning red, Tsunami Advisory orange, Tsunami Watch yellow; Tsunami
+Information, Tsunami Cancellation and anything else none. A county takes the highest level of the parts that name
+it. The row takes the highest of all its parts. A message whose CAP status is not `Actual` (a test or an exercise)
+is none throughout. The Pacific center's threat messages for other countries are stored with the word Threat and
+level none: they name countries, not US coasts, so they tie no county and raise nothing.
+
+In force. A row is in force when it is at yellow or higher and either it is still its center's latest message and
+under 24 hours old, or it has left the feed and has not reached its own CAP expiry. The second half is there because
+a feed shows one message at a time, so a statement about another earthquake can push a standing warning off it. Its
+weak side: the centers set each message to expire 2 to 2.5 hours after it is sent and replace it sooner (the first
+messages of the two real events read here came 30 to 44 minutes apart), so a warning off the feed for longer than
+that drops out here, and its alert ends, until its next update brings it back. The cancellation is
+the same row at level none, which ends the alert for certain.
+
+Counties. The CAP documents were read for what they give: no polygon, no county code and no SAME code; each part
+lists the Weather Service public forecast zones it covers (UGC codes, `CAZ101` is Coastal Del Norte), in its area
+and in a parameter. So the route to a county is the zone file above.
+- A county is tied when a zone of a part at yellow or higher lies in it; `tsunami_message_counties` keeps the level,
+  the part's name and the zone codes.
+- The whole county is tied though only its shore is warned. A coastal zone is often a strip ("Los Angeles County
+  Beaches"), but the tie is to the county, and the dollars counted are the county's. Some listed zones reach inland:
+  "North Bay Interior Valleys" is in the list for San Francisco Bay and brings Napa County with it.
+- Marine zones (`PZZ530`) and British Columbia's (`BCZ098`) are not counties. They are counted
+  (`zones_that_are_not_counties`) and tie nothing.
+- Unresolved, counted with examples in `tsunami:unresolved` and in the row's `extra`: a land zone that is not in the
+  file; a zone whose county is not in the `counties` table (Guam, the Northern Marianas, American Samoa, the Virgin
+  Islands: a warning for Guam is stored at red and tied to nothing); a part at yellow or higher that ties no county.
+- The file names today's counties and the `counties` table still holds Valdez-Cordova, Alaska, which became the
+  Chugach and Copper River census areas in 2019. Their zones are tied to Valdez-Cordova. Two counties in the table
+  have no zone: that one, and Kalawao, Hawaii.
+- The file is taken as it is, and it is not always right: zone `HIZ050`, "South Haleakala", is on Maui and is listed
+  under Hawaii County.
+- Zones are renumbered about once a year. A message is tied with the file loaded at the time; when a new file is
+  loaded the feed reads the current messages again.
+- Read too, though no document seen carries them: a UGC county code (`CAC015`), a SAME or FIPS6 geocode, and for a
+  part with no code at all a polygon, tied to the counties whose centre lies inside it (a polygon over water and a
+  thin shore would tie none).
+
+Alerts. One per row, id `tsunami:<center>:<event id>:<product>` (`tsunami:ntwc:t06p1k:WEAK51`), raised at yellow or
+higher for a county in the watch list. **The alert's level is the highest among the watched counties it ties, not
+the message's highest anywhere**: a warning for the Aleutians with a watch for California is yellow to a watch list
+that holds only California, and `detail.message_level` says the message is red somewhere. A watch that becomes a
+warning for a watched county is the same alert, raised. `effective` is the earthquake's origin time, which does not
+move between messages; `expires` is the latest message's CAP expiry, which the centers push forward with every
+update. `lon` and `lat` are the epicentre, which can be an ocean away from the counties. `detail` carries the
+message (`message_id`, `center`, `center_name`, `event_id`, `product`, `message_number`, `source_id`, `event`,
+`raw_level`, `message_level`, `message_event`), times and links (`onset`, `updated`, `url`, `cap_url`), the
+earthquake (`origin_name`, `earthquake_time`, `magnitude`, `magnitude_type`, `depth`), per county `levels`,
+`events`, `zones` and `basis`, and `counties_tied`, `counties_note`, `expires_note`, `areas`.
+
+The same warning from two feeds. The Weather Service feed (`nws`) may carry a tsunami warning by county. The
+centers' own documents mark a Tsunami Warning Extreme and an Advisory or a Watch Moderate, and that feed asks for
+Severe and Extreme warnings only, so an advisory or a watch would not be there. The two are not merged,
+and one warning can stand as two alerts, of kind `tsunami` and of kind `weather`. To link them later: each part of a
+National center message carries a VTEC line (`/O.NEW.PAAQ.TS.W.0016...`), which is what `nws` keys its alerts by, so
+`detail.vtec` lists the keys (`PAAQ.TS.W.0016`) and `detail.nws_alert_ids` the ids `nws` would give
+(`nws:PAAQ.TS.W.0016:2025`). Not verified: that the Weather Service API sends the same line for a tsunami warning,
+since none was in force on the day. The Pacific center's documents read here carry no VTEC line.
+
+Checked live on 2026-12-20 (UTC) with the generic client name; neither site refused it. A seed made 6 requests in 8.5
+seconds (the zone page, the zone file, two feeds, two CAP documents); the next pass made 2 in 2.0 seconds. The zone
+file `bp16ap26.dbx` had 4,875 lines: 4,848 zone and county pairs, 4,080 zones, 3,269 counties, no line unread. The
+counties it names that the `counties` table does not hold are the two Alaska census areas above and 49 in Guam,
+American Samoa, the Northern Marianas, the Virgin Islands, Micronesia, the Marshall Islands and Palau. Both feeds
+held an information statement: the National center's number 1 for a magnitude 7.2 earthquake near the Kuril Islands
+(2026-12-18 12:54 UTC), and the Pacific center's number 1 for Guam and the Marianas, magnitude 5.6 east of Guguan
+(22:28 UTC). 2 rows stored, 0 in force, 0 unresolved, no alert proposed over 814 watched counties.
+
+Checked on real past messages. tsunami.gov still serves a past message at its address (a folder listing is refused
+with 403, so an address has to be known). Seven CAP documents of two National center events were fetched that day
+with the same client name, six are in the test, and three were run against the full zone file and the seeded
+county list:
+
+| Message | Counties tied | In the watch list | All-contract dollars in the tied counties |
+| --- | --- | --- | --- |
+| 2024-12-05, warning for northern California and southern Oregon (M7.3 off Cape Mendocino), message 1 | 15 red | 8 | $12.27B; largest Santa Clara $7.88B, Contra Costa $1.97B, Alameda $1.35B, San Mateo $0.50B, San Francisco $0.32B |
+| 2025-07-30, Kamchatka M8.8, message 2: warning for the western Aleutians, advisory to Chignik Bay, watch from Mexico to Chignik Bay | 1 red, 1 orange, 49 yellow | 31 | $102.32B; largest Los Angeles $38.37B, San Diego $36.30B, Santa Clara $7.88B, Orange $5.39B, Ventura $4.61B |
+| 2025-07-30, message 15: warning for Del Norte County, advisories for most of the west coast | 1 red, 31 orange | 22 (Del Norte is not one, so the alert would be orange) | $17.37B; largest Santa Clara $7.88B, Santa Barbara $2.15B, Contra Costa $1.97B |
+
+Every land zone in them is in the zone file of April 2026 and nothing was unresolved; the 2 marine and 4 British
+Columbia zones tied nothing. The second row is the county rule's weakness in figures: a watch for the shore of Los
+Angeles and San Diego counties counts $74.7B of contracts that are mostly inland.
+
+Tested on rewritten samples only, and `tools/test_tsunami.py` says where:
+- The feed entry during a warning. A feed holds only the latest message, so the entries that pointed at the past
+  messages are gone; the test rewrites the entry of 2026-12-20 to point at them. What a feed's title and category
+  word read during a real warning has not been seen. The level and the counties come from the CAP document, and the
+  category is used only when that cannot be read.
+- Any warning from the Pacific center. Its past event ids could not be found (seven guessed addresses were refused
+  and no more were tried), so the Hawaii and Guam warnings in the test are that center's real information statements
+  with the event name rewritten. In those statements the zones are in a parameter and not in the area, and the test
+  takes a warning to be laid out the same way.
+- A threat message, a test message, a zone missing from the file, a county code, a SAME code and a polygon.
+- A warning left on the feed for 24 hours, and one pushed off it by another message.
+
+Not read:
+- The bulletin text (`WEAK51.txt`) and the event JSON beside each CAP document. The JSON has the end points of each
+  warned stretch of coast and forecast arrival times and wave heights at named places, which would place a warning
+  on the shore instead of on whole counties.
+- Counties for the Pacific and Caribbean territories other than Puerto Rico: the `counties` table has none.
+- Other countries' coasts, and the centers' messages for them.
+- Whether a redirect stays on tsunami.gov: `dibwatch/http.py` follows redirects wherever they lead, and only the
+  first address of a CAP link is checked.
+
+`tools/test_tsunami.py`: offline, 129 checks, on 13 files under `tests/fixtures/tsunami/` (121 KB). Run on Python
+3.9 with DuckDB 1.4.5 and on Python 3.12 with DuckDB 1.5.6.
+
+
 ### subawards: the second tier (USAspending)
 
 `dibwatch/feeds/subawards.py`, order 300. A seed step with no poll: `python -m dibwatch.seed subawards`. The plain
