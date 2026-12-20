@@ -46,9 +46,9 @@ def check(label, got, want, any_of=False):
 
 anon = Browser()
 print("-- without a session")
-for path in ("/api/meta", "/api/alerts", "/api/sector/all", "/api/county/28059", "/api/search?q=boeing", "/api/ask/status", "/api/brief/x", "/api/stream", "/api/users", "/api/audit", "/api/me"):
+for path in ("/api/meta", "/api/alerts", "/api/alerts/history", "/api/sector/all", "/api/county/28059", "/api/search?q=boeing", "/api/ask/status", "/api/brief/x", "/api/stream", "/api/users", "/api/audit", "/api/me"):
     check(f"GET {path} refused", anon.call("GET", path)[0], 401)
-for method, path in (("POST", "/api/ask"), ("POST", "/api/alerts/x/ack"), ("POST", "/api/replay/zeta-2020"), ("DELETE", "/api/replay"), ("POST", "/api/users"), ("PUT", "/api/prefs"), ("POST", "/api/logout"), ("POST", "/api/password")):
+for method, path in (("POST", "/api/ask"), ("POST", "/api/alerts/x/ack"), ("POST", "/api/alerts/seen"), ("POST", "/api/replay/zeta-2020"), ("DELETE", "/api/replay"), ("POST", "/api/users"), ("PUT", "/api/prefs"), ("POST", "/api/logout"), ("POST", "/api/password")):
     check(f"{method} {path} refused", anon.call(method, path, {})[0], (401, 403), any_of=True)
 for path in ("/", "/login", "/admin", "/healthz", "/readyz", "/static/app.js"): check(f"GET {path} is public", anon.call("GET", path)[0], 200)
 for path in ("/docs", "/redoc", "/openapi.json", "/static/../dibwatch/auth.py", "/static/data/../../users.sqlite", "/static/%2e%2e/.env"): check(f"GET {path} is not served", anon.call("GET", path)[0], 404)
@@ -109,6 +109,11 @@ viewer = Browser(); vpw = secrets.token_urlsafe(14)
 check("viewer signs in and sets a password", viewer.sign_in("t-viewer", made["t-viewer"], vpw)[0], 200)
 check("viewer reads data", viewer.call("GET", "/api/alerts")[0], 200)
 check("viewer may ask (an empty question gets past the permission check)", viewer.call("POST", "/api/ask", {"question": ""})[0], 400)
+check("viewer reads the history of changes", viewer.call("GET", "/api/alerts/history?days=2")[0], 200)
+check("a viewer who has never marked the list has no mark", viewer.call("GET", "/api/alerts")[1]["seen_at"], None)
+s, d, _ = viewer.call("POST", "/api/alerts/seen", {}); check("viewer marks the alert list as seen (it changes nothing anyone else sees)", (s, bool(d.get("seen_at"))), (200, True))
+check("the mark is this account's own", (viewer.call("GET", "/api/alerts")[1]["seen_at"] == d.get("seen_at"), admin.call("GET", "/api/alerts")[1]["seen_at"] == d.get("seen_at")), (True, False))
+check("nothing is new for the viewer straight after marking", viewer.call("GET", "/api/alerts?scope=all")[1]["counts"]["new_for_you"], 0)
 for method, path in (("POST", "/api/replay/zeta-2020"), ("DELETE", "/api/replay"), ("POST", "/api/alerts/x/ack"), ("POST", "/api/users"), ("GET", "/api/users"), ("GET", "/api/audit"), ("POST", f"/api/users/{ids[ADMIN]}/reset"), ("DELETE", f"/api/users/{ids[ADMIN]}")):
     check(f"viewer {method} {path} refused", viewer.call(method, path, {} if method == "POST" else None)[0], 403)
 check("one-time password no longer works", Browser().sign_in("t-viewer", made["t-viewer"])[0], 401)
@@ -128,6 +133,8 @@ if s == 200:
         check("analyst acknowledges an alert", analyst.call("POST", f"/api/alerts/{aid}/ack")[0], 200)
         seen = next(a for a in viewer.call("GET", "/api/alerts?scope=all")[1]["alerts"] if a["alert_id"] == al[0]["alert_id"])
         check("the acknowledgement carries the analyst's name", (seen["status"], seen["acked_by"], bool(seen["acked_at"])), ("ACK", "t-analyst", True))
+        check("a replay's alert is never listed as ongoing or new, acknowledged or not", (seen["ongoing"], seen["new_for_you"]), (False, False))
+        check("a replay leaves nothing in the history of changes", [h for h in viewer.call("GET", "/api/alerts/history?scope=all&days=1&limit=500")[1]["changes"] if h["alert_id"].startswith("replay:")], [])
         check("brief is served to a signed-in user", viewer.call("GET", f"/api/brief/{aid}?scope=all")[0], 200)
     check("analyst clears the replay", analyst.call("DELETE", "/api/replay")[0], 200)
 check("acknowledging an alert that does not exist records nothing", analyst.call("POST", "/api/alerts/no-such-alert/ack")[1].get("acknowledged"), False)

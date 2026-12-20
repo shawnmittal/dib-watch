@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>DIB-Watch</title>
 <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
 <link rel="stylesheet" href="/static/style.css">
@@ -20,12 +20,14 @@
     <button id="replayBtn" class="warn">Replay real event</button>
     <button id="replayClear" hidden>Clear replay</button>
   </div>
-  <div id="live" class="live" title="Weather Service polling status"><i></i><span>connecting</span></div>
+  <button id="mapOnly" type="button" aria-pressed="false" title="Hide both side columns, or bring them back. Key: M. The [ and ] keys work one column each.">Map only</button>
+  <div id="live" class="live" title="Feed status" tabindex="0"><i></i><span>connecting</span></div>
   <div id="user" class="user"></div>
 </header>
 <div id="replayBar" hidden></div>
 <main>
-  <aside id="left">
+  <aside id="left" aria-label="Summary, ranking and weights">
+    <div class="sechead colhead"><h2>Summary, ranking and weights</h2><button id="closeL" class="colclose" type="button">Close</button></div>
     <section class="kpis" id="kpis"></section>
     <section>
       <div class="sechead"><h2 id="rankTitle">Counties</h2>
@@ -37,27 +39,35 @@
       <div id="weights"></div>
       <p class="fine" id="wNote"></p>
     </section>
+    <section>
+      <div class="sechead"><h2>Data feeds</h2></div>
+      <table id="feeds"></table>
+      <p class="fine">When each outside source last answered and last failed, in UTC (month-day hour:minute). A failed poll ends no alert: what the source said last stays until it answers again.</p>
+    </section>
   </aside>
   <div id="mapwrap">
     <div id="map"></div>
-    <div id="ask">
-      <form id="askForm"><input id="askInput" type="text" maxlength="400" placeholder="Ask a question about this data" autocomplete="off" aria-label="Ask a question about this data"><button id="askBtn">Ask</button></form>
-      <div id="askHints" hidden></div>
-      <div id="askPanel" hidden>
-        <div class="askhead"><span id="askModel"></span><span class="askbtns"><button class="link" id="askHide" type="button">hide</button><button class="link" id="askClose" type="button">clear</button></span></div>
-        <div id="askLog" aria-live="polite"></div>
+    <div id="maptop">
+      <button id="tabL" class="edge" type="button" aria-controls="left"></button>
+      <div id="ask">
+        <form id="askForm"><input id="askInput" type="text" maxlength="400" placeholder="Ask a question about this data" autocomplete="off" aria-label="Ask a question about this data"><button id="askBtn">Ask</button></form>
+        <div id="askHints" hidden></div>
+        <div id="askPanel" hidden>
+          <div class="askhead"><span id="askModel"></span><span class="askbtns"><button class="link" id="askHide" type="button">hide</button><button class="link" id="askClose" type="button">clear</button></span></div>
+          <div id="askLog" aria-live="polite"></div>
+        </div>
       </div>
+      <button id="tabR" class="edge" type="button" aria-controls="right"></button>
     </div>
     <div id="legend"></div>
     <div id="tip" hidden></div>
   </div>
-  <aside id="right">
-    <div class="sechead"><h2>News signals <span class="unv">unverified</span></h2></div>
-    <div id="newsSummary" class="fine"></div>
-    <div id="news"></div>
-    <div class="sechead second"><h2 id="wxTitle">Weather warnings over monitored counties</h2></div>
+  <aside id="right" aria-label="Alerts">
+    <div class="sechead colhead"><h2 id="alertTitle">Alerts</h2><button id="closeR" class="colclose" type="button">Close</button></div>
     <div id="alertSummary" class="fine"></div>
+    <div id="feedNote"></div>
     <div id="alerts"></div>
+    <div id="newsSummary" class="fine"></div>
   </aside>
   <aside id="drawer" hidden></aside>
 </main>

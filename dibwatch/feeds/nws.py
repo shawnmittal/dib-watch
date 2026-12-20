@@ -12,7 +12,8 @@ severity. A segment that cancels, expires or upgrades its part (VTEC action CAN,
 with no VTEC line is keyed by its product and event name.
 
 Counties come from the SAME codes (6 digits; the last 5 are the county FIPS), then from UGC county codes, then, for a
-message that gives only a polygon, from the counties whose centre lies inside it. The polygon is kept with the alert:
+message that gives only a polygon, from the counties whose centre lies inside it (or, for an area smaller than a
+county, the one county whose centre is nearest). The polygon is kept with the alert:
 it is what the warning actually covers, which for a tornado or flash flood warning is much less than the counties.
 
 Level, on the scale every alert kind shares:  Extreme -> red, Severe -> orange. (Moderate and Minor are not requested.)"""
@@ -32,6 +33,7 @@ URL = "https://api.weather.gov/alerts/active?severity=Severe,Extreme"
 SEV_ORDER = ["Minor", "Moderate", "Severe", "Extreme"]
 VTEC = re.compile(r"/[A-Z]\.([A-Z]{3})\.([A-Z]{4})\.([A-Z]{2})\.([A-Z])\.(\d{4})\.")
 ENDING = {"CAN", "EXP", "UPG"}
+NEAREST_KM = 150   # how far the nearest county centre may be from an area that holds none
 
 # ---------- parsing (no network, no database unless a message has only a polygon) ----------
 def _key(p):
@@ -47,7 +49,13 @@ def _counties(p, geometry, centres):
     codes = p.get("geocode") or {}
     fips = {c[1:] for c in codes.get("SAME") or [] if len(c) == 6 and c[1:3] in C.STATE_FIPS}
     if not fips: fips = {C.STATE_ABBR[u[:2]] + u[3:] for u in codes.get("UGC") or [] if len(u) == 6 and u[2] == "C" and u[:2] in C.STATE_ABBR}
-    if not fips and geometry: fips = {f for f, x, y in centres() if geo.inside(geometry, x, y)}
+    if not fips and geometry:
+        cents = centres(); fips = {f for f, x, y in cents if geo.inside(geometry, x, y)}
+        rings = geo.polygons(geometry)
+        if not fips and rings and cents:   # an area smaller than a county holds no county centre: take the county whose centre is nearest
+            px, py = sum(x for x, _ in rings[0]) / len(rings[0]), sum(y for _, y in rings[0]) / len(rings[0])
+            f, d = min(((f, geo.km(px, py, x, y)) for f, x, y in cents), key=lambda t: t[1])
+            if d <= NEAREST_KM: fips = {f}
     return fips
 
 def parse(payload, skipped=None, centres=None):

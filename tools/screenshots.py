@@ -27,6 +27,6 @@ with sync_playwright() as p:
     pg.click("#drawer .close"); pg.click("#replayClear"); pg.wait_for_timeout(1200)
     # the news replay: the local model sorts the headlines, so wait for the card
     pg.click(".mapctl button:nth-child(3)"); pg.click("#sectors button[data-id=munitions]"); pg.wait_for_timeout(1500)
-    pg.select_option("#replaySel", "blast-2025"); pg.click("#replayBtn"); pg.wait_for_selector("#news .alert.news.is-replay", timeout=120000); pg.wait_for_timeout(2500); quiet(); shot("news-signal")
+    pg.select_option("#replaySel", "blast-2025"); pg.click("#replayBtn"); pg.wait_for_selector("#alerts .alert.news.is-replay", timeout=120000); pg.wait_for_timeout(2500); quiet(); shot("news-signal")
     pg.click("#replayClear"); pg.wait_for_timeout(1000)
     b.close()

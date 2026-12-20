@@ -53,10 +53,10 @@ ALL_NOTE = "all = every Defense prime contract whatever the industry. It already
 def sector_name(sid): return "All Defense contracts" if sid == "all" else next((s["short"] for s in C.SECTORS if s["id"] == sid), sid)
 def scope_of(sector): return "all" if sector == "all" else "focus"
 def warned(weather_only=False, scope="focus"):
-    """County FIPS -> names of the weather warnings and news signals in effect there."""
+    """County FIPS -> names of the warnings and news signals in effect there."""
     out = {}
     for a in A.current(scope):
-        if weather_only and a["kind"] != "weather": continue
+        if weather_only and a["kind"] == "news": continue
         name = ("Unverified news signal: " if a["kind"] == "news" else "") + a["event"] + (" (replay of a past event)" if a["is_replay"] else "")
         for c in a["counties"]:
             if name not in out.setdefault(c["fips"], []): out[c["fips"]].append(name)
@@ -151,7 +151,7 @@ def find_supplier(name):
                              "all_contract_matches is the supplier's whole Defense contract spend in a county, held for the 25 largest counties plus any opened in the All DIB view; it already contains the sector figures, so never add the two."}, ["USAspending.gov"]
 
 def weather_warnings(sector=None):
-    cur = [a for a in A.current(scope_of(sector)) if a["kind"] == "weather"]
+    cur = sorted((a for a in A.mark(A.current(scope_of(sector))) if a["kind"] != "news"), key=lambda a: (a["ongoing"], -A.rank(a["level"]), -(a["dollars_at_risk"] or 0)))   # new or changed first, then by level
     sec = {r["fips"]: r["amount"] for r in q("SELECT fips, amount FROM county_spend WHERE sector=? AND amount>0", [sector])} if sector in SECTOR_IDS and sector != "all" else None
     out = []; under = {}; unacked = {}   # county -> dollars, each county once however many warnings cover it
     for a in cur:
@@ -160,15 +160,32 @@ def weather_warnings(sector=None):
         under.update({c["fips"]: (sec[c["fips"]] if sec else c["total"] or 0) for c in cos})
         if a["status"] == "OPEN": unacked.update({c["fips"]: under[c["fips"]] for c in cos})
         cos.sort(key=lambda c: -(sec[c["fips"]] if sec else c["total"] or 0))
-        out.append({"event": a["event"], "replay_of_past_event": a["is_replay"], "status": a["status"], "until": a["expires"],
+        near = [s["text"] for s in (a.get("near") or [])[:3]]
+        out.append({"event": a["event"], "kind": a["kind"], "level": a["level"], "replay_of_past_event": a["is_replay"], "status": a["status"],
+                    "listed_as": "ongoing condition" if a["ongoing"] else "new or changed", "in_effect": A.in_effect(a) if not a["is_replay"] else f"until {a['expires']}",
+                    "first_seen_here": a["first_seen"], "last_change": None if a["is_replay"] or not a["last_change"] else f"{a['last_change']['change']} {a['last_change']['changed_at']}",
+                    "area_drawn_by_source": bool(a.get("geometry")) or None, "second_tier_sites_near": near or None,
                     "monitored_spend_under_warning": usd(sum(sec[c["fips"]] for c in cos) if sec else a["dollars_at_risk"]), "county_count": len(cos),
                     "counties": [{"fips": c["fips"], "county": label(c["name"], c["state"], c["fips"]), "spend": usd(sec[c["fips"]] if sec else c["total"])} for c in cos[:8]]})
     return {"scope": "all Defense contracts, every industry" if sector == "all" else sector_name(sector) if sec is not None else "the five sectors added up", "warnings": out[:15], "warning_count": len(out), "warnings_listed": min(15, len(out)),
+            "new_or_changed": sum(1 for w in out if w["listed_as"] == "new or changed"), "ongoing_conditions": sum(1 for w in out if w["listed_as"] == "ongoing condition"),
             "total_spend_under_any_warning": usd(sum(under.values())), "counties_under_any_warning": len(under),
             "total_spend_under_unacknowledged_warnings": usd(sum(unacked.values())),
             "note": f"Only counties holding at least {usd(C.SPEND_FLOOR)} " + ("of Defense contracts" if sector == "all" else "across the five sectors") + f" are tracked. Dollars are {C.WINDOW_LABEL} obligations in the county, not a damage estimate. "
                     "For a total across warnings use total_spend_under_any_warning, which counts each county once; never add up the warnings yourself, a county can sit under several and the list is cut at 15. "
-                    "The dashboard's own tile shows the unacknowledged figure."}, ["National Weather Service", "USAspending.gov"]
+                    "The dashboard's own tile shows the unacknowledged figure. "
+                    f"Warnings are listed new or changed first: one is new or changed while its last change (opened, back after ending, level raised or lowered) is under {C.ALERT_ONGOING_DAYS:g} day old, "
+                    "after that it is an ongoing condition. level is red (the source says Extreme) or orange (Severe). "
+                    "A second-tier site is a town named in subaward reports; its dollars are part of prime obligations, never on top of them."}, sorted({a["source"] for a in cur if a.get("source")} | {"USAspending.gov"})
+
+def alert_changes(days=2):
+    days = max(1, min(int(days or 2), 30))
+    rows = A.history(days=days, limit=60)
+    return {"changes": [{"when": r["changed_at"], "change": r["change"], "kind": r["kind"], "event": r["event"], "level": r["level"], "from_level": r["from_level"], "status_now": r["status"],
+                         "note": "already running when this system first saw it" if r["found_running"] else None} for r in rows],
+            "change_count": len(rows), "days": days,
+            "note": "One row per change to a live alert, newest first: opened, reopened (back after ending), raised or lowered (its level changed), closed, acknowledged. "
+                    "Closed alerts stay in this list. Replays are never recorded here. The list is cut at 60 rows; for counts over a longer period use query_database on alert_changes."}, ["DIB-Watch alert history"]
 
 def news_signals():
     out = []
@@ -192,10 +209,11 @@ suppliers(sector, fips, recipient, uei, amount, share_of_county): prime contract
 awards(sector, fips, award_id, recipient, amount, description, start_date, end_date): largest contracts in those same counties. amount is lifetime contract value, not spend in the window.
 hazards(fips, disaster_number, incident_type, declaration_type, fy, title, declared): FEMA declarations since FY2016, COVID-19 left out, one row per county and disaster.
 county_stats(fips, variable, date, value, source): latest Data Commons value for every US county; variable is one of UnemploymentRate_Person (percent), Count_Person_InLaborForce, Count_Worker_NAICSManufacturing, Count_Person, Median_Income_Household.
-active_warnings(alert_id, event, is_replay, status, expires, fips): weather warnings in effect now, one row per warning and county holding at least $25M across the five sectors.
+active_warnings(alert_id, kind, event, level, is_replay, status, effective, expires, first_seen, changed_at, last_change, fips): official warnings in effect now (kind weather, and volcano when one is raised), one row per warning and county holding at least $25M across the five sectors. level is red or orange. first_seen is when this system first stored it; changed_at and last_change (opened, reopened, raised, lowered) say when it last changed.
+alert_changes(alert_id, kind, event, change, changed_at, level, from_level, found_running, status_now, county_count): the history of every live alert, one row per change (opened, reopened, raised, lowered, closed, acknowledged); closed alerts stay. Use it for what changed in a period.
 all_dib(fips, county, state, amount, share, spend_rank, risk_index, concentration, workforce, hazard, n_disasters, mfg_share, lf_change): the whole base, one row per county: every DoD prime contract whatever the industry. Same columns as county_risk without sector. It ALREADY CONTAINS the five sectors: never add all_dib amounts to county_risk amounts. Use it for questions about all Defense spending or the whole industrial base; use county_risk for a named sector.
 all_suppliers(fips, recipient, uei, amount, share_of_county) and all_awards(fips, award_id, recipient, amount, description, start_date, end_date): the same as suppliers and awards but across every industry, held only for the 25 largest counties plus counties opened since. Never add them to suppliers or awards.
-active_warnings_all(alert_id, event, is_replay, status, expires, fips): the same warnings over every county holding at least $25M of Defense contracts of any kind. Join it to all_dib.
+active_warnings_all(same columns as active_warnings): the same warnings over every county holding at least $25M of Defense contracts of any kind. Join it to all_dib.
 news_signals(alert_id, event, supplier, category, headline, url, articles, is_replay, status, first_article, clears, fips, supplier_spend): unverified news signals open now, one row per signal and county (fips is NULL when the coverage names no tracked site). supplier_spend is NULL for a signal raised on a county rather than a supplier.
 counties(fips, name, state, lon, lat): all 3,220 counties.
 sector is one of: aero, ships, vehicles, munitions, semis. The tables with a sector column hold only those five.
@@ -293,8 +311,10 @@ TOOLS = [
      dict(P(fips={"type": "string", "description": "5-digit county FIPS"}, sector=dict(SECTOR_P, description="Sector for the supplier list; defaults to the county's largest sector. Use all for its largest Defense contractors of any kind")), required=["fips"]), "Reading county profile"),
     (find_supplier, "Find a prime contractor by name and list the counties and sectors where it performs monitored work, plus its whole Defense contract spend in the largest counties.",
      dict(P(name={"type": "string", "description": "Part of the company name, e.g. Huntington Ingalls"}), required=["name"]), "Searching suppliers"),
-    (weather_warnings, "Weather warnings now in effect over monitored counties, with the spend under each. With no sector it counts the five sectors added up; with sector 'all' it counts every Defense contract and covers many more counties. Includes replayed past events when a replay is running.",
+    (weather_warnings, "Official warnings now in effect over monitored counties (National Weather Service warnings, and volcano notices when one is raised), new or changed first, with the level, the spend under each and any second-tier sites inside the warned area. With no sector it counts the five sectors added up; with sector 'all' it counts every Defense contract and covers many more counties. Includes replayed past events when a replay is running.",
      P(sector=dict(SECTOR_P, description="Optional: count only this sector's spend, or all for every Defense contract")), "Checking weather warnings"),
+    (alert_changes, "What changed in the alerts lately: every alert opened, back after ending, raised or lowered in level, closed or acknowledged in the last days, newest first. Use it for questions like what is new since yesterday or what ended today.",
+     P(days={"type": "integer", "description": "How many days back, 1 to 30; default 2"}), "Reading alert changes"),
     (news_signals, "Unverified news signals open now: headlines that name a tracked supplier and report a disruption (explosion, fire, strike, layoffs, closure, cyberattack), or a burst of incident headlines located in one monitored county. Each has the top headline with its link, the counties and the spend involved.",
      P(), "Checking news signals"),
     (query_database, "Run one read-only SQL SELECT (DuckDB dialect) over the DIB-Watch database. Use it for counts, totals, group-bys, filters and comparisons across many counties that the other tools cannot do. At most 100 rows come back, so aggregate or LIMIT. Include fips and county when listing counties.\n" + SCHEMA,

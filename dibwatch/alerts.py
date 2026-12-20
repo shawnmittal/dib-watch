@@ -307,11 +307,15 @@ def in_effect(a, now=None):
     return out + (" with no end time given by the source" if end is None else f" until {show(end)}" + (" (that time has passed; the source still lists it)" if end < now else ""))
 
 # ---------- briefs ----------
+def _show(t):
+    d = when(t)
+    return d.strftime("%Y-%m-%d %H:%M UTC") if d else str(t or "n/a")
+
 def _life(a):
     lc = a.get("last_change") or {}
-    seen = f"already running when this system first saw it, {a['first_seen']}" if a["found_running"] else f"first seen here {a['first_seen']}"
-    moved = "" if lc.get("change") in (None, "opened") else f"; {lc['change']}" + (f" from {lc['from_level']} to {lc['level']}" if lc.get("from_level") else "") + f" {lc['changed_at']}"
-    return f"- Life of this alert: {seen}{moved}" + (f"; acknowledged by {a['acked_by']} {a['acked_at']}" if a.get("acked_by") else "")
+    seen = f"already running when this system first saw it, {_show(a['first_seen'])}" if a["found_running"] else f"first seen here {_show(a['first_seen'])}"
+    moved = "" if lc.get("change") in (None, "opened") else f"; {lc['change']}" + (f" from {lc['from_level']} to {lc['level']}" if lc.get("from_level") else "") + f" {_show(lc['changed_at'])}"
+    return f"- Life of this alert: {seen}{moved}" + (f"; acknowledged by {a['acked_by']} {_show(a['acked_at'])}" if a.get("acked_by") else "")
 
 def _sites(a):
     near = a.get("near") or []

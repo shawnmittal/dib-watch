@@ -28,10 +28,14 @@ CREATE OR REPLACE VIEW county_risk AS SELECT p.sector, p.fips, coalesce(county_l
 CREATE OR REPLACE VIEW all_dib AS SELECT p.fips, coalesce(county_label(c.name, c.state, p.fips), p.usa_name) AS county, c.state, p.amount, p.share, p.rank AS spend_rank,
   {index('k')} AS risk_index, k.concentration, k.workforce, k.hazard, k.n_disasters, k.mfg_share, k.lf_change
   FROM all_spend p JOIN all_scores k USING (sector, fips) LEFT JOIN counties c USING (fips) WHERE p.amount > 0;
-CREATE OR REPLACE VIEW active_warnings AS SELECT a.alert_id, a.event, a.is_replay, a.status, a.expires, ac.fips FROM alerts a JOIN alert_counties ac USING (alert_id)
-  JOIN (SELECT fips FROM county_spend WHERE amount > 0 GROUP BY fips HAVING sum(amount) >= {FLOOR}) m USING (fips) WHERE a.status IN ('OPEN', 'ACK') AND a.kind = 'weather';
-CREATE OR REPLACE VIEW active_warnings_all AS SELECT a.alert_id, a.event, a.is_replay, a.status, a.expires, ac.fips FROM alerts a JOIN alert_counties ac USING (alert_id)
-  JOIN (SELECT fips FROM all_spend WHERE amount >= {FLOOR}) m USING (fips) WHERE a.status IN ('OPEN', 'ACK') AND a.kind = 'weather';
+CREATE OR REPLACE VIEW active_warnings AS SELECT a.alert_id, a.kind, a.event, a.level, a.is_replay, a.status, a.effective, a.expires, a.first_seen, a.changed_at, a.last_change, ac.fips
+  FROM alerts a JOIN alert_counties ac USING (alert_id)
+  JOIN (SELECT fips FROM county_spend WHERE amount > 0 GROUP BY fips HAVING sum(amount) >= {FLOOR}) m USING (fips) WHERE a.status IN ('OPEN', 'ACK') AND a.kind <> 'news';
+CREATE OR REPLACE VIEW active_warnings_all AS SELECT a.alert_id, a.kind, a.event, a.level, a.is_replay, a.status, a.effective, a.expires, a.first_seen, a.changed_at, a.last_change, ac.fips
+  FROM alerts a JOIN alert_counties ac USING (alert_id)
+  JOIN (SELECT fips FROM all_spend WHERE amount >= {FLOOR}) m USING (fips) WHERE a.status IN ('OPEN', 'ACK') AND a.kind <> 'news';
+CREATE OR REPLACE VIEW alert_changes AS SELECT h.alert_id, a.kind, a.event, h.change, h.changed_at, h.level, h.from_level, h.found_running, a.status AS status_now, a.county_count
+  FROM alert_history h JOIN alerts a USING (alert_id);
 CREATE OR REPLACE VIEW news_signals AS SELECT a.alert_id, a.event, a.detail->>'$.supplier' AS supplier, a.detail->>'$.category' AS category, a.headline, a.detail->>'$.articles[0].url' AS url,
   CAST(a.detail->>'$.n_articles' AS INTEGER) AS articles, a.is_replay, a.status, a.effective AS first_article, a.expires AS clears, ac.fips, ac.amount AS supplier_spend
   FROM alerts a LEFT JOIN alert_counties ac USING (alert_id) WHERE a.status IN ('OPEN', 'ACK') AND a.kind = 'news';

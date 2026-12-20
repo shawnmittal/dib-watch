@@ -1,5 +1,14 @@
 /* County map drawn on a plain 2D canvas, so it needs no WebGL and no map library.
-   Lower 48 in an Albers equal-area projection; Alaska, Hawaii and Puerto Rico as insets along the bottom. */
+   Lower 48 in an Albers equal-area projection; Alaska, Hawaii and Puerto Rico as insets along the bottom.
+
+   Alerts are drawn by level, so that one red warning is not lost among many orange ones: red counties are filled and
+   their outline pulses, orange counties get a faint fill and a steady outline, and counties under an ongoing
+   condition (unchanged for a day or more, or acknowledged) a dotted outline with no fill. An area the source drew
+   itself (a tornado or flood polygon, an ash cloud) is a dashed outline over the counties, and the sites tied to an
+   alert are small squares: filled when inside the area.
+
+   Mouse: wheel zooms at the cursor, drag pans, click selects, double-click zooms in. Touch: one finger pans, two
+   fingers pinch to zoom and pan together, a tap selects and shows what a hover would. */
 const MapView = (() => {
   const D = Math.PI / 180;
   const albers = (p1, p2, l0, p0) => {
@@ -20,7 +29,10 @@ const MapView = (() => {
   };
 
   let cv, ctx, W = 0, H = 0, dpr = 1, counties = [], states = [], byFips = new Map(), cb = {};
-  let view = { k: 1, x: 0, y: 0 }, scores = new Map(), rings = [], alerts = new Set(), news = new Set(), selected = null, pulse = true, ready = false, anim = null;
+  let view = { k: 1, x: 0, y: 0 }, scores = new Map(), rings = [], selected = null, pulse = true, ready = false, anim = null;
+  let al = { red: new Set(), orange: new Set(), quiet: new Set(), news: new Set() }, areaSrc = [], areas = [], siteSrc = [], sites = [], hotSite = null;
+  const KMAX = 14;
+  const regionAt = (lon, lat) => (lat > 50 && (lon < -129 || lon > 0)) ? "AK" : (lat < 23.5 && lon < -154) ? "HI" : (lat < 19.5 && lon > -68.5) ? "PR" : "main";
 
   function prep(features, getReg) {
     return features.map((f) => {
@@ -52,7 +64,16 @@ const MapView = (() => {
       c.path = path; c.box = [x0, y0, x1, y1];
     }
   }
-  function point(lon, lat, st) { const reg = regionOf(st), [x, y] = REG[reg].proj(lon, lat), f = REG[reg].fit; return [f.ox + x * f.s, f.oy + y * f.s]; }
+  function point(lon, lat, st) { const reg = st ? regionOf(st) : regionAt(lon, lat), [x, y] = REG[reg].proj(reg === "AK" && lon > 0 ? lon - 360 : lon, lat), f = REG[reg].fit; return [f.ox + x * f.s, f.oy + y * f.s]; }
+  function place() {   // areas and sites in screen units; done again whenever the layout changes
+    areas = areaSrc.map((a) => {
+      const path = new Path2D();
+      for (const ring of a.rings) { if (!ring.length) continue; const reg = regionAt(ring[0][0], ring[0][1]), f = REG[reg].fit, proj = REG[reg].proj;
+        ring.forEach(([lon, lat], i) => { const [x, y] = proj(reg === "AK" && lon > 0 ? lon - 360 : lon, lat), px = f.ox + x * f.s, py = f.oy + y * f.s; i ? path.lineTo(px, py) : path.moveTo(px, py); }); path.closePath(); }
+      return { path, level: a.level };
+    });
+    sites = siteSrc.filter((t) => t.lon != null && t.lat != null).map((t) => { const [x, y] = point(t.lon, t.lat, t.state); return { x, y, src: t }; });
+  }
 
   function draw() {
     if (!ready) return;
@@ -64,18 +85,38 @@ const MapView = (() => {
     for (const c of counties) ctx.stroke(c.path);
     ctx.strokeStyle = "#3b4a5e"; ctx.lineWidth = 1 / k;
     for (const s of states) ctx.stroke(s.path);
-    if (alerts.size) {
-      ctx.fillStyle = "rgba(255,90,82,0.30)"; ctx.strokeStyle = `rgba(255,90,82,${pulse ? 1 : 0.4})`; ctx.lineWidth = 2 / k;
-      for (const f of alerts) { const c = byFips.get(f); if (c) { ctx.fill(c.path); ctx.stroke(c.path); } }
-    }
-    if (news.size) {   // news signals: violet, with a ring so a small county still shows at national scale
+    const over = (set, fill, stroke, lw, dash) => {
+      if (!set.size) return;
+      ctx.setLineDash(dash ? dash.map((d) => d / k) : []); ctx.strokeStyle = stroke; ctx.lineWidth = lw / k; if (fill) ctx.fillStyle = fill;
+      for (const f of set) { const c = byFips.get(f); if (c) { if (fill) ctx.fill(c.path); ctx.stroke(c.path); } }
+      ctx.setLineDash([]);
+    };
+    over(al.quiet, null, "rgba(240,164,75,0.70)", 1.2, [2, 3]);                                   // an ongoing condition: dotted, never filled
+    over(al.orange, "rgba(240,164,75,0.16)", "rgba(240,164,75,0.95)", 1.6);                        // orange: a faint fill and a steady line
+    over(al.red, "rgba(255,90,82,0.32)", `rgba(255,90,82,${pulse ? 1 : 0.4})`, 2.2);              // red: filled, and the line pulses
+    if (al.news.size) {   // news signals: violet, with a ring so a small county still shows at national scale
       ctx.fillStyle = "rgba(180,140,255,0.38)"; ctx.strokeStyle = `rgba(196,160,255,${pulse ? 1 : 0.45})`; ctx.lineWidth = 2 / k;
-      for (const f of news) { const c = byFips.get(f); if (c) { ctx.fill(c.path); ctx.stroke(c.path); ctx.beginPath(); ctx.arc((c.box[0] + c.box[2]) / 2, (c.box[1] + c.box[3]) / 2, 11 / Math.sqrt(k), 0, 2 * Math.PI); ctx.stroke(); } }
+      for (const f of al.news) { const c = byFips.get(f); if (c) { ctx.fill(c.path); ctx.stroke(c.path); ctx.beginPath(); ctx.arc((c.box[0] + c.box[2]) / 2, (c.box[1] + c.box[3]) / 2, 11 / Math.sqrt(k), 0, 2 * Math.PI); ctx.stroke(); } }
+    }
+    for (const a of areas) {   // the area the source drew: what the warning really covers
+      ctx.setLineDash([5 / k, 3 / k]); ctx.lineWidth = 1.6 / k; ctx.strokeStyle = a.level === "red" ? "#ffd7d4" : "#ffe2b8"; ctx.fillStyle = a.level === "red" ? "rgba(255,90,82,0.18)" : "rgba(240,164,75,0.14)";
+      ctx.fill(a.path); ctx.stroke(a.path); ctx.setLineDash([]);
     }
     ctx.fillStyle = "rgba(255,255,255,0.05)"; ctx.strokeStyle = "rgba(255,255,255,0.8)"; ctx.lineWidth = 1.2 / k;
     for (const r of rings) { ctx.beginPath(); ctx.arc(r.x, r.y, r.r / Math.sqrt(k), 0, 2 * Math.PI); ctx.fill(); ctx.stroke(); }
     const sel = selected && byFips.get(selected);
     if (sel) { ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 2.5 / k; ctx.stroke(sel.path); }
+    for (const t of sites) {   // sites tied to an alert: a square, filled when inside the source's own area
+      const r = (t === hotSite ? 5 : 3.5) / Math.sqrt(k);
+      ctx.lineWidth = 1.2 / k; ctx.strokeStyle = "#06090d"; ctx.fillStyle = t.src.inside ? "#ffd36b" : "rgba(255,211,107,0.35)";
+      ctx.beginPath(); ctx.rect(t.x - r, t.y - r, 2 * r, 2 * r); ctx.fill(); ctx.stroke();
+      if (!t.src.inside) { ctx.strokeStyle = "#ffd36b"; ctx.stroke(); }
+    }
+  }
+  function hitSite(mx, my, wide) {
+    const bx = (mx - view.x) / view.k, by = (my - view.y) / view.k, reach = (wide ? 16 : 7) / view.k; let best = null, bd = reach;
+    for (const t of sites) { const d = Math.hypot(t.x - bx, t.y - by); if (d <= bd) { bd = d; best = t; } }
+    return best;
   }
   function hit(mx, my) {
     const bx = (mx - view.x) / view.k, by = (my - view.y) / view.k;
@@ -84,7 +125,7 @@ const MapView = (() => {
     return null;
   }
   function zoomAt(mx, my, factor) {
-    const k = Math.max(1, Math.min(14, view.k * factor)), f = k / view.k;
+    const k = Math.max(1, Math.min(KMAX, view.k * factor)), f = k / view.k;
     view = { k, x: mx - (mx - view.x) * f, y: my - (my - view.y) * f }; clamp(); draw();
   }
   function clamp() { view.x = Math.min(W * 0.5, Math.max(W * 0.5 - W * view.k, view.x)); view.y = Math.min(H * 0.5, Math.max(H * 0.5 - H * view.k, view.y)); if (view.k === 1) { view.x = 0; view.y = 0; } }
@@ -101,26 +142,66 @@ const MapView = (() => {
     const [cj, sj] = await Promise.all(["/static/data/counties.geojson", "/static/data/states.geojson"].map((u) => fetch(u).then((r) => r.json())));
     counties = prep(cj.features, (p) => regionOf(p.state)); states = prep(sj.features, (p) => STATE_REG[p.name] || "main");
     byFips = new Map(counties.map((c) => [c.p.fips, c]));
-    layout(); ready = true; draw();
-    new ResizeObserver(() => { const old = rings.map((r) => r.src); layout(); setRings(old); draw(); }).observe(el);
-    let drag = null, moved = false;
+    layout(); place(); ready = true; draw();
+    new ResizeObserver(() => { const r = cv.getBoundingClientRect(); if (!r.width || !r.height) return; const old = rings.map((x) => x.src); layout(); setRings(old); place(); clamp(); draw(); }).observe(el);
+    let drag = null, moved = false, pinch = null;
+    const live = new Map();   // pointers that are down: id -> {x, y}, in canvas pixels
+    const two = () => { const [a, b] = [...live.values()]; return { d: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
+    const lift = (e) => {   // a pointer went up or was taken away: a pinch that loses a finger carries on as a pan, and never ends as a tap
+      if (!live.delete(e.pointerId)) return;
+      if (pinch) { pinch = null; const [id, p] = [...live.entries()][0] || []; drag = p ? { id, x: p.x, y: p.y, vx: view.x, vy: view.y } : null; moved = true; }
+      else if (!live.size) drag = null;
+    };
+    const over = (c, t, mx, my) => {
+      if (t !== hotSite) { hotSite = t; draw(); }
+      cb.hover && cb.hover(c && c.p, mx, my, t && t.src);
+    };
     cv.addEventListener("wheel", (e) => { e.preventDefault(); const r = cv.getBoundingClientRect(); zoomAt(e.clientX - r.left, e.clientY - r.top, e.deltaY < 0 ? 1.25 : 0.8); }, { passive: false });
-    cv.addEventListener("pointerdown", (e) => { drag = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y }; moved = false; cv.setPointerCapture(e.pointerId); });
-    cv.addEventListener("pointermove", (e) => {
+    cv.addEventListener("pointerdown", (e) => {
+      if (e.pointerType === "mouse" && e.button !== 0) return;
       const r = cv.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
-      if (drag) { if (Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) > 4) moved = true; if (moved) { view.x = drag.vx + e.clientX - drag.x; view.y = drag.vy + e.clientY - drag.y; clamp(); draw(); cb.hover && cb.hover(null); } return; }
-      const c = hit(mx, my); cv.style.cursor = c ? "pointer" : "default"; cb.hover && cb.hover(c && c.p, mx, my);
+      cancelAnimationFrame(anim); if (e.pointerType === "mouse") live.clear();   // a mouse is one pointer; a lost mouse-up must not leave a ghost finger behind
+      live.set(e.pointerId, { x: mx, y: my });
+      try { cv.setPointerCapture(e.pointerId); } catch (_) { /* a made-up pointer in a test has no capture */ }
+      if (live.size === 2) { pinch = { ...two(), k: view.k, vx: view.x, vy: view.y }; drag = null; moved = true; over(null, null); }
+      else if (live.size === 1) { drag = { id: e.pointerId, x: mx, y: my, vx: view.x, vy: view.y }; moved = false; }
     });
-    cv.addEventListener("pointerup", (e) => { const r = cv.getBoundingClientRect(); if (drag && !moved) { const c = hit(e.clientX - r.left, e.clientY - r.top); if (c && cb.click) cb.click(c.p); } drag = null; });
-    cv.addEventListener("pointerleave", () => { cb.hover && cb.hover(null); });
+    cv.addEventListener("pointermove", (e) => {
+      const r = cv.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top, p = live.get(e.pointerId);
+      if (p) { p.x = mx; p.y = my; }
+      if (pinch) {   // the map point that was between the fingers stays between them
+        if (!p || live.size < 2) return;
+        const t = two(), k = Math.max(1, Math.min(KMAX, pinch.k * t.d / pinch.d)), f = k / pinch.k;
+        view = { k, x: t.x - (pinch.x - pinch.vx) * f, y: t.y - (pinch.y - pinch.vy) * f }; clamp(); draw(); return;
+      }
+      if (drag) {
+        if (e.pointerId !== drag.id) return;
+        if (Math.abs(mx - drag.x) + Math.abs(my - drag.y) > (e.pointerType === "mouse" ? 4 : 10)) moved = true;
+        if (moved) { view.x = drag.vx + mx - drag.x; view.y = drag.vy + my - drag.y; clamp(); draw(); over(null, null); } return;
+      }
+      if (e.pointerType === "touch") return;   // no hover for a finger
+      const t = hitSite(mx, my), c = t ? null : hit(mx, my); cv.style.cursor = c || t ? "pointer" : "default"; over(c, t, mx, my);
+    });
+    cv.addEventListener("pointerup", (e) => {
+      const r = cv.getBoundingClientRect(), tap = drag && !moved && !pinch && e.pointerId === drag.id, mx = e.clientX - r.left, my = e.clientY - r.top;
+      lift(e);
+      if (!tap) return;
+      const t = hitSite(mx, my, e.pointerType !== "mouse"), c = hit(mx, my);
+      if (t && cb.siteClick) cb.siteClick(t.src); else if (c && cb.click) cb.click(c.p);
+    });
+    cv.addEventListener("pointercancel", lift);
+    cv.addEventListener("pointerleave", () => { over(null, null); });
     cv.addEventListener("dblclick", (e) => { const r = cv.getBoundingClientRect(); zoomAt(e.clientX - r.left, e.clientY - r.top, 1.8); });
-    setInterval(() => { if (alerts.size || news.size) { pulse = !pulse; draw(); } }, 700);
+    setInterval(() => { if (al.red.size || al.news.size) { pulse = !pulse; draw(); } else pulse = true; }, 700);
   }
   function setRings(list) { rings = list.map((s) => { const [x, y] = point(s.lon, s.lat, s.state); return { x, y, r: s.r, src: s }; }); }
   return {
     init,
     setData(scoreMap, ringList) { scores = scoreMap; if (ready) { setRings(ringList); draw(); } else this._pending = [scoreMap, ringList]; },
-    setAlerts(set, newsSet) { alerts = set; news = newsSet || new Set(); draw(); },
+    setAlerts(sets) { al = { red: new Set(), orange: new Set(), quiet: new Set(), news: new Set(), ...sets }; draw(); },   // county sets by how they are drawn
+    setAreas(list) { areaSrc = list || []; if (ready) { place(); draw(); } },   // [{rings: [[[lon, lat], ...], ...], level}]: areas the sources drew
+    setSites(list) { siteSrc = list || []; hotSite = null; if (ready) { place(); draw(); } },   // [{lon, lat, state, inside, ...}]: sites tied to alerts
+    reset() { glide({ k: 1, x: 0, y: 0 }); },
     setSelected(fips) { selected = fips; draw(); },
     focus(fips) { const c = byFips.get(fips); if (!c) return; const k = Math.max(view.k, c.reg === "main" ? 3.2 : 2), cx = (c.box[0] + c.box[2]) / 2, cy = (c.box[1] + c.box[3]) / 2; glide({ k, x: W * 0.4 - cx * k, y: H / 2 - cy * k }); },
     fitTo(list) {   // zoom to the box around a set of counties

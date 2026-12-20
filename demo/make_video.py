@@ -230,11 +230,11 @@ def s_news(r):
     sc = "news"; r.caption("Live feed: news", "Headlines joined to suppliers become an unverified signal")
     r.click("#sectors button[data-id=munitions]", 0.7)       # the replay the second analyst started is still with the model
     r.until(cue(sc, sc, "headlines") - 0.6); r.move_to("#newsSummary", 0.8, dx=0.3)
-    r.wait("document.querySelector('#news .alert.news.is-replay')", 120)
-    r.until(cue(sc, sc, "signal") - 0.7); r.move_to("#news .alert.news .top b", 0.7, dx=0.4)
-    r.until(cue(sc, sc, "unverified") - 0.5); r.move_to("#news .alert.news .why", 0.6, dx=0.2)
-    r.until(cue(sc, sc, "spending") - 0.5); r.move_to("#news .alert.news .risk", 0.6)
-    r.until(cue(sc, sc, "explosion") - 0.6); r.move_to("#news .alert.news .hl a", 0.6, dx=0.4)
+    r.wait("document.querySelector('#alerts .alert.news.is-replay')", 120)
+    r.until(cue(sc, sc, "signal") - 0.7); r.move_to("#alerts .alert.news .top b", 0.7, dx=0.4)
+    r.until(cue(sc, sc, "unverified") - 0.5); r.move_to("#alerts .alert.news .why", 0.6, dx=0.2)
+    r.until(cue(sc, sc, "spending") - 0.5); r.move_to("#alerts .alert.news .risk", 0.6)
+    r.until(cue(sc, sc, "explosion") - 0.6); r.move_to("#alerts .alert.news .hl a", 0.6, dx=0.4)
     r.until(max(starts(sc)[1] + TAIL, r.now() + 1.5))
 
 def s_replay(r):

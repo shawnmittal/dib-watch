@@ -14,7 +14,82 @@ const api = (p, opt) => send(p, opt).then((r) => { if (!r.ok) throw new Error(`$
 const can = (role) => ["viewer", "analyst", "admin"].indexOf(S.me.role) >= ["viewer", "analyst", "admin"].indexOf(role);
 const LABEL = { concentration: "Concentration", workforce: "Workforce", hazard: "Hazard" };
 
-const S = { me: null, meta: null, sector: null, rows: [], byFips: new Map(), weights: {}, alerts: [], alertFips: new Set(), newsFips: new Set(), news: null, selected: null, rankBy: "score", mapReady: false, scored: new Set() };
+const S = { me: null, meta: null, sector: null, rows: [], byFips: new Map(), weights: {}, alerts: [], alertFips: new Set(), redFips: new Set(), newsFips: new Set(), news: null, selected: null, panel: null, rankBy: "score", mapReady: false, scored: new Set(),
+  info: {}, history: [], historyDays: 30, feeds: [] };
+
+/* Alerts are of two sorts: an event over counties (a weather warning, a volcano notice) and a news signal about a supplier. */
+const HAZ = (a) => a.kind !== "news";
+const KIND = { weather: "WEATHER", volcano: "VOLCANO", ash: "ASH", news: "NEWS" };
+const RANK = { red: 4, orange: 3, signal: 3, yellow: 2, green: 1 };
+const cap = (t) => t ? t[0].toUpperCase() + t.slice(1) : "";
+const ms = (t) => { const d = new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(t || "") ? t : (t || "") + "Z"); return isNaN(d) ? null : d.getTime(); };
+const nowMs = () => ms(S.info.now) ?? Date.now();   // the server's clock when it has given one
+const gap = (d) => { const h = Math.abs(d) / 36e5; return h < 1 ? `${Math.max(1, Math.round(h * 60))} minutes` : h < 48 ? `${Math.round(h)} hour${Math.round(h) === 1 ? "" : "s"}` : `${Math.round(h / 24)} days`; };
+const ongoingDays = () => S.info.ongoing_days ?? S.meta?.ongoing_days ?? 1;
+const daysText = (n) => n === 1 ? "a day" : `${n} days`;
+const openAlerts = () => S.alerts.filter((a) => a.status === "OPEN" && !a.ongoing);   // new or changed, and a running replay's
+const quietAlerts = () => S.alerts.filter((a) => a.status === "OPEN" && a.ongoing);    // ongoing conditions, not acknowledged
+
+/* ---------- layout: the two side columns fold away; what is open is kept on this device ----------
+   A wide screen and a narrow one (a tablet) keep separate states: wide starts with everything open, narrow starts with
+   the map alone and opens the columns over the map as drawers. */
+const NARROW = window.matchMedia("(max-width: 1200px)");
+const LAYOUT_KEY = "dibwatch.layout", LAYOUT_DEFAULT = { wide: { left: true, right: true }, narrow: { left: false, right: false } };
+let LAYOUT = {}; try { LAYOUT = JSON.parse(localStorage.getItem(LAYOUT_KEY)) || {}; } catch (_) { /* storage is off or unreadable: the defaults hold */ }
+const layMode = () => NARROW.matches ? "narrow" : "wide";
+const roomForBoth = () => !NARROW.matches || window.innerWidth >= 1000;   // two drawers side by side would leave no map in portrait
+function lay() {
+  const st = { ...LAYOUT_DEFAULT[layMode()], ...(LAYOUT[layMode()] || {}) };
+  if (st.left && st.right && !roomForBoth()) st.left = false;
+  return st;
+}
+function setLayout(patch) {
+  const st = { ...lay(), ...patch };
+  if (st.left && st.right && !roomForBoth()) { if (patch.left && !patch.right) st.right = false; else st.left = false; }
+  LAYOUT[layMode()] = st;
+  try { localStorage.setItem(LAYOUT_KEY, JSON.stringify(LAYOUT)); } catch (_) { /* not kept; the page still works */ }
+  applyLayout();
+}
+function applyLayout() {
+  const st = lay(), open = S.meta ? openAlerts() : [], quiet = S.meta ? quietAlerts().length : 0, red = open.some((a) => a.level === "red"), tl = $("#tabL"), tr = $("#tabR"), mo = $("#mapOnly");
+  document.body.classList.toggle("lc", !st.left); document.body.classList.toggle("rc", !st.right);
+  tl.innerHTML = st.left ? `<span aria-hidden="true">&lsaquo;</span>` : `Ranking <span aria-hidden="true">&rsaquo;</span>`;
+  tl.setAttribute("aria-expanded", st.left); tl.setAttribute("aria-label", st.left ? "Hide the summary, ranking and weights column" : "Show the summary, ranking and weights column"); tl.title = `${st.left ? "Hide" : "Show"} the summary, ranking and weights. Key: [`;
+  const badge = (open.length ? `<b class="badge${red ? " red" : ""}">${red ? "! " : ""}${open.length}</b>` : "") + (quiet ? `<span class="more">+${quiet}</span>` : "");   // the badge counts what is new or changed; ongoing conditions follow, small
+  tr.innerHTML = st.right ? `<span aria-hidden="true">&rsaquo;</span>` : `<span aria-hidden="true">&lsaquo;</span> Alerts${badge}`;
+  tr.classList.toggle("hot", !st.right && red);
+  tr.setAttribute("aria-expanded", st.right); tr.setAttribute("aria-label", st.right ? "Hide the alerts column" : `Show the alerts column: ${open.length} new or changed${red ? ", at least one of them red" : ""}, ${quiet} ongoing`); tr.title = `${st.right ? "Hide" : "Show"} the alerts. Key: ]`;
+  const none = !st.left && !st.right; mo.textContent = none ? "Show columns" : "Map only"; mo.setAttribute("aria-pressed", none);
+}
+function mapOnly() {   // one control for both columns: fold both away, or bring back what was open before
+  const st = lay();
+  if (st.left || st.right) setLayout({ left: false, right: false, before: { left: st.left, right: st.right } });
+  else { const b = st.before && (st.before.left || st.before.right) ? st.before : { left: true, right: true }; setLayout({ left: !!b.left, right: !!b.right }); }
+}
+let lastPointer = "mouse";   // what the last press was made with; a finger cannot hover, so a tap shows what a hover would
+function initLayout() {
+  $("#tabL").onclick = () => setLayout({ left: !lay().left }); $("#tabR").onclick = () => setLayout({ right: !lay().right });
+  $("#closeL").onclick = () => setLayout({ left: false }); $("#closeR").onclick = () => setLayout({ right: false });
+  $("#mapOnly").onclick = mapOnly;
+  NARROW.addEventListener("change", applyLayout); window.addEventListener("resize", applyLayout);
+  document.addEventListener("keydown", (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey || (e.target.closest && e.target.closest("input, select, textarea"))) return;
+    if (e.key === "m" || e.key === "M") mapOnly();
+    else if (e.key === "[") setLayout({ left: !lay().left });
+    else if (e.key === "]") setLayout({ right: !lay().right });
+    else if (e.key === "Escape" && !$("#drawer").hidden) closeDrawer();
+  });
+  document.addEventListener("pointerdown", (e) => { lastPointer = e.pointerType || "mouse"; }, true);
+  document.addEventListener("click", (e) => {
+    const cl = e.target.closest(".alert .clamp"); if (cl) cl.classList.toggle("open");   // text cut short opens in full
+    if (e.target.closest("#live")) return note(S.feedText || $("#live span").textContent);
+    if (lastPointer === "mouse" || e.target.closest("a, button, input, select, summary, label, canvas, li[data-f]")) return;
+    const t = e.target.closest("[title]"); if (t && t.title) note(t.title);
+  });
+  const vv = window.visualViewport;   // the on-screen keyboard shrinks this, not the page: the answer panel is sized from it
+  if (vv) { const set = () => document.documentElement.style.setProperty("--vvh", `${Math.round(vv.height)}px`); vv.addEventListener("resize", set); set(); }
+  applyLayout();
+}
 
 /* The All DIB view counts every Defense contract; the sector views share one scope, the five sectors added up. */
 const isAll = () => S.sector === "all";
@@ -61,7 +136,7 @@ async function init() {
   $("#byScore").onclick = () => { S.rankBy = "score"; renderRank(); };
   $("#byShare").onclick = () => { S.rankBy = "share"; renderRank(); };
   $("#resetW").onclick = () => { S.weights = { ...S.meta.weights }; renderWeights(); rescore(); savePrefs(); };
-  renderWeights(); initSearch(); initAsk();
+  renderWeights(); initSearch(); initAsk(); initLayout();
   initMap().catch((e) => { $("#mapwrap").insertAdjacentHTML("beforeend", `<div class="empty" style="margin:24px;position:relative">Map failed to load: ${esc(e.message)}</div>`); });
   const link = new URLSearchParams(location.hash.slice(1));   // deep link: #sector=ships&county=28059
   const has = (id) => S.meta.sectors.some((s) => s.id === id);
@@ -69,22 +144,30 @@ async function init() {
   await loadAlerts();
   if (/^\d{5}$/.test(link.get("county") || "")) openCounty(link.get("county"), true);
   const es = new EventSource("/api/stream");
-  es.onmessage = (e) => { const m = JSON.parse(e.data); if (m.replay) showReplay(m.replay); loadAlerts(m.new || [], true); };   // a replay started by anyone shows for everyone
+  es.onmessage = (e) => { const m = JSON.parse(e.data); if (m.replay) showReplay(m.replay); loadAlerts([...(m.new || []), ...(m.changed || [])], true); };   // a replay started by anyone shows for everyone
   es.onerror = () => { api("/api/me", QUIET).catch(() => {}); };   // the server ends the stream when the session does; this sends the browser to sign in
 }
 
 /* ---------- map ---------- */
 async function initMap() {
   $("#legend").innerHTML = `<div>Risk index</div><div class="ramp"></div><div class="ends"><span>0</span><span>50</span><span>100</span></div>
-    <div class="key"><span class="ring"></span>ring size: spend in this view</div><div class="key"><span class="al"></span>active weather warning</div><div class="key"><span class="nw"></span>news signal, unverified</div>`;
+    <div class="key"><span class="ring"></span>ring size: spend in this view</div>
+    <div class="key"><span class="al red"></span>red alert, new or changed</div><div class="key"><span class="al orange"></span>orange alert, new or changed</div>
+    <div class="key"><span class="al quiet"></span>ongoing condition</div><div class="key"><span class="al area"></span>area drawn by the source</div>
+    <div class="key"><span class="st"></span>second-tier site near an alert</div><div class="key"><span class="nw"></span>news signal, unverified</div>`;
   await MapView.init($("#map"), {
-    hover(p, x, y) {
-      const tip = $("#tip"); if (!p) { tip.hidden = true; return; }
-      const r = S.byFips.get(p.fips), al = (S.alertFips.has(p.fips) ? `<br><span style="color:#ff8a84">Active weather warning</span>` : "") + (S.newsFips.has(p.fips) ? `<br><span style="color:#c9b1ff">News signal, unverified</span>` : "");
-      tip.innerHTML = `<b>${esc(p.name)}, ${p.state}</b>` + (r ? `${money(r.amount)} · ${pct(r.share)} of ${isAll() ? "all Defense contracts" : "sector"}<br>Risk index ${total(r).toFixed(0)}` : isAll() ? "No Defense contracts on record" : "No spend in this sector") + al;
-      const w = $("#mapwrap").clientWidth; tip.style.left = Math.min(x + 14, w - 250) + "px"; tip.style.top = y + 14 + "px"; tip.hidden = false;
+    hover(p, x, y, site) {
+      const tip = $("#tip"); if (!p && !site) { tip.hidden = true; return; }
+      if (site) tip.innerHTML = `<b>${esc(site.name)}, ${esc(site.state)}</b>Second-tier site: ${money(site.value)} in subawards${site.figures?.subrecipients ? ` to ${site.figures.subrecipients} supplier${site.figures.subrecipients === 1 ? "" : "s"}` : ""}<br>${esc(cap(site.basis || ""))}${site.alert ? `<br><span style="color:#ffd08a">${esc(site.alert)}</span>` : ""}`;
+      else {
+        const r = S.byFips.get(p.fips), lv = S.redFips.has(p.fips) ? "red" : "orange";
+        const al = (S.alertFips.has(p.fips) ? `<br><span style="color:${lv === "red" ? "#ff8a84" : "#ffd08a"}">${S.quietFips?.has(p.fips) ? "Ongoing condition" : `Active alert, ${lv}`}</span>` : "") + (S.newsFips.has(p.fips) ? `<br><span style="color:#c9b1ff">News signal, unverified</span>` : "");
+        tip.innerHTML = `<b>${esc(p.name)}, ${p.state}</b>` + (r ? `${money(r.amount)} · ${pct(r.share)} of ${isAll() ? "all Defense contracts" : "sector"}<br>Risk index ${total(r).toFixed(0)}` : isAll() ? "No Defense contracts on record" : "No spend in this sector") + al;
+      }
+      const w = $("#mapwrap").clientWidth; tip.style.left = Math.max(4, Math.min(x + 14, w - 270)) + "px"; tip.style.top = y + 14 + "px"; tip.hidden = false;
     },
     click(p) { openCounty(p.fips); },
+    siteClick(site) { openCounty(site.fips); },
   });
   S.mapReady = true; paintMap(); paintAlerts();
 }
@@ -94,10 +177,19 @@ function paintMap() {
   MapView.setData(new Map(S.rows.map((r) => [r.fips, total(r)])),
     S.rows.slice(0, 40).filter((r) => r.lon != null).map((r) => ({ lon: r.lon, lat: r.lat, state: r.state, r: 3 + 25 * Math.sqrt(r.amount / max) })));
 }
+const ringsOf = (g) => !g ? [] : g.type === "Polygon" ? [g.coordinates[0]] : g.type === "MultiPolygon" ? g.coordinates.map((p) => p[0]) : g.type === "FeatureCollection" ? g.features.flatMap((f) => ringsOf(f.geometry)) : g.type === "Feature" ? ringsOf(g.geometry) : g.type === "GeometryCollection" ? g.geometries.flatMap(ringsOf) : [];
 function paintAlerts() {
-  const fips = (kind) => new Set(S.alerts.filter((a) => a.status === "OPEN" && a.kind === kind).flatMap((a) => a.counties.map((c) => c.fips)));
-  S.alertFips = fips("weather"); S.newsFips = fips("news");
-  if (S.mapReady) MapView.setAlerts(S.alertFips, S.newsFips);
+  // counties by how they are drawn: red filled and pulsing, orange a steady line, ongoing conditions (and acknowledged alerts) dotted
+  const set = (f) => new Set(S.alerts.filter(f).flatMap((a) => a.counties.map((c) => c.fips)));
+  const top = (a) => HAZ(a) && a.status === "OPEN" && !a.ongoing;
+  const red = set((a) => top(a) && a.level === "red"), orange = set((a) => top(a) && a.level !== "red"), quiet = set((a) => HAZ(a) && a.ongoing), news = set((a) => !HAZ(a) && a.status === "OPEN");
+  for (const f of red) { orange.delete(f); quiet.delete(f); } for (const f of orange) quiet.delete(f);
+  S.redFips = red; S.quietFips = quiet; S.alertFips = new Set([...red, ...orange, ...quiet]); S.newsFips = news;
+  if (!S.mapReady) return;
+  MapView.setAlerts({ red, orange, quiet, news });
+  MapView.setAreas(S.alerts.filter((a) => top(a) && a.geometry).map((a) => ({ rings: ringsOf(a.geometry), level: a.level })));
+  const seen = new Set();   // a site under two alerts is drawn once
+  MapView.setSites(S.alerts.filter(top).flatMap((a) => (a.near || []).map((st) => ({ ...st, alert: a.event }))).filter((st) => !seen.has(st.site_id) && seen.add(st.site_id)));
 }
 
 /* ---------- left panel ---------- */
@@ -117,7 +209,7 @@ function rescore() { renderRank(); renderKpis(); paintMap(); }
 function renderKpis() {
   const m = S.meta, s = view();
   const high = S.rows.filter((r) => total(r) >= 70).length;
-  const open = S.alerts.filter((a) => a.status === "OPEN" && a.kind === "weather"), nw = S.alerts.filter((a) => a.status === "OPEN" && a.kind === "news").length;
+  const open = S.alerts.filter((a) => a.status === "OPEN" && HAZ(a)), nw = S.alerts.filter((a) => a.status === "OPEN" && a.kind === "news").length;
   const atRisk = new Map(); open.forEach((a) => a.counties.forEach((c) => atRisk.set(c.fips, c.total)));
   const sum = [...atRisk.values()].reduce((a, b) => a + (b || 0), 0);
   $("#kpis").innerHTML = `
@@ -126,7 +218,7 @@ function renderKpis() {
     : `<div class="kpi"><b class="num">${money(m.monitored_total)}</b><span>monitored DoD obligations, ${esc(m.window)}</span></div>
     <div class="kpi"><b class="num">${money(s.total)}</b><span>in this sector, ${s.counties} counties</span></div>`}
     <div class="kpi"><b class="num">${high}</b><span>counties at risk index 70 or more</span></div>
-    <div class="kpi ${open.length ? "hot" : ""}"><b class="num">${open.length ? money(sum) : "none"}</b><span>${open.length ? `under ${open.length} active weather warning${open.length > 1 ? "s" : ""}` : "active weather warnings"}</span></div>
+    <div class="kpi ${open.length ? "hot" : ""}"><b class="num">${open.length ? money(sum) : "none"}</b><span>${open.length ? `under ${open.length} open warning${open.length > 1 ? "s" : ""}` : "open warnings"}</span></div>
     ${nw ? `<div class="kpi nw wide"><b class="num">${nw}</b><span>open news signal${nw > 1 ? "s" : ""}, unverified</span></div>` : ""}`;
 }
 function renderRank() {
@@ -134,7 +226,7 @@ function renderRank() {
   const rows = [...S.rows].sort((a, b) => S.rankBy === "score" ? total(b) - total(a) : b.share - a.share).slice(0, 14);
   $("#rankTitle").textContent = S.rankBy === "score" ? "Highest risk index" : isAll() ? "Largest share of all Defense contracts" : "Largest share of sector";
   $("#rank").innerHTML = rows.map((r, i) => `<li tabindex="0" data-f="${r.fips}" class="${r.fips === S.selected ? "sel" : ""}"><span class="n num">${i + 1}</span>
-    <span class="nm">${esc(r.name)}, ${r.state}${S.alertFips.has(r.fips) ? "<i title='Active weather warning'>!</i>" : ""}${S.newsFips.has(r.fips) ? "<i class='nw' title='News signal, unverified'>N</i>" : ""}</span><span class="sh num">${pct(r.share)}</span><span class="sc num">${total(r).toFixed(0)}</span></li>`).join("");
+    <span class="nm">${esc(r.name)}, ${r.state}${S.alertFips.has(r.fips) ? (S.redFips.has(r.fips) ? "<i title='Red alert'>!</i>" : S.quietFips?.has(r.fips) ? "<i class='og' title='Ongoing condition'>!</i>" : "<i class='lv-orange' title='Orange alert'>!</i>") : ""}${S.newsFips.has(r.fips) ? "<i class='nw' title='News signal, unverified'>N</i>" : ""}</span><span class="sh num">${pct(r.share)}</span><span class="sc num">${total(r).toFixed(0)}</span></li>`).join("");
   $("#rank").onclick = (e) => { const li = e.target.closest("li"); if (li) openCounty(li.dataset.f, true); };
   $("#rank").onkeydown = (e) => { if (e.key === "Enter") e.target.click(); };
 }
@@ -149,72 +241,145 @@ function renderWeights() {
   show();
 }
 
-/* ---------- alerts ---------- */
+/* ---------- alerts ----------
+   The list is by change, not by condition. "New or changed" holds what opened, came back or changed level in the last
+   day, or since this account last marked the list as seen; everything else that is still open is an ongoing condition
+   and sits in a folded list. The server works both out (alerts.mark); the page only draws them. */
 const QUIET = { headers: { "X-Background": "1" } };   // a fetch the page makes by itself: it must not count as the person being active
 async function loadAlerts(fresh = [], quiet = false) {
-  const asked = scope(), d = await api(`/api/alerts?scope=${asked}`, quiet ? QUIET : undefined);
+  const asked = scope(), opt = quiet ? QUIET : undefined;
+  const [d, h] = await Promise.all([api(`/api/alerts?scope=${asked}`, opt), api(`/api/alerts/history?scope=${asked}`, opt).catch(() => ({ changes: [], days: 30 }))]);
   if (asked !== scope()) return;   // the view changed while this was loading; the newer request will paint
-  S.alerts = d.alerts.sort((a, b) => (b.is_replay - a.is_replay) || (b.dollars_at_risk - a.dollars_at_risk)); S.meta.poll = d.poll; S.news = d.news;
-  const live = $("#live"), p = d.poll;
-  live.className = "live " + (p.error ? "err" : p.last ? "ok" : "");
-  live.querySelector("span").textContent = p.error ? `Weather feed error: ${p.error.slice(0, 60)}` : p.last ? `Live · polled ${p.last.slice(11)} · ${p.warnings} county warnings nationwide` : "waiting for first poll";
+  S.alerts = d.alerts; S.meta.poll = d.poll; S.news = d.news; S.feeds = d.feed_status || [];
+  S.info = { seen_at: d.seen_at, now: d.now, ongoing_days: d.ongoing_days, counts: d.counts || {} }; S.history = h.changes || []; S.historyDays = h.days || 30;
+  renderFeeds();
   const replaying = S.alerts.some((a) => a.is_replay);
   $("#replayClear").hidden = !replaying;
   if (!replaying) $("#replayBar").hidden = true;
-  paintAlerts(); renderAlerts(); renderKpis(); renderRank();
-  const all = fresh.map((id) => S.alerts.find((x) => x.alert_id === id)).filter(Boolean), got = all.filter((a) => a.kind === "weather");
+  paintAlerts(); renderAlerts(); renderKpis(); renderRank(); applyLayout();
+  const all = [...new Set(fresh)].map((id) => S.alerts.find((x) => x.alert_id === id)).filter(Boolean), got = all.filter(HAZ);
   all.filter((a) => a.kind === "news").forEach(toast);
   if (got.length > 2) {
     const fips = new Map(); got.forEach((a) => a.counties.forEach((c) => fips.set(c.fips, c.total || 0)));
-    toast({ is_replay: got[0].is_replay, event: `${got.length} new warnings`, dollars_at_risk: [...fips.values()].reduce((x, y) => x + y, 0), county_count: fips.size });
+    toast({ is_replay: got[0].is_replay, event: `${got.length} new or changed warnings`, dollars_at_risk: [...fips.values()].reduce((x, y) => x + y, 0), county_count: fips.size });
   } else got.forEach(toast);
   if (all.length && all[0].is_replay && S.mapReady) MapView.fitTo([...new Set(all.flatMap((a) => a.counties.map((c) => c.fips)))]);
 }
 const link = (url, text) => /^https?:\/\//i.test(url || "") ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${text}</a>` : text;
-const utc = (t) => { const d = new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(t || "") ? t : (t || "") + "Z"); return isNaN(d) ? esc((t || "").slice(0, 16).replace("T", " ")) : d.toISOString().slice(0, 16).replace("T", " ") + " UTC"; };   // weather times arrive in local time with an offset
+const utc = (t) => { const d = new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(t || "") ? t : (t || "") + "Z"); return isNaN(d) ? esc((t || "").slice(0, 16).replace("T", " ")) : d.toISOString().slice(0, 16).replace("T", " ") + " UTC"; };   // some times arrive in local time with an offset
 const ackPart = (a) => a.status === "OPEN" ? (can("analyst") ? `<button data-ack="${esc(a.alert_id)}">Acknowledge</button>` : "")
-  : `<span class="cos">Acknowledged${a.acked_by ? ` by ${esc(a.acked_by)}` : ""}${a.acked_at ? ` · ${utc(a.acked_at)}` : ""}</span>`;
+  : `<span class="cos seen">Acknowledged${a.acked_by ? ` by ${esc(a.acked_by)}` : ""}${a.acked_at ? ` · ${utc(a.acked_at)}` : ""}</span>`;
+const briefBtn = (a) => `<a href="/api/brief/${encodeURIComponent(a.alert_id)}?scope=${scope()}" data-brief="${esc(a.alert_id)}" role="button">Brief</a>`;
+
+/* The life of an alert on its card: what it is to this account, when it was first seen here, when it last changed. */
+const CHANGE_TAG = { reopened: "BACK", raised: "RAISED", lowered: "LOWERED" }, CHANGE_WORD = { opened: "opened", reopened: "back after ending", raised: "level raised", lowered: "level lowered", closed: "closed", acknowledged: "acknowledged" };
+function lifeTag(a) {
+  if (a.is_replay) return '<span class="tag">REPLAY</span>';
+  if (a.new_for_you) return `<span class="tag new" title="Changed since you last marked this list as seen">${CHANGE_TAG[a.last_change?.change] || "NEW"}</span>`;
+  return a.ongoing ? `<span class="tag og" title="Unchanged for ${daysText(ongoingDays())} or more, or acknowledged">ONGOING</span>` : '<span class="tag live">LIVE</span>';
+}
+function lifeLine(a) {
+  if (a.is_replay || !a.first_seen) return "";
+  const lc = a.last_change, moved = lc && lc.change !== "opened" ? ` · <b>${esc(CHANGE_WORD[lc.change] || lc.change)}${lc.from_level ? ` from ${esc(lc.from_level)} to ${esc(lc.level)}` : ""}</b> ${utc(lc.changed_at)}` : "";
+  return `<div class="cos life">${a.found_running ? `Already running when this system first saw it, ${utc(a.first_seen)}` : `First seen here ${utc(a.first_seen)}`}${moved}</div>`;
+}
+function inEffect(a) {   // "since 2026-12-20 21:00 UTC (3 hours ago) until ..." in the source's own times; a start can lie ahead
+  const now = nowMs(), st = ms(a.effective), en = ms(a.expires);
+  const head = st == null ? "start not given" : st > now ? `from <b>${utc(a.effective)}</b> (starts in ${gap(st - now)})` : `since <b>${utc(a.effective)}</b> (${gap(now - st)} ago)`;
+  return head + (en == null ? ", no end time given" : ` until <b>${utc(a.expires)}</b>${en < now ? " (that time has passed; the source still lists it)" : ""}`);
+}
+function siteLine(a) {   // the second-tier sites an alert is tied to, inside the source's own area first
+  const n = a.near || []; if (!n.length) return "";
+  const head = a.near_inside ? `<b>${a.near_inside}</b> second-tier site${a.near_inside > 1 ? "s" : ""} inside the warned area` : a.geometry ? "Second-tier sites near the warned area" : "Second-tier sites in these counties";
+  return `<div class="cos near" title="${esc(a.near_note || "")}">${head}: ${n.slice(0, 3).map((st) => `<a data-f="${esc(st.fips)}">${esc(st.name)}, ${esc(st.state)}</a> ${money(st.value)}${st.km != null && !st.inside ? ` (${st.km} km)` : ""}`).join(" · ")}${a.near_total > 3 ? ` · and ${a.near_total - 3} more` : ""}</div>`;
+}
+function hazardCard(a, opt = {}) {   // opt.quiet: an ongoing condition, shorter. opt.compact: inside the county panel, no buttons
+  const d = a.detail || {}, cos = a.counties;
+  return `<div class="alert lv-${esc(a.level)} ${a.is_replay ? "is-replay" : ""} ${a.status === "ACK" ? "ack" : ""} ${opt.quiet ? "quiet" : ""} ${a.new_for_you ? "isnew" : ""}">
+    <div class="tags">${lifeTag(a)}<span class="tag kind">${esc(KIND[a.kind] || String(a.kind).toUpperCase())}</span><span class="tag lv ${esc(a.level)}">${esc(String(a.level).toUpperCase())}</span>${d.footprint === "polygon" ? `<span class="tag wd" title="The source drew an area for this event. It is drawn on the map as a dashed outline and is smaller than the counties listed.">AREA DRAWN</span>` : ""}</div>
+    <div class="top"><b>${esc(a.event)}</b><span class="risk num">${money(a.dollars_at_risk)}</span></div>
+    ${opt.quiet || !a.headline ? "" : `<div class="cos clamp" title="${esc(a.headline)}">${esc(a.headline)}</div>`}
+    <div class="cos">${cos.slice(0, 4).map((c) => `<a data-f="${c.fips}">${esc(c.name)}, ${c.state}</a> ${money(c.total)}`).join(" · ")}${cos.length > 4 ? ` · and ${cos.length - 4} more` : ""}</div>
+    <div class="cos win">${a.county_count} ${isAll() ? "" : "monitored "}${a.county_count > 1 ? "counties" : "county"}${isAll() && !a.supplier_count ? "" : ` · ${a.supplier_count} known suppliers`} · ${a.is_replay ? `until ${utc(a.expires)}` : `in effect ${inEffect(a)}`}</div>
+    ${opt.quiet ? "" : siteLine(a)}${lifeLine(a)}
+    ${opt.compact ? "" : `<div class="act">${ackPart(a)}${briefBtn(a)}</div>`}</div>`;
+}
 function newsWhy(a) {
   const n = a.news;
   if (n.basis === "county") return `${n.n_titles} incident headlines were located in this county within ${n.hours} hours; the usual number is ${Math.round(n.usual)}. Dollars are the county's ${isAll() ? "Defense contract spend of every kind" : "monitored spend"}.`;
   return a.counties.length ? `The headline names a tracked supplier. Dollars are ${esc(n.supplier)}'s own obligations in the counties shown.`
     : `The headline names a tracked supplier but no tracked site. ${esc(n.supplier)} has work in ${n.sites} ${n.sites > 1 ? "counties" : "county"} (${money(n.sites_total)}).`;
 }
-function newsCard(a) {
+function newsCard(a, opt = {}) {
   const n = a.news, arts = n.articles || [], more = arts.slice(1);
-  return `<div class="alert news ${a.is_replay ? "is-replay" : ""} ${a.status === "ACK" ? "ack" : ""}">
-    <div class="top"><b>${a.is_replay ? '<span class="tag">REPLAY</span>' : ""}<span class="tag nw">NEWS</span>${esc(a.event)}</b><span class="risk num">${a.counties.length ? money(a.dollars_at_risk) : ""}</span></div>
+  return `<div class="alert news ${a.is_replay ? "is-replay" : ""} ${a.status === "ACK" ? "ack" : ""} ${opt.quiet ? "quiet" : ""} ${a.new_for_you ? "isnew" : ""}">
+    <div class="tags">${lifeTag(a)}<span class="tag nw">NEWS</span><span class="tag wd">UNVERIFIED</span></div>
+    <div class="top"><b>${esc(a.event)}</b><span class="risk num">${a.counties.length ? money(a.dollars_at_risk) : ""}</span></div>
     <div class="hl">${link(arts[0]?.url, esc(arts[0]?.title || a.headline))} <span class="cos">${esc(arts[0]?.source || "")}</span></div>
-    ${more.length ? `<details><summary>${more.length} more headline${more.length > 1 ? "s" : ""}</summary>${more.map((x) => `<div class="hl sm">${link(x.url, esc(x.title))} <span class="cos">${esc(x.source)}</span></div>`).join("")}</details>` : ""}
+    ${more.length && !opt.quiet ? `<details><summary>${more.length} more headline${more.length > 1 ? "s" : ""}</summary>${more.map((x) => `<div class="hl sm">${link(x.url, esc(x.title))} <span class="cos">${esc(x.source)}</span></div>`).join("")}</details>` : ""}
     ${a.counties.length ? `<div class="cos">${a.counties.slice(0, 4).map((c) => `<a data-f="${c.fips}">${esc(c.name)}, ${c.state}</a> ${money(c.total)}`).join(" · ")}${a.counties.length > 4 ? ` · and ${a.counties.length - 4} more` : ""}</div>` : ""}
     <div class="cos">${n.n_articles} article${n.n_articles > 1 ? "s" : ""}, ${n.n_titles} distinct headline${n.n_titles > 1 ? "s" : ""} · first ${utc(n.first)} · ${a.is_replay ? `last ${utc(n.last)}` : `clears ${utc(a.expires)}`}</div>
-    <div class="cos why">Not verified. ${newsWhy(a)}</div>
-    <div class="act">${ackPart(a)}
-      <a href="/api/brief/${encodeURIComponent(a.alert_id)}?scope=${scope()}" target="_blank" rel="noopener">Brief</a></div></div>`;
+    ${opt.quiet ? "" : `<div class="cos why">Not verified. ${newsWhy(a)}</div>`}${lifeLine(a)}
+    ${opt.compact ? "" : `<div class="act">${ackPart(a)}${briefBtn(a)}</div>`}</div>`;
 }
+const card = (a, opt) => a.kind === "news" ? newsCard(a, opt) : hazardCard(a, opt);
 function renderAlerts() {
-  const wx = S.alerts.filter((a) => a.kind === "weather"), nw = S.alerts.filter((a) => a.kind === "news"), nd = S.news || {};
-  const open = wx.filter((a) => a.status === "OPEN").length;
-  $("#wxTitle").textContent = isAll() ? "Weather warnings over counties with Defense work" : "Weather warnings over monitored counties";
-  $("#alertSummary").textContent = `Counted only where a county holds ${money(S.meta.spend_floor)} or more of ${isAll() ? "Defense contracts of any kind" : "monitored spend"}. ${open} open, ${wx.length - open} acknowledged.`;
-  $("#alerts").innerHTML = wx.length ? wx.map((a) => `<div class="alert ${a.is_replay ? "is-replay" : ""} ${a.status === "ACK" ? "ack" : ""}">
-      <div class="top"><b>${a.is_replay ? '<span class="tag">REPLAY</span>' : '<span class="tag live">LIVE</span>'}${esc(a.event)}</b><span class="risk num">${money(a.dollars_at_risk)}</span></div>
-      <div class="cos">${a.counties.slice(0, 4).map((c) => `<a data-f="${c.fips}">${esc(c.name)}, ${c.state}</a> ${money(c.total)}`).join(" · ")}${a.counties.length > 4 ? ` · and ${a.counties.length - 4} more` : ""}</div>
-      <div class="cos">${a.county_count} ${isAll() ? "" : "monitored "}${a.county_count > 1 ? "counties" : "county"}${isAll() && !a.supplier_count ? "" : ` · ${a.supplier_count} known suppliers`} · until ${utc(a.expires)}</div>
-      <div class="act">${ackPart(a)}
-        <a href="/api/brief/${encodeURIComponent(a.alert_id)}?scope=${scope()}" target="_blank" rel="noopener">Brief</a></div></div>`).join("")
-    : `<div class="empty">No active warnings over ${isAll() ? "counties with Defense work" : "monitored counties"}.${can("analyst") ? " Use <b>Replay real event</b> to run a past storm through the same pipeline." : ""}</div>`;
+  const n = ongoingDays(), nd = S.news || {}, where = isAll() ? "counties with Defense work" : "monitored counties";
+  const order = (x, y) => (y.is_replay - x.is_replay) || ((y.new_for_you ? 1 : 0) - (x.new_for_you ? 1 : 0)) || ((RANK[y.level] || 0) - (RANK[x.level] || 0)) || ((y.dollars_at_risk || 0) - (x.dollars_at_risk || 0));
+  const fresh = S.alerts.filter((a) => !a.ongoing).sort(order), ongoing = S.alerts.filter((a) => a.ongoing).sort(order), nNew = fresh.filter((a) => a.new_for_you).length;
+  const acked = S.alerts.filter((a) => a.status === "ACK").length, keep = { about: $("#alertSummary details")?.open, og: $("#ongoing")?.open, ch: $("#changes")?.open };
+  $("#alertTitle").textContent = isAll() ? "Alerts over counties with Defense work" : "Alerts over monitored counties";
+  $("#alertSummary").innerHTML = `<b>${fresh.length}</b> new or changed, <b>${ongoing.length}</b> ongoing. ${nNew ? `<b>${nNew}</b> changed since you last marked this list as seen` : "Nothing has changed since you last marked this list as seen"}${S.info.seen_at ? ` (${utc(S.info.seen_at)})` : ` (never; the last ${daysText(n)} counts as new)`}.
+    <button id="seenBtn" class="link" type="button"${nNew ? "" : " disabled"}>Mark all as seen</button>
+    <details class="about"${keep.about ? " open" : ""}><summary>About this list</summary>An alert is listed by what changed, not by the condition holding. It is under "new or changed" while its last change (opened, back after ending, level raised or lowered) is under ${daysText(n)} old, or newer than the time you last marked the list as seen. After that it is an ongoing condition and stays in the quiet list until it changes again. An acknowledged alert is quiet too, until its level is raised.
+    A warning counts only where a county holds ${money(S.meta.spend_floor)} or more of ${isAll() ? "Defense contracts of any kind" : "monitored spend"}. Dollars are contract obligations for work performed in the county, not an estimate of damage. Red is the source's "Extreme", orange its "Severe".</details>`;
+  const lv = (l) => l ? `<span class="tag lv ${esc(l)}">${esc(String(l).toUpperCase())}</span>` : "";
+  const changes = S.history.map((h) => `<li><span class="num">${utc(h.changed_at)}</span><span><span class="tag ch ${esc(h.change)}">${esc(String(h.change).toUpperCase())}</span>${h.from_level ? `${lv(h.from_level)}<span aria-hidden="true">&rarr; </span>` : ""}${lv(h.level)}${esc(h.event || h.alert_id)}${h.status === "ENDED" && h.change !== "closed" ? " <em>(since closed)</em>" : ""}${h.found_running ? ` <em>(already running when first seen, ${utc(h.recorded_at)})</em>` : ""}</span></li>`).join("");
+  $("#alerts").innerHTML = `<div class="sechead sub"><h2>New or changed</h2><span class="fine">last ${daysText(n)}, or since you last looked</span></div>`
+    + (fresh.map((a) => card(a)).join("") || `<div class="empty">Nothing new or changed over ${where}.${!S.alerts.length && can("analyst") ? " Use <b>Replay real event</b> to run a past storm through the same pipeline." : ""}</div>`)
+    + `<details id="ongoing"${keep.og ? " open" : ""}><summary>Ongoing conditions <b class="badge">${ongoing.length}</b></summary>
+        <p class="fine">Open alerts unchanged for ${daysText(n)} or more${acked ? `, and the ${acked} acknowledged` : ""}. Each comes back to the list above when its level changes.</p>
+        ${ongoing.map((a) => card(a, { quiet: true })).join("") || `<div class="empty">No ongoing condition over ${where}.</div>`}</details>`
+    + `<details id="changes"${keep.ch ? " open" : ""}><summary>Changes in the last ${S.historyDays} days <b class="badge">${S.history.length}</b></summary>
+        <p class="fine">Every change to a live alert, newest first; closed alerts stay here. Changes from before this system began recording are not listed.</p>
+        ${changes ? `<ul id="changeList">${changes}</ul>` : `<div class="empty">No change recorded in this period.</div>`}</details>`;
   const feed = nd.error ? esc(nd.error) : nd.behind ? `Catching up: ${nd.behind} files still to read.`
     : nd.last ? `Read to ${nd.last.slice(11)} · ${nd.read_24h.toLocaleString()} articles in the last 24 hours${nd.waiting ? ` · ${nd.waiting} headlines waiting for the model` : ""}.` : "Waiting for the first file.";
-  $("#newsSummary").innerHTML = `Headlines that name a tracked supplier, or pile up in one monitored county, sorted by a language model.${isAll() ? " News watches the suppliers and counties of the five sectors only." : ""} ${feed}
+  $("#newsSummary").innerHTML = `<b>News signals</b> are headlines that name a tracked supplier, or pile up in one monitored county, sorted by a language model. Nobody has verified them. A signal clears ${nd.ttl_hours || 36} hours after its last article.${isAll() ? " News watches the suppliers and counties of the five sectors only." : ""} ${feed}
     News data: <a href="https://www.gdeltproject.org/" target="_blank" rel="noopener noreferrer">the GDELT Project</a>.`;
-  $("#news").innerHTML = nw.length ? nw.map(newsCard).join("")
-    : `<div class="empty">No open news signals. A signal clears ${nd.ttl_hours || 36} hours after its last article.${can("analyst") ? " To see one, pick the replay marked news." : ""}</div>`;
   $("#right").onclick = (e) => {
+    const sb = e.target.closest("#seenBtn");
+    if (sb) { sb.disabled = true; api("/api/alerts/seen", { method: "POST" }).then(() => loadAlerts()).catch((err) => { sb.disabled = false; toast({ event: "Could not mark the list as seen", note: err.message }); }); return; }
+    const br = e.target.closest("a[data-brief]"); if (br) { e.preventDefault(); return openBrief(br.dataset.brief); }
     const f = e.target.closest("a[data-f]"); if (f) return openCounty(f.dataset.f, true);
-    const b = e.target.closest("button[data-ack]"); if (b) api(`/api/alerts/${encodeURIComponent(b.dataset.ack)}/ack`, { method: "POST" }).catch((err) => toast({ event: "Could not acknowledge", note: err.message }));
+    const b = e.target.closest("button[data-ack]");
+    if (b) { b.disabled = true; api(`/api/alerts/${encodeURIComponent(b.dataset.ack)}/ack`, { method: "POST" }).then(() => loadAlerts()).catch((err) => { b.disabled = false; toast({ event: "Could not acknowledge", note: err.message }); }); }
   };
 }
+
+/* ---------- feed status: every outside source with its last success and last failure, in the header and in the left column ---------- */
+const FEED_STATE = { ok: "answering", failing: "FAILING", stale: "no recent answer", off: "not polled on this server", seeded: "read by the seed job", absent: "not loaded" };
+const shortTime = (t) => t ? esc(String(t).slice(5, 16)) : "never";   // "12-20 00:29" from "2026-12-20 00:29 UTC"
+function renderFeeds() {
+  const fs = S.feeds, live = $("#live"), polled = fs.filter((f) => f.every_seconds), bad = fs.filter((f) => f.state === "failing"), stale = fs.filter((f) => f.state === "stale"), on = polled.some((f) => f.polling);
+  const okN = polled.filter((f) => f.state === "ok").length, part = polled.filter((f) => f.warning && f.state === "ok"), wx = fs.find((f) => f.id === "nws");
+  live.className = "live " + (bad.length ? "err" : stale.length || part.length ? "warn" : on ? "ok" : "");
+  live.title = "Feed status: tap or click for each feed's last success and last failure. The same table is in the left column.";
+  live.querySelector("span").textContent = bad.length ? `Feed failing: ${bad.map((f) => `${f.label}, last answered ${String(f.last_success || "never").slice(5)}`).join("; ")}`
+    : stale.length ? `No recent answer from ${stale.map((f) => f.label).join(", ")}` : !on ? "Feeds not polling"
+    : `Live · ${okN} of ${polled.length} feeds answering${part.length ? `, ${part.length} in part` : ""}${wx?.last_success ? ` · weather polled ${wx.last_success.slice(11, 16)}, ${wx.counts?.warnings ?? 0} county warnings nationwide` : ""}`;
+  S.feedText = fs.map((f) => `${f.label}: ${FEED_STATE[f.state] || f.state}. Last success ${f.last_success || "never"}. Last failure ${f.last_failure ? `${f.last_failure}: ${f.error || "no reason recorded"}` : "none recorded"}.${f.warning ? ` In part: ${f.warning}` : ""}`).join("\n");
+  const every = (sec) => !sec ? "" : sec >= 86400 ? " Polled daily." : sec >= 3600 ? ` Polled every ${Math.round(sec / 3600)} h.` : ` Polled every ${Math.max(1, Math.round(sec / 60))} min.`;
+  // One line per feed; a second line only where there is something to say: not answering, a part failure, the last failure's reason.
+  $("#feeds").innerHTML = `<tr><th>Feed</th><th class="r">Last success</th><th class="r">Last failure</th></tr>` + fs.map((f) => {
+    const more = [!["ok", "seeded"].includes(f.state) ? `<b>${esc(FEED_STATE[f.state] || f.state)}</b>` : "", f.state === "seeded" ? "read by the seed job, not polled" : "", f.warning ? `in part: ${esc(f.warning)}` : "", f.last_failure && f.error ? `last failure: ${esc(f.error)}` : ""].filter(Boolean);
+    const cls = `fs-${esc(f.state)}${f.warning && f.state === "ok" ? " fs-part" : ""}`;
+    return `<tr class="${cls}" title="${esc(f.note || "")}${every(f.every_seconds)}"><td><i class="dot"></i>${esc(f.label)}</td><td class="r num">${shortTime(f.last_success)}</td><td class="r num">${f.last_failure ? shortTime(f.last_failure) : "none"}</td></tr>`
+      + (more.length ? `<tr class="sub ${cls}"><td colspan="3"><small>${more.join(" · ")}</small></td></tr>` : "");
+  }).join("");
+  $("#feedNote").innerHTML = [...bad, ...stale].map((f) => `<div class="empty warnbox"><b>${esc(f.label)} ${f.state === "failing" ? "is failing" : "has not answered lately"}.</b> Last success ${esc(f.last_success || "never")}${f.last_failure ? `; last failure ${esc(f.last_failure)}: ${esc(f.error || "no reason recorded")}` : ""}. Its alerts are as of the last success; nothing is ended on a failed poll.</div>`).join("");
+}
+
 function showReplay(r) {
   const bar = $("#replayBar");
   if (!r) { bar.hidden = true; return; }
@@ -222,13 +387,62 @@ function showReplay(r) {
   bar.textContent = (r.by ? `Started by ${r.by}. ` : "") + (r.kind === "news" ? `REPLAY: real headlines published up to ${at} UTC, ${r.label}, sorted and matched the same way as live news, against today's spending. Source: ${r.source}.`
     : `REPLAY: real warnings in effect on ${at} UTC during ${r.label}, applied to today's spending. Source: ${r.source}.`);
 }
+function note(text) {   // a plain message: what a hover would have shown, or the full feed status
+  const t = document.createElement("div"); t.className = "toast note"; t.textContent = text; t.onclick = () => t.remove();
+  for (const old of document.querySelectorAll("#toasts .note")) old.remove();
+  $("#toasts").appendChild(t); setTimeout(() => t.remove(), 7000);
+}
 function toast(a) {
-  const t = document.createElement("div"); t.className = "toast" + (a.kind === "news" ? " nw" : "");
+  const t = document.createElement("div"); t.className = "toast" + (a.kind === "news" ? " nw" : ""); t.onclick = () => t.remove();
   t.innerHTML = a.note ? `<b>${esc(a.event)}</b><br>${esc(a.note)}`
     : a.kind === "news" ? `<b>${a.is_replay ? "REPLAY · " : ""}NEWS, not verified · ${esc(a.event)}</b><br>${esc(a.headline || "")}`
-    : `<b>${a.is_replay ? "REPLAY · " : ""}${esc(a.event)}</b><br>${money(a.dollars_at_risk)} of monitored spend in ${a.county_count} ${a.county_count > 1 ? "counties" : "county"}`;
+    : `<b>${a.is_replay ? "REPLAY · " : ""}${esc(a.event)}</b><br>${money(a.dollars_at_risk)} of ${isAll() ? "Defense contract" : "monitored"} spend in ${a.county_count} ${a.county_count > 1 ? "counties" : "county"}`;
   $("#toasts").appendChild(t); setTimeout(() => t.remove(), 9000);
   while ($("#toasts").children.length > 4) $("#toasts").firstChild.remove();
+}
+
+/* ---------- the brief of an alert, shown in the panel ----------
+   GET /api/brief/{id} answers plain text with a few marks: # headings, - bullets, **bold**, bare web addresses and a
+   --- rule. briefHtml() escapes every character first and then adds only its own tags, so nothing in the text can
+   become markup; only http and https addresses become links. */
+function briefHtml(src, skipTitle = false) {
+  const inline = (t) => esc(t).replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>").replace(/\bhttps?:\/\/(?:(?!&quot;|&lt;|&gt;)[^\s<>"'`])+/gi, (u) => {
+    const tail = (u.match(/[.,;:!?)\]]+$/) || [""])[0], url = tail ? u.slice(0, -tail.length) : u;   // the full stop or bracket after an address is not part of it
+    return `<a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>${tail}`;
+  });
+  const out = []; let list = null, para = null, first = true;
+  const flush = () => { if (list) out.push(`<ul>${list.map((i) => `<li>${i}</li>`).join("")}</ul>`); if (para) out.push(`<p>${para.join(" ")}</p>`); list = para = null; };
+  for (const raw of String(src).split(/\r?\n/)) {
+    const line = raw.trim(); let m;
+    if (!line) flush();
+    else if ((m = line.match(/^(#{1,4})\s+(.*)$/))) { flush(); if (!(skipTitle && first && m[1].length === 1)) out.push(`<h${m[1].length + 1}>${inline(m[2])}</h${m[1].length + 1}>`); first = false; }
+    else if (/^(-{3,}|\*{3,}|_{3,})$/.test(line)) { flush(); out.push("<hr>"); }
+    else if ((m = line.match(/^[-*]\s+(.*)$/))) { if (para) flush(); (list = list || []).push(inline(m[1])); }
+    else { if (list) flush(); (para = para || []).push(inline(line)); }
+  }
+  flush(); return out.join("");
+}
+async function copyText(text) {   // the clipboard interface needs a secure page; the old way still works over plain http on a local network
+  try { await navigator.clipboard.writeText(text); return true; } catch (_) { /* fall through */ }
+  const t = document.createElement("textarea"); t.value = text; t.setAttribute("readonly", ""); t.style.cssText = "position:fixed;left:-999px;top:0"; document.body.appendChild(t); t.select(); t.setSelectionRange(0, text.length);
+  let ok = false; try { ok = document.execCommand("copy"); } catch (_) { /* not copied */ } t.remove(); return ok;
+}
+async function openBrief(id) {
+  const a = S.alerts.find((x) => x.alert_id === id), href = `/api/brief/${encodeURIComponent(id)}?scope=${scope()}`;
+  S.selected = null; S.panel = { t: "brief", id }; if (S.mapReady) MapView.setSelected(null);
+  const dr = $("#drawer"); dr.hidden = false; dr.scrollTop = 0; $("#tip").hidden = true; renderRank();
+  dr.innerHTML = `<header><div><h1>${esc(a ? a.event : "Alert brief")}</h1></div><button class="close">Close</button></header><div class="empty">Loading the brief.</div>`;
+  dr.querySelector(".close").onclick = closeDrawer;
+  let text;
+  try { const r = await send(href); if (!r.ok) throw new Error(`the server answered ${r.status}`); text = await r.text(); }
+  catch (e) { if (S.panel?.id === id && e.message !== "signed out") dr.querySelector(".empty").textContent = `Could not load the brief: ${e.message}`; return; }
+  if (S.panel?.id !== id || S.panel.t !== "brief") return;
+  const title = a ? a.event : (text.match(/^#\s+(.*)$/m) || [])[1] || "Alert brief";
+  dr.innerHTML = `<header><div><h1>${esc(title)}</h1><small>Alert brief${a ? ` · ${a.is_replay ? "replay · " : ""}${esc(a.kind)}${HAZ(a) ? ` · ${esc(a.level)}` : " · unverified"}` : ""}</small></div>
+    <span class="hbtns"><button type="button" id="briefCopy">Copy</button><a href="${esc(href)}" target="_blank" rel="noopener noreferrer">Open as text</a><button class="close">Close</button></span></header>
+    <section class="brief">${briefHtml(text, true)}</section>`;
+  dr.querySelector(".close").onclick = closeDrawer;
+  $("#briefCopy").onclick = async (e) => { const ok = await copyText(text); e.target.textContent = ok ? "Copied" : "Copy failed"; setTimeout(() => { if (e.target.isConnected) e.target.textContent = "Copy"; }, 2000); };
 }
 
 /* ---------- county drawer ---------- */
@@ -243,9 +457,9 @@ function spark(points, color = "#4fd1c5") {
 const srcLink = (s, date) => s ? `<span class="src">${link(s.source_url || s.url, esc(s.source))}${date ? `, ${esc(date)}` : ""}</span>` : "";
 
 async function openCounty(fips, fly = false) {
-  S.selected = fips;
+  S.selected = fips; S.panel = { t: "county", id: fips };
   if (S.mapReady) MapView.setSelected(fips);
-  const dr = $("#drawer"); dr.hidden = false;
+  const dr = $("#drawer"); dr.hidden = false; $("#tip").hidden = true;
   dr.innerHTML = `<header><div><h1>Loading</h1></div><button class="close">Close</button></header>`;
   dr.querySelector(".close").onclick = closeDrawer;
   renderRank();
@@ -264,9 +478,7 @@ async function openCounty(fips, fly = false) {
   const tot = sec ? total(sec) : null;
   dr.innerHTML = `
     <header><div><h1>${esc(c.name)}, ${c.state}</h1><small>County FIPS ${c.fips}${st.Count_Person ? ` · population ${Math.round(st.Count_Person.value).toLocaleString()} (${esc(st.Count_Person.date)})` : ""}</small></div><button class="close">Close</button></header>
-    ${d.alerts.map((a) => a.kind === "news"
-      ? `<div class="alert news"><div class="top"><b>${a.is_replay ? '<span class="tag">REPLAY</span>' : ""}<span class="tag nw">NEWS</span>${esc(a.event)}</b></div><div class="hl">${link(a.news.articles[0]?.url, esc(a.headline || ""))}</div><div class="cos why">Not verified. ${newsWhy(a)}</div></div>`
-      : `<div class="alert ${a.is_replay ? "is-replay" : ""}"><div class="top"><b>${a.is_replay ? '<span class="tag">REPLAY</span>' : '<span class="tag live">LIVE</span>'}${esc(a.event)}</b></div><div class="cos">${esc(a.headline || "")}</div></div>`).join("")}
+    ${d.alerts.map((a) => card(a, { compact: true })).join("")}
     ${d.notes.map((n) => `<div class="empty">${esc(n)}</div>`).join("")}
     ${sec ? `<section><div class="sechead"><h2>${esc(lab(d.sector))}</h2></div>
       <div class="big"><div class="kpi"><b class="num">${money(sec.amount)}</b><span>obligated, ${esc(S.meta.window)}</span></div>
@@ -276,7 +488,8 @@ async function openCounty(fips, fly = false) {
       <div class="track"><div class="fill" style="width:${v ?? 0}%"></div></div><span class="num">${v == null ? "n/a" : v.toFixed(0)}</span></div><p>${esc(txt)}</p></div>`).join("")}</div></section>` : `<div class="empty">No Defense contract spending on record for this county.</div>`}
     ${d.suppliers.length ? `<section><div class="sechead"><h2>${allv ? "Largest Defense contractors in this county" : "Suppliers in this county and sector"}</h2></div><table><tr><th>Recipient</th><th class="r">Obligated</th><th class="r">Of county</th></tr>
       ${d.suppliers.slice(0, 8).map((s) => `<tr><td>${esc(s.recipient)}</td><td class="r num">${money(s.amount)}</td><td class="r num">${s.share_of_county != null && s.share_of_county < 0.005 ? "&lt;1%" : pct(s.share_of_county, 0)}</td></tr>`).join("")}</table>
-      <p class="fine">Source: USAspending.gov, prime contracts ${allv ? "of every industry " : ""}by place of performance. Lower-tier suppliers are not shown.</p></section>` : ""}
+      <p class="fine">Source: USAspending.gov, prime contracts ${allv ? "of every industry " : ""}by place of performance.${d.second_tier ? " The second tier is listed below." : " Lower-tier suppliers are not shown."}</p></section>` : ""}
+    ${secondTier(d.second_tier)}
     ${d.awards.length ? `<section><div class="sechead"><h2>Largest contracts active in the window</h2></div><table><tr><th>Award</th><th class="r">Lifetime value</th></tr>
       ${d.awards.map((a) => `<tr><td>${a.internal_id ? `<a href="https://www.usaspending.gov/award/${encodeURIComponent(a.internal_id)}" target="_blank" rel="noopener">${esc(a.award_id)}</a>` : esc(a.award_id)} ${esc(a.recipient)}<small>${esc((a.description || "").slice(0, 110))} · ends ${esc(a.end_date || "n/a")}</small></td><td class="r num">${money(a.amount)}</td></tr>`).join("")}</table></section>` : ""}
     <section><div class="sechead"><h2>Workforce context from Data Commons</h2></div><div class="sparks">
@@ -294,9 +507,20 @@ async function openCounty(fips, fly = false) {
       <p class="fine">Source: FEMA, OpenFEMA Disaster Declarations Summaries. This product uses the FEMA OpenFEMA API, but is not endorsed by FEMA.</p></section>`;
   dr.querySelector(".close").onclick = closeDrawer;
   dr.querySelectorAll("a[data-v]").forEach((a) => { a.onclick = () => { if (a.dataset.v !== S.sector) setSector(a.dataset.v); }; });
+  dr.querySelectorAll("a[data-brief]").forEach((a) => { a.onclick = (e) => { e.preventDefault(); openBrief(a.dataset.brief); }; });
+}
+function secondTier(t) {   // the county's second tier: what prime contractors report paying to subcontractors for work performed here
+  if (!t || !t.total) return "";
+  return `<section><div class="sechead"><h2>Second tier: subawards performed in this county</h2></div>
+    <div class="big"><div class="kpi"><b class="num">${money(t.total)}</b><span>in subawards, net</span></div>
+      <div class="kpi"><b class="num">${(t.subrecipients ?? 0).toLocaleString()}</b><span>second-tier suppliers</span></div>
+      <div class="kpi"><b class="num">${(t.towns || []).length}</b><span>towns named</span></div></div>
+    ${(t.top || []).length ? `<table><tr><th>Second-tier supplier</th><th class="r">Subawards</th></tr>${t.top.slice(0, 8).map((x) => `<tr><td>${esc(x.recipient)}${x.primes ? `<small>under ${esc(x.primes)}</small>` : ""}</td><td class="r num">${money(x.amount)}</td></tr>`).join("")}</table>` : ""}
+    ${(t.towns || []).length ? `<p class="fine">Towns: ${t.towns.slice(0, 8).map((x) => `${esc(x.name)} ${money(x.amount)}`).join(" · ")}${t.towns.length > 8 ? ` · and ${t.towns.length - 8} more` : ""}.</p>` : ""}
+    <p class="fine">${esc(t.note || "Source: USAspending.gov subaward reports. Subawards are reported by prime contractors, are part of prime obligations and are never added to them.")}</p></section>`;
 }
 function closeDrawer() {
-  S.selected = null; if (S.mapReady) MapView.setSelected(null); $("#drawer").hidden = true; renderRank();
+  S.selected = null; S.panel = null; if (S.mapReady) MapView.setSelected(null); $("#drawer").hidden = true; renderRank();
 }
 
 /* ---------- search ---------- */
