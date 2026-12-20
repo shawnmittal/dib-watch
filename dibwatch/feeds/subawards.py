@@ -66,6 +66,10 @@ LABEL = "Second-tier suppliers"
 NOTE = "Subawards of $1M or more that Defense primes report to SAM.gov (USAspending), by county and town. Part of prime obligations, never added to them. Loaded by hand, not on a timer."
 ORDER = 300
 SEED_DEFAULT = False      # some 500 requests at one a second: ten minutes or more, so the plain seed job leaves it out
+ABOUT = {"title": "Second tier (subawards)", "publisher": "USAspending.gov (reported by prime contractors to SAM.gov); Census Bureau Gazetteer", "pages": [("USAspending.gov", "https://www.usaspending.gov/"), ("Gazetteer files", "https://www.census.gov/geographies/reference-files/time-series/geo/gazetteer-files.html")],
+         "terms": "Works of the US Government; the API asks for no key or account.", "ties": ["counties", "sites"], "every": 30 * 86400, "optional": True, "min_gap": 86400,
+         "why": "Primes report a subaward by the end of the month after it is made, so a month is as often as the records change. A full pull is some 500 requests at one a second, about 17 minutes; the scheduler refreshes it only once it has been loaded by name.",
+         "held": ("SELECT count(*) FROM subawards", "subaward records"), "newest": "SELECT max(action_date) FROM subawards", "keys": "SELECT fips, hash(subaward_usd, records) FROM subaward_counties"}
 
 API = "https://api.usaspending.gov/api/v2/"
 PACE = 1.1                # seconds between two requests; one request at a time
@@ -504,7 +508,12 @@ def _row(r):
             r["basis"], r["town"], r["state"], r["zip"], r["fips"], r["fips_basis"], r["site_id"], r["sub"]["town"], r["sub"]["state"] if r["sub"]["country"] in US else r["sub"]["country"], r["reports"])
 
 def _inserts(table, rows):
-    return [(f"INSERT INTO {table} VALUES ({','.join('?' * len(rows[0]))})", rows, True)] if rows else []
+    """The rows as operations for db.tx(). Inside the running server (the engine locked) they are written as literal
+    text, a few hundred rows a statement: bound one value at a time, these 12,000 rows held the write lock for 17
+    seconds, and a poller or an acknowledgement waits that long."""
+    if not rows: return []
+    if db.LOCKED: return [(f"INSERT INTO {table} VALUES " + ",".join("(" + ",".join(map(db.lit, r)) + ")" for r in rows[i:i + db.BULK_CHUNK]), []) for i in range(0, len(rows), db.BULK_CHUNK)]
+    return [(f"INSERT INTO {table} VALUES ({','.join('?' * len(rows[0]))})", rows, True)]
 
 def store(rows, zcta, centres, find, by_county=None, now=None):
     """Replace everything this feed holds, its sites among them, in one transaction. Returns build()'s info and the row counts."""

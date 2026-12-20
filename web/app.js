@@ -278,7 +278,7 @@ async function loadAlerts(fresh = [], quiet = false) {
   const asked = scope(), opt = quiet ? QUIET : undefined;
   const [d, h] = await Promise.all([api(`/api/alerts?scope=${asked}`, opt), api(`/api/alerts/history?scope=${asked}`, opt).catch(() => ({ changes: [], days: 30 }))]);
   if (asked !== scope()) return;   // the view changed while this was loading; the newer request will paint
-  S.alerts = d.alerts; S.situations = d.situations || []; S.meta.poll = d.poll; S.news = d.news; S.feeds = d.feed_status || [];
+  S.alerts = d.alerts; S.situations = d.situations || []; S.meta.poll = d.poll; S.news = d.news; S.feeds = d.feed_status || []; S.feedProblems = d.feed_problems || [];
   S.info = { seen_at: d.seen_at, now: d.now, ongoing_days: d.ongoing_days, counts: d.counts || {} }; S.history = h.changes || []; S.historyDays = h.days || 30;
   renderFeeds();
   const replaying = S.alerts.some((a) => a.is_replay);
@@ -400,7 +400,7 @@ function renderAlerts() {
 }
 
 /* ---------- feed status: every outside source with its last success and last failure, in the header and in the left column ---------- */
-const FEED_STATE = { ok: "answering", failing: "FAILING", stale: "no recent answer", off: "not polled on this server", seeded: "read by the seed job", absent: "not loaded" };
+const FEED_STATE = { ok: "answering", failing: "FAILING", stale: "no recent answer", off: "not polled on this server", paused: "paused by an admin", seeded: "read by the seed job", absent: "not loaded" };
 const shortTime = (t) => t ? esc(String(t).slice(5, 16)) : "never";   // "12-20 00:29" from "2026-12-20 00:29 UTC"
 function renderFeeds() {
   const fs = S.feeds, live = $("#live"), polled = fs.filter((f) => f.every_seconds), bad = fs.filter((f) => f.state === "failing"), stale = fs.filter((f) => f.state === "stale"), on = polled.some((f) => f.polling);
@@ -416,10 +416,13 @@ function renderFeeds() {
   $("#feeds").innerHTML = `<tr><th>Feed</th><th class="r">Last success</th><th class="r">Last failure</th></tr>` + fs.map((f) => {
     const more = [!["ok", "seeded"].includes(f.state) ? `<b>${esc(FEED_STATE[f.state] || f.state)}</b>` : "", f.state === "seeded" ? "read by the seed job, not polled" : "", f.warning ? `in part: ${esc(f.warning)}` : "", f.last_failure && f.error ? `last failure: ${esc(f.error)}` : ""].filter(Boolean);
     const cls = `fs-${esc(f.state)}${f.warning && f.state === "ok" ? " fs-part" : ""}`;
-    return `<tr class="${cls}" title="${esc(f.note || "")}${every(f.every_seconds)}"><td><i class="dot"></i>${esc(f.label)}</td><td class="r num">${shortTime(f.last_success)}</td><td class="r num">${f.last_failure ? shortTime(f.last_failure) : "none"}</td></tr>`
+    return `<tr class="${cls}" title="${esc(f.note || "")}${every(f.every_seconds)}"><td><i class="dot"></i><a class="fl" href="/feeds">${esc(f.label)}</a></td><td class="r num">${shortTime(f.last_success)}</td><td class="r num">${f.last_failure ? shortTime(f.last_failure) : "none"}</td></tr>`
       + (more.length ? `<tr class="sub ${cls}"><td colspan="3"><small>${more.join(" · ")}</small></td></tr>` : "");
   }).join("");
-  $("#feedNote").innerHTML = [...bad, ...stale].map((f) => `<div class="empty warnbox"><b>${esc(f.label)} ${f.state === "failing" ? "is failing" : "has not answered lately"}.</b> Last success ${esc(f.last_success || "never")}${f.last_failure ? `; last failure ${esc(f.last_failure)}: ${esc(f.error || "no reason recorded")}` : ""}. Its alerts are as of the last success; nothing is ended on a failed poll.</div>`).join("");
+  // Feeds the run record says are in trouble (runs.problems): failed several runs in a row, or a scheduled feed well past its interval. A strip of its own, not an alert.
+  const seenBad = new Set([...bad, ...stale].map((f) => f.id));
+  const trouble = (S.feedProblems || []).filter((p) => !seenBad.has(p.id)).map((p) => `<div class="empty warnbox feedprob"><b>Data feed: ${esc(p.title)}.</b> ${esc(p.why[0].toUpperCase() + p.why.slice(1))}${p.error ? `; last error: ${esc(p.error)}` : ""}. Last good run ${esc(p.last_ok || "never")}. <a href="/feeds#feed=${encodeURIComponent(p.id)}">Its runs</a></div>`);
+  $("#feedNote").innerHTML = trouble.join("") + [...bad, ...stale].map((f) => `<div class="empty warnbox"><b>${esc(f.label)} ${f.state === "failing" ? "is failing" : "has not answered lately"}.</b> Last success ${esc(f.last_success || "never")}${f.last_failure ? `; last failure ${esc(f.last_failure)}: ${esc(f.error || "no reason recorded")}` : ""}. Its alerts are as of the last success; nothing is ended on a failed poll.</div>`).join("");
 }
 
 function showReplay(r) {

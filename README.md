@@ -33,7 +33,8 @@ signals listed on the right and the second-tier sites they touch marked on the m
 ![DIB-Watch architecture: a seed job and one poller per feed write public data into one DuckDB file, a FastAPI app serves it to a signed-in browser dashboard with accounts held in a separate SQLite file, and a language model sorts news headlines and answers questions through read-only tools](docs/architecture.svg)
 
 One Python process serves everything. A seed job, run once, pulls spending, workforce and disaster data and scores
-every county. While the app runs, one poller per feed adds live weather warnings, volcano notices and news signals. All of it sits in one DuckDB
+every county; after that the server keeps each of them current on its own schedule (see "The feed pipeline").
+While the app runs, one poller per feed adds live weather warnings, volcano notices and news signals. All of it sits in one DuckDB
 file, joined on the 5-digit county FIPS code, and the dashboard reads it through a small JSON API and a live stream.
 A language model has two jobs: it sorts news headlines into disruptions and ordinary news, and it answers
 questions in the question bar by calling read-only tools. The SQL it writes runs under the guards described below.
@@ -67,7 +68,7 @@ so the news rules have a baseline. Set `DIB_NEWS_BACKFILL_HOURS` in the environm
 Sign-in sends a password, so serve the dashboard beyond your own machine only over HTTPS: put a TLS proxy in front and
 set `DIB_COOKIE_SECURE=1`. The proxy must replace any `X-Forwarded-For` a client sends with the client's real address:
 the sign-in limits and the audit log go by it. To keep it running without Kubernetes, install the systemd user unit in `deploy/` and use
-`systemctl --user restart dib-watch`. Stop the service before rerunning the seed job, because one process owns the
+`systemctl --user restart dib-watch`. The server refreshes every feed by itself; to run the seed job by hand, stop the service first, because one process owns the
 database.
 
 ## What it does
@@ -115,6 +116,12 @@ database.
   a news signal, an earthquake beside a tsunami message, a cyclone forecast beside a warning), the alert column opens with one card for it: what stands
   there, the dollars and second-tier sites held there, and whether the signals belong together. The sentences are
   built by rule from what the feeds stored; no model writes them. See "Situations" below.
+- **The feed pipeline:** every source is a feed with one record for every run of it: when it started and ended, how
+  it ended, what it read, what was new or changed, how many requests and bytes it cost, and the error if it failed.
+  The live feeds are polled; the slower ones (spending, suppliers, workforce figures, disaster declarations, the
+  second tier) are refreshed by the server on their own intervals, one at a time, and the risk scores are worked out
+  again when a table they read changes. A feed page lists them all with their runs, and an admin can run one now,
+  pause it and resume it. See "The feed pipeline" below.
 - **Feed status:** the page says when each outside source last answered and last failed, and why, and keeps saying
   it after a restart. A failed poll ends no alert.
 - **News signals:** reads the GDELT Project's file of news articles every 15 minutes, keeps headlines that name a
@@ -225,11 +232,11 @@ What the manifests set up:
 
 - **One pod, on purpose.** A StatefulSet with one replica and a 5 Gi volume. The process owns the DuckDB file and keeps
   the alert stream and sign-in throttle in memory, so it does not scale out; a restart takes a few seconds.
-- **Seeding** is an init container that fills a new volume and does nothing on a seeded one. To refresh the data
-  later, follow the five commands at the top of `deploy/k8s/reseed-job.yaml`: the app is scaled to zero while a
-  one-off job reseeds the same volume, because one process at a time may open the database. The second tier is not
-  part of the first seed: to load it, run the same job with its command changed to
-  `["python", "-m", "dibwatch.seed", "subawards"]` (about 17 minutes, 500 requests to USAspending).
+- **Seeding** is an init container that fills a new volume and does nothing on a seeded one. After that the server
+  refreshes each feed on its own schedule, so the data is not reseeded by hand. `deploy/k8s/reseed-job.yaml` is
+  for a full rebuild and for the first load of the second tier, which the first seed leaves out: scale the app to
+  zero, run the job with its command changed to `["python", "-m", "dibwatch.seed", "subawards"]` (about 17 minutes,
+  500 requests to USAspending), scale back. Once loaded, the server refreshes it monthly.
 - **Locked-down pod:** non-root, read-only root file system, no capabilities, no service account token, the default
   seccomp profile, memory and CPU limits, and a namespace that enforces the "restricted" pod security standard.
 - **NetworkPolicy:** only the ingress controller's own pods reach the pod (ingress-nginx or Traefik, by their standard
@@ -253,6 +260,7 @@ Settings the container reads, beyond the model settings above:
 | `DIB_ASK_PER_HOUR` | Questions per account per hour | 60 |
 | `DIB_ONGOING_DAYS`, `DIB_LATE_DAYS` | Days after its last change that an alert becomes an ongoing condition; days after its start that a newly seen alert counts as already running | 1, 1 |
 | `DIB_ENV_FILE` | A settings file to read in place of `.env` in the code folder. It is read before any setting is worked out, however the code is started; a variable already in the environment wins | `.env` |
+| `DIB_SCHEDULE` | The feeds the server refreshes on a schedule: a list of names (`spend,suppliers,dc,fema,scores,subawards`), or `none`. A test server started with `DIB_POLLERS=none` refreshes none unless this names them | all |
 | `DIB_POLLERS` | `none` turns every live feed off (a test server); a list of names (`nws,news,volcanoes,earthquakes,tsunami,cyclones`) keeps only those | all on |
 | `FORWARDED_ALLOW_IPS` | Proxies whose forwarded address and scheme are believed: addresses or ranges, never `*`. uvicorn reads it before the app loads, so it must be in the process's own environment, not only in `.env` | `127.0.0.1` |
 | `DIB_HSTS` | `1` makes the app send `Strict-Transport-Security`. Usually the TLS proxy sends it; the rule covers every port on the host name, so turn it on only when everything on that name is HTTPS | off |
@@ -409,6 +417,49 @@ show a link that carries data away.
 changes, engine internals that reveal file paths, attempts on the accounts file) against a temporary copy of the
 seeded database and exits non-zero if any gets through. Run the seed job first.
 
+## The feed pipeline
+
+`dibwatch/runs.py` holds the list of feeds and the record of their runs; the feed page is at `/feeds`.
+
+| Feed | How it runs | Why |
+| --- | --- | --- |
+| Weather warnings, news, volcano notices, earthquakes, tsunami messages, cyclone forecasts | polled, every 2 to 30 minutes | live sources |
+| Contract spending by county | scheduled, weekly | Defense contract data is published about 90 days late and revised for months |
+| Suppliers and contracts | scheduled, after the spending changes, and monthly | about 300 requests at one a second |
+| Workforce and income | scheduled, monthly | the figures are monthly and yearly |
+| Disaster declarations | scheduled, weekly | declarations are added as they are made |
+| Second tier (subawards) | scheduled, monthly, once it has been loaded by name | primes report monthly; a full pull is some 500 requests, about 17 minutes |
+| Risk scores | derived: after the spending, the workforce figures or the declarations change | it asks no source |
+| County shapes | only when asked for | boundaries change every few years |
+
+- **One run, one row** (`feed_runs`): a poller pass, a scheduled refresh, a run an admin asked for, and each step
+  of the seed command. An outcome is ok, unchanged (it ran and the source had nothing new), skipped, failed, or
+  interrupted (the server stopped while it ran; the feed is run again after the next start). Every run of the last 8
+  days is kept and, before that, the newest 500 of each feed. No user name goes in this table, which the question
+  bar's model can read; who asked for a run is in the audit log.
+- **One writer.** DuckDB lets one process write, so the refreshes run inside the server, on one thread kept for
+  them, one step at a time. A table is swapped in one transaction from a loading table, so a reader sees the old
+  rows or the new and never a half-loaded table, and a large load lets the write lock go between chunks. While a
+  refresh runs, the memory watch on a model-written query reads the engine's own memory, so background work cannot
+  stop an analyst's query.
+- **Order.** A feed waits while a feed it reads is itself due, so the scores are never worked out from half-refreshed
+  tables. A failed refresh is tried again after six hours.
+- **Freshness** is two things, shown apart: when the feed last ran, and how old the source's newest record is, where
+  the records carry a time.
+- **Controls** (admin): run now, pause, resume. A run asked for by hand is refused within the feed's least gap since
+  its last run (two minutes for a poller, six hours for the USAspending steps, a day for the second tier), so the
+  page cannot be used to hammer a source.
+- **Trouble** is put on the dashboard without opening the page: a feed whose last three runs failed, or a scheduled
+  feed past twice its interval.
+- **The seed command** is now for a new database, a full rebuild, or the first load of the second tier. With the
+  server running it says so and stops.
+
+Checked live on 2026-12-20, each refresh run inside a locked engine on a copy of the database: spending (6
+requests, 14 seconds, 186 county figures changed since the seed two days before), declarations and workforce figures
+(unchanged), suppliers (300 requests in 131 seconds), scores, and the second tier from the day's kept pages. The
+scheduler itself has not yet run a refresh on a server left up for days. `tools/test_runs.py` checks the record, the
+schedule, the swap and the routes offline.
+
 ## Alerts by change
 
 A list of every condition that holds does not say what needs a look. So each alert has a life, the same for every
@@ -459,6 +510,7 @@ news signal placed beside a real weather warning.
   life of an alert, shared by live and replay
 - `dibwatch/feeds/`: one module per feed, found by file name (`nws`, `volcanoes`, `earthquakes`, `tsunami`, `cyclones`, and the second tier); the rules for
   writing one are in `docs/feeds.md`. `dibwatch/http.py`: the one paced, retrying client they share
+- `dibwatch/runs.py`: the feed pipeline: what each feed is, one row for every run, the schedule; `web/feeds.html`, `web/feeds.js`: the feed page
 - `dibwatch/situations.py`: one fused picture per county where alerts of different kinds stand at once
 - `dibwatch/sites.py`: points below the county, tied to an event's own area
 - `dibwatch/auth.py`: accounts, password hashing, sessions, roles, audit log, and the account command line;
@@ -468,7 +520,7 @@ news signal placed beside a real weather warning.
 - `tools/guard_test.py`: guard test for model-written queries; `tools/news_test.py`: offline checks of the news matching rules
 - `tools/ask_test.py`: question-bar limits against a stand-in model server (too many lookups, too much data, a refused request, a figure from memory), and that the database clock is UTC; `tools/ask_questions.py`: 22 kept questions put to the real model, each checked against facts in the seeded data (`tools/ask_questions.json`)
 - `tools/auth_test.py`: sign-in and permission test against a running test instance
-- `tools/test_http.py`: what the shared HTTP client will open, on a first request and on a redirect; `tools/test_env.py`: the settings file is read before anything else; `tools/test_pools.py`: a feed or a model that hangs cannot hold up the rest
+- `tools/test_http.py`: what the shared HTTP client will open, on a first request and on a redirect; `tools/test_env.py`: the settings file is read before anything else; `tools/test_pools.py`: a feed or a model that hangs cannot hold up the rest; `tools/test_runs.py`: the feed pipeline (the run record, the schedule, the table swap, the feed routes and an admin's controls on a test server)
 - `tools/test_situations.py`: offline check of situations on made-up alerts
 - `tools/test_changes.py`, `tools/test_nws.py`, `tools/test_volcanoes.py`, `tools/test_earthquakes.py`, `tools/test_tsunami.py`, `tools/test_cyclones.py`, `tools/test_subawards.py`: offline tests of
   the alert life and of each feed's parsing, on saved real samples under `tests/fixtures/`
@@ -496,6 +548,12 @@ estimates, and a news signal is an unverified headline, not a confirmed event.
 ## Known gaps
 
 - No threshold-rule editor yet.
+- A feed cannot yet be added without code. The plan is a feed landed as files in object storage with a manifest
+  (columns, keys, alert rules), run through the same record and controls; it is not built.
+- The scheduled refresh of suppliers covers the 25 largest counties of each view. A county opened on the page since
+  keeps its supplier list as it was read that day until it is opened again.
+- A scheduled refresh that changes the spending does not re-date alerts already open: their dollars are worked out
+  when read, so they follow the new figures at once, with no line in the alert history.
 - The question bar has been tested with one model, Qwen 3.8 27B, in place of the design's Gemini. A model-written query can be wrong while
   looking right (a bad join or filter), so the query text is shown under each answer for checking. One such mistake is
   caught by rule: formatted money sorted as text.

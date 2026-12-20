@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Data feeds · DIB-Watch</title>
+<link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="page wide feedspage">
+<header>
+  <div class="brand"><img src="/static/logo.svg" alt="" width="26" height="26"><b>DIB-Watch</b><span>data feeds</span></div>
+  <div class="user"><span id="who"></span><a href="/">Dashboard</a><a id="adminLink" href="/admin" hidden>Accounts</a></div>
+</header>
+<div class="fsheet">
+  <p id="msg" class="err" role="alert" hidden></p>
+  <section class="fhead">
+    <div class="sechead"><h2>Data feeds</h2><span class="fine num" id="feedTime"></span></div>
+    <p id="feedSummary"></p>
+    <div class="ffilter" id="feedFilter" role="group" aria-label="Show">
+      <button type="button" data-f="all" class="on">All</button><button type="button" data-f="attention">Needs a look</button><button type="button" data-f="poll">Polled</button><button type="button" data-f="scheduled">Scheduled</button><button type="button" data-f="derived">Derived</button>
+    </div>
+  </section>
+  <div id="feedList" class="flist" role="list"></div>
+  <p class="fine" id="feedKey"></p>
+  <p class="fine" id="feedsNote"></p>
+</div>
+<script src="/static/feeds.js"></script>
+</body>
+</html>

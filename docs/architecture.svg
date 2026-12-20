@@ -22,9 +22,9 @@
 <text x="38" y="535" font-size="14" fill="#e4ebf3" font-weight="600" text-anchor="start" >Data Commons MCP server</text>
 <text x="38" y="555" font-size="12" fill="#8a9bb0" font-weight="400" text-anchor="start" >any other statistic about a place</text>
 <rect x="330" y="86" width="232" height="60" rx="8" fill="#101823" stroke="#2a3b52" stroke-width="1.5"/>
-<text x="344" y="109" font-size="14" fill="#e4ebf3" font-weight="600" text-anchor="start" >Seed job</text>
-<text x="550" y="109" font-size="11" fill="#8a9bb0" font-weight="400" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">seed.py</text>
-<text x="344" y="129" font-size="12" fill="#8a9bb0" font-weight="400" text-anchor="start" >totals, suppliers, scores, second tier</text>
+<text x="344" y="109" font-size="14" fill="#e4ebf3" font-weight="600" text-anchor="start" >Seed job, then scheduled refresh</text>
+<text x="550" y="109" font-size="11" fill="#8a9bb0" font-weight="400" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">runs.py</text>
+<text x="344" y="129" font-size="12" fill="#8a9bb0" font-weight="400" text-anchor="start" >one record for every run</text>
 <rect x="330" y="204" width="232" height="68" rx="8" fill="#101823" stroke="#ff5a52" stroke-width="1.5"/>
 <text x="344" y="227" font-size="14" fill="#e4ebf3" font-weight="600" text-anchor="start" >Feed pollers</text>
 <text x="550" y="227" font-size="11" fill="#8a9bb0" font-weight="400" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">feeds/</text>
@@ -88,7 +88,7 @@
 <path d="M260,330 L326,330" fill="none" stroke="#b99cff" stroke-width="1.8"  marker-end="url(#hn)" />
 <path d="M260,546 L326,546" fill="none" stroke="#8a9bb0" stroke-width="1.8"  marker-end="url(#hm)" marker-start="url(#sm)"/>
 <path d="M562,116 L636,116" fill="none" stroke="#4fd1c5" stroke-width="1.8"  marker-end="url(#ha)" />
-<text x="601.0" y="108" font-size="11" fill="#4fd1c5" font-weight="500" text-anchor="middle" >writes once</text>
+<text x="601.0" y="108" font-size="11" fill="#4fd1c5" font-weight="500" text-anchor="middle" >refreshes</text>
 <path d="M562,238 L636,238" fill="none" stroke="#ff5a52" stroke-width="1.8"  marker-end="url(#hr)" />
 <text x="601.0" y="230" font-size="11" fill="#ff5a52" font-weight="500" text-anchor="middle" >live alerts</text>
 <path d="M562,330 L636,330" fill="none" stroke="#b99cff" stroke-width="1.8"  marker-end="url(#hn)" />

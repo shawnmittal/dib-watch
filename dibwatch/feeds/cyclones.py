@@ -89,6 +89,8 @@ NAME = "cyclones"
 LABEL = "Tropical cyclone forecasts"
 NOTE = "National Hurricane Center forecast track, cone and wind radii for each active storm, per advisory, tied to counties by their centre; the list is read every 30 minutes and an advisory when a new one is issued."
 ORDER = 240
+ABOUT = {"title": "Tropical cyclone forecasts", "publisher": "National Hurricane Center (NOAA)", "pages": [("National Hurricane Center", "https://www.nhc.noaa.gov/")], "terms": "Information on government servers is in the public domain unless noted otherwise; it may not be presented as official material once changed.",
+         "ties": ["counties", "sites"], "alerts": ["red", "orange", "yellow"], "held": ("SELECT count(*) FROM cyclone_advisories", "advisories held"), "newest": "SELECT max(issued) FROM cyclone_advisories"}
 POLL_SECONDS = 1800            # the list is one light request; an advisory is fetched only when the list shows one not held
 ALERT_KIND = "cyclone"
 ALERT_MIN_LEVEL = "yellow"

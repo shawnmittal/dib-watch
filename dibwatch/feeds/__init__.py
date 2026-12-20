@@ -9,10 +9,19 @@ and may define:
     poll()            one pass of a live feed, called by the app every POLL_SECONDS; returns the ids of new items
     evaluate(watch)   the alerts in force by this feed, as records for alerts.evaluate_feed(); ALERT_KIND names their kind
     SEED_DEFAULT      False for a feed the plain seed job leaves out (it is slow, or optional); it is run by name
+    refresh()         what the server's scheduler runs in place of seed() (dibwatch/runs.py): a cheaper check that
+                      raises Unchanged when the source has not changed, so nothing is parsed or written again
+    ABOUT             what the feed is, for the feed page: title, publisher, pages, terms, what it ties to, the alerts
+                      it can raise, and for a feed that is not polled its refresh interval (every) or the feeds it
+                      follows (after). dibwatch/runs.py lists every key.
 
 The older sources (USAspending county totals, Data Commons, FEMA, GDELT news) are still in dibwatch/seed.py and
 dibwatch/news.py. See docs/feeds.md for the rules every feed follows."""
 import importlib, pkgutil
+
+class Unchanged(Exception):
+    """Raised by a feed's refresh() when the source has not changed since the last run: the run is recorded as
+    'unchanged' and nothing is written. The message says how that was known."""
 
 def discover():
     """Feed modules sorted by ORDER."""

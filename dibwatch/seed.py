@@ -9,9 +9,9 @@ Run with the app stopped:   .venv/bin/python -m dibwatch.seed                   
 The steps after "replay" are the feed modules in dibwatch/feeds that have a seed() of their own. A feed that marks
 itself SEED_DEFAULT = False (it is slow or optional) runs only when named.
 """
-import collections, datetime, json, math, os, sys, threading, time
+import collections, datetime, json, math, os, sys, threading, time, types
 from concurrent.futures import ThreadPoolExecutor
-from . import config as C, sources as S, geo
+from . import config as C, http, sources as S, geo
 from .db import connect, q, w, bulk, set_meta, tables, tx
 from .feeds import discover
 
@@ -19,8 +19,16 @@ FETCH = threading.Lock()   # two first visits to the same county must not both i
 
 def log(*a): print(time.strftime("%H:%M:%S"), *a, flush=True)
 def replace(table, ddl, rows):
-    w(f"CREATE OR REPLACE TABLE {table} ({ddl})")
-    bulk(table, rows)
+    """Put rows in place of a table's rows. In the seed command the table is made again from its columns. Inside the
+    running server (the engine locked: a scheduled refresh, dibwatch/runs.py) the table stays and its rows are
+    swapped in one transaction from a loading table, so a reader sees the old rows or the new and never an empty or a
+    half-loaded table, and the views over it stand."""
+    from . import db
+    if db.LOCKED and q("SELECT 1 FROM information_schema.tables WHERE table_name = ?", [table]):
+        tx([(f"DELETE FROM {table}", [])] + db.staged(table, rows))
+    else:
+        w(f"CREATE OR REPLACE TABLE {table} ({ddl})")
+        bulk(table, rows)
     log(f"  {table}: {len(rows)} rows")
 
 def shapes():
@@ -73,7 +81,7 @@ def suppliers(only=None):
             for r in q(f"SELECT fips FROM {tables(s['id'])['spend']} WHERE sector=? AND rank<=? ORDER BY rank", [s["id"], C.TOP_N])]
     done = 0
     with ThreadPoolExecutor(2) as ex:
-        for _ in ex.map(lambda j: fetch_suppliers(*j), jobs):
+        for _ in ex.map(http.carry(lambda j: fetch_suppliers(*j)), jobs):   # carry: the helper threads' requests count on this run's meter
             done += 1
             if done % 25 == 0: log(f"  suppliers {done}/{len(jobs)}")
     for v in ("", "all"): log(f"  {tables(v)['suppliers']}: {q(f'SELECT count(*) n FROM ' + tables(v)['suppliers'])[0]['n']} rows, {tables(v)['awards']}: {q('SELECT count(*) n FROM ' + tables(v)['awards'])[0]['n']} rows")
@@ -181,6 +189,52 @@ def replay():
         log(f"  replay {ev['id']}: {len(alerts)} warnings, {len({c for a in alerts for c in a['fips']})} counties, types {collections.Counter(a['event'] for a in alerts).most_common(4)}")
 
 STEPS = {"shapes": shapes, "spend": spend, "suppliers": suppliers, "dc": dc, "fema": fema, "scores": scores, "replay": replay}
+
+# ---------- the steps above as feeds: what each is, and how often the running server refreshes it (dibwatch/runs.py) ----------
+# These sources were written before dibwatch/feeds/ existed. Each is declared here the way a feed module declares
+# itself, so the feed page lists them beside the others and the server's scheduler keeps them current. "replay" is
+# not one: its files ship with the code. A step is a function of this module, so a step's summary is what it logs.
+DAY = 86400
+_USA = ("USAspending.gov", [("USAspending.gov", "https://www.usaspending.gov/")], "A work of the US Government; the API asks for no key or account.")
+def _spend_keys(): return "SELECT sector || ':' || fips, hash(amount) FROM county_spend UNION ALL SELECT sector || ':' || fips, hash(amount) FROM all_spend"
+def _newest_stat():
+    r = q("SELECT max(date) d FROM county_stats WHERE variable = 'UnemploymentRate_Person'")
+    return None, (f"unemployment figures to {r[0]['d']}" if r and r[0]["d"] else None)
+def _newest_fema():
+    r = q("SELECT max(declared) d FROM hazards")
+    try: return (datetime.date.fromisoformat(r[0]["d"]) if r and r[0]["d"] else None), None
+    except ValueError: return None, None
+def _summary(fn, *tables_):
+    """A step as the scheduler calls it: run it, and say what it left in its tables."""
+    def run():
+        fn()
+        return ", ".join(f"{t}: {q(f'SELECT count(*) n FROM {t}')[0]['n']:,} rows" for t in tables_)
+    return run
+BASE = [
+    types.SimpleNamespace(NAME="shapes", ORDER=10, seed=_summary(shapes, "counties"), __doc__="County and state shapes, and each county's name and centre.",
+        ABOUT={"title": "County shapes", "publisher": "us-atlas (US Census Bureau boundaries)", "pages": [("us-atlas", "https://github.com/topojson/us-atlas")], "terms": "Census Bureau boundary files, public domain; us-atlas is ISC licensed.",
+               "ties": ["counties"], "why": "County boundaries change every few years. It is loaded by the seed command and run again only when asked for.", "held": ("SELECT count(*) FROM counties", "counties")}),
+    types.SimpleNamespace(NAME="spend", ORDER=20, seed=_summary(spend, "county_spend", "all_spend"), __doc__="Defense prime contract obligations by county, for the five sectors and for all contracts.",
+        ABOUT={"title": "Contract spending by county", "publisher": _USA[0], "pages": _USA[1], "terms": _USA[2], "ties": ["counties"], "every": 7 * DAY, "min_gap": 6 * 3600,
+               "why": "USAspending is updated daily, but Defense contract data is published about 90 days late and revised for months. A week keeps the totals current without asking for them every day.",
+               "held": ("SELECT (SELECT count(*) FROM county_spend) + (SELECT count(*) FROM all_spend)", "county and view rows"), "keys": _spend_keys()}),
+    types.SimpleNamespace(NAME="suppliers", ORDER=30, seed=_summary(suppliers, "suppliers", "awards", "all_suppliers", "all_awards"), __doc__="Prime contractors and largest contracts for the 25 largest counties of each view.",
+        ABOUT={"title": "Suppliers and contracts", "publisher": _USA[0], "pages": _USA[1], "terms": _USA[2], "ties": ["counties"], "every": 30 * DAY, "after": ["spend"], "min_gap": 6 * 3600,
+               "why": "It follows the spending: when the county totals change, the supplier lists of the largest counties are read again (about 300 requests, one a second). Counties opened on the page since are refreshed when they are next opened.",
+               "held": ("SELECT (SELECT count(*) FROM suppliers) + (SELECT count(*) FROM all_suppliers)", "supplier rows")}),
+    types.SimpleNamespace(NAME="dc", ORDER=40, seed=_summary(dc, "county_stats", "county_series"), __doc__="Workforce and income figures for every county, with five years of history for the largest.",
+        ABOUT={"title": "Workforce and income", "publisher": "Data Commons (BLS, Census Bureau)", "pages": [("Data Commons", "https://datacommons.org/")], "terms": "Data Commons asks for a free API key; the figures keep their sources' terms (BLS and Census Bureau, public domain).",
+               "ties": ["counties"], "every": 30 * DAY, "min_gap": 6 * 3600, "why": "The unemployment and labor force figures are monthly; the others yearly.",
+               "held": ("SELECT count(*) FROM county_stats", "county figures"), "newest": _newest_stat, "keys": "SELECT fips || ':' || variable, hash(date, value) FROM county_stats"}),
+    types.SimpleNamespace(NAME="fema", ORDER=50, seed=_summary(fema, "hazards"), __doc__="Federal disaster declarations by county since FY2016.",
+        ABOUT={"title": "Disaster declarations", "publisher": "FEMA (OpenFEMA)", "pages": [("OpenFEMA", "https://www.fema.gov/about/openfema")], "terms": "This product uses the FEMA OpenFEMA API, but is not endorsed by FEMA.",
+               "ties": ["counties"], "every": 7 * DAY, "min_gap": 6 * 3600, "why": "Declarations are added as they are made; a week is soon enough for a ten-year count.",
+               "held": ("SELECT count(*) FROM hazards", "county declarations"), "newest": _newest_fema, "keys": "SELECT fips || ':' || disaster_number, hash(title) FROM hazards"}),
+    types.SimpleNamespace(NAME="scores", ORDER=60, seed=_summary(scores, "county_scores", "all_scores"), __doc__="The three parts of the risk index for every county and view, worked out from the tables above.",
+        ABOUT={"title": "Risk scores", "publisher": "worked out here", "ties": ["counties"], "derived": True, "after": ["spend", "dc", "fema"], "why": "It asks no source: it runs after the spending, the workforce figures or the declarations change.",
+               "held": ("SELECT (SELECT count(*) FROM county_scores) + (SELECT count(*) FROM all_scores)", "county and view rows"),
+               "keys": "SELECT sector || ':' || fips, hash(concentration, workforce, hazard) FROM county_scores UNION ALL SELECT sector || ':' || fips, hash(concentration, workforce, hazard) FROM all_scores"}),
+]
 FEEDS = {m.NAME: m for m in discover() if hasattr(m, "seed")}      # feed modules with a seed step of their own, run after the steps above
 DEFAULT = list(STEPS) + [n for n, m in FEEDS.items() if getattr(m, "SEED_DEFAULT", True)]
 SEEDED = {"counties", "county_spend", "county_scores", "county_stats", "hazards"}
@@ -190,7 +244,11 @@ def seeded():
     return SEEDED <= have and (C.GEO / "counties.geojson").exists() and bool(q("SELECT 1 FROM meta WHERE key='seeded_at'"))
 
 def main(argv):
-    connect()
+    try: connect()
+    except Exception as e:   # DuckDB lets one process open the file for writing: the server, when it is running
+        if "lock" in str(e).lower(): sys.exit(f"The database is open in another process, most likely the server ({C.DB_PATH}). The server refreshes every feed by itself "
+                                              "(its feed page shows when each runs next, and an admin can run one at once there). To run this command, stop the server first.")
+        raise
     if "--list" in argv:
         for name in STEPS: print(f"{name:12} base")
         for name, m in FEEDS.items(): print(f"{name:12} feed{'' if name in DEFAULT else ', only when named'}  {(m.__doc__ or '').strip().splitlines()[0]}")
@@ -205,16 +263,20 @@ def main(argv):
         sys.exit("DC_API_KEY is not set. Get a free key at https://apikeys.datacommons.org and put DC_API_KEY=<key> in .env.")
     unknown = [a for a in argv if a.partition(":")[0] not in STEPS and a not in FEEDS]
     if unknown: sys.exit(f"Unknown step {unknown}. Run with --list to see the steps.")
-    failed = []
+    from . import runs   # every step writes its row to feed_runs (kind 'seed'), so the feed page shows it beside the server's own runs
+    if runs.recover(): log("runs left marked as running by a process that stopped are marked interrupted")
+    base = {m.NAME: m for m in BASE}; failed = []
     for arg in (argv or DEFAULT):   # "spend:all" runs a step for the named views only
         name, _, only = arg.partition(":")
         log(arg)
-        if name in STEPS: STEPS[name](only.split(",")) if only else STEPS[name]()
-        else:
-            try: log(f"  {FEEDS[name].seed()}")
-            except Exception as e:   # a later feed that is down must not undo the base seed; the summary says which
-                failed.append(name); log(f"  FAILED: {type(e).__name__}: {str(e)[:300]}"); continue
-        set_meta(f"seeded:{name}", C.utcnow().strftime("%Y-%m-%d %H:%M UTC"))
+        if name in STEPS:   # a base step that fails stops the job: nothing after it can be built without it
+            if name not in base: STEPS[name](); set_meta(f"seeded:{name}", C.utcnow().strftime("%Y-%m-%d %H:%M UTC")); continue   # replay: files, not a feed
+            outcome, out = runs.run_step(name, "seed", note=f"views {only}" if only else None, fn=(lambda n=name, o=only: STEPS[n](o.split(","))) if only else None, module=base[name])
+            if outcome == "failed": sys.exit(f"{name} failed: {out}")
+            log(f"  {out}"); continue
+        outcome, out = runs.run_step(name, "seed", module=FEEDS[name])   # a later feed that is down must not undo the base seed; the summary says which
+        if outcome == "failed": failed.append(name); log(f"  FAILED: {str(out)[:300]}"); continue
+        log(f"  {out}")
     if any(a.partition(":")[0] in STEPS for a in (argv or DEFAULT)): set_meta("seeded_at", C.utcnow().strftime("%Y-%m-%d %H:%M UTC"))   # a run of feed steps alone does not re-date the base data
     log("done" if not failed else f"done, with failures: {failed}")
     if failed and not if_empty: sys.exit(1)

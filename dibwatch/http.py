@@ -28,7 +28,7 @@ the proxy's own rules are the last word. Nothing in the deployment files sets a 
 
 The model server of the question bar is not reached through this client: it is the operator's own machine and is
 usually on a private address (dibwatch/ask.py)."""
-import functools, http.client, re, ipaddress, json, socket, threading, time, urllib.error, urllib.parse, urllib.request
+import contextlib, functools, http.client, re, ipaddress, json, socket, threading, time, urllib.error, urllib.parse, urllib.request
 from .config import UA
 
 _last, _lock = {}, threading.Lock()
@@ -42,6 +42,35 @@ def _wait(url, min_interval):
         pause = due - time.time()
         _last[host] = max(due, time.time())
     if pause > 0: time.sleep(pause)
+
+# ---------- what one feed run fetched: bytes and requests, for its row in feed_runs (dibwatch/runs.py) ----------
+# A meter belongs to the thread that opened it. A step that hands requests to helper threads wraps the function it
+# hands over in carry(), so those requests are counted too.
+_meter = threading.local()
+
+class Meter:
+    def __init__(self): self.bytes = 0; self.requests = 0; self._lock = threading.Lock()
+    def add(self, n):
+        with self._lock: self.bytes += n; self.requests += 1
+
+@contextlib.contextmanager
+def metered():
+    """Count the bodies read by fetch() on this thread (and on threads given carry()) until the block ends."""
+    m, before = Meter(), getattr(_meter, "m", None)
+    _meter.m = m
+    try: yield m
+    finally: _meter.m = before
+
+def carry(fn):
+    """fn, made to count its requests on the meter of the thread that calls carry(). Unchanged when no meter is open."""
+    m = getattr(_meter, "m", None)
+    if m is None: return fn
+    @functools.wraps(fn)
+    def counted(*a, **k):
+        before = getattr(_meter, "m", None); _meter.m = m
+        try: return fn(*a, **k)
+        finally: _meter.m = before
+    return counted
 
 SCHEMES = ("http", "https")
 MAX_BYTES = 25_000_000   # the largest response read unless a call says otherwise; a call for a larger file gives its own limit
@@ -182,6 +211,8 @@ def fetch(url, body=None, headers=None, tries=5, timeout=120, min_interval=0, ma
         try:
             with _opener.open(req, timeout=timeout) as f:
                 raw = f.read(max_bytes + 1)
+                m = getattr(_meter, "m", None)
+                if m is not None: m.add(len(raw))
                 if seen is not None: seen.update(url=f.geturl(), redirects=list(req.trail), type=f.headers.get("Content-Type", ""))
             if len(raw) > max_bytes: raise RuntimeError(f"{short} -> larger than {max_bytes / 1_000_000:g} MB; not read")
             return raw

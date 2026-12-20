@@ -10,7 +10,7 @@ from fastapi import Body, Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.datastructures import MutableHeaders
-from . import alerts as A, ask as Q, auth as U, config as C, marks, news as N, seed, situations as SIT
+from . import alerts as A, ask as Q, auth as U, config as C, marks, news as N, runs as R, seed, situations as SIT
 from .db import close, connect, get_meta, lockdown, q, set_meta, tables
 from .feeds import discover
 
@@ -26,8 +26,14 @@ async def lifespan(_):
         raise RuntimeError("No seeded data, or the seed job did not finish. Run: .venv/bin/python -m dibwatch.seed")
     U.init(); await asyncio.to_thread(U.nobody)   # the stand-in hash is made now, so the first unknown username takes no longer than any other
     await asyncio.to_thread(A.migrate)   # a database from before alerts had a history is brought up to date in place
+    cut = await asyncio.to_thread(R.recover)   # a run still marked as running was cut short when the process stopped; the scheduler runs that feed again
+    if cut: print(f"{cut} feed runs were cut short when the server last stopped; marked interrupted", flush=True)
+    import glob   # what a step cut short may have left on the data volume: db.bulk()'s temporary CSV files
+    for f in glob.glob(str(C.DATA / "tmp*.csv")):
+        with contextlib.suppress(OSError): os.unlink(f)
     lockdown()
     tasks = [asyncio.create_task(poller(p)) for p in POLLERS.values() if p["on"]]
+    tasks.append(asyncio.create_task(scheduler()))   # the feeds that are not polled: refreshed on their own intervals, one at a time (dibwatch/runs.py)
     # The server waits for open responses before it runs the shutdown half of this function, and an alert stream never
     # ends by itself. So end the streams as soon as the stop signal arrives, then hand the signal on to the server.
     loop = asyncio.get_running_loop()
@@ -130,12 +136,12 @@ def feed_job(feed):
         new = feed.poll() or []
         if hasattr(feed, "evaluate"):
             r = A.evaluate_feed(feed); new = r["new"]
-        return (feed.counts() if hasattr(feed, "counts") else {}), new, get_meta(f"{feed.NAME}:poll_warning") or None
+        return dict(feed.counts() if hasattr(feed, "counts") else {}, alerts_new=len(new)), new, get_meta(f"{feed.NAME}:poll_warning") or None   # alerts_new: what the run record counts as new (runs.record_poll)
     return job
 
 def news_job():
     new = N.cycle()
-    return {"behind": N.STATUS["behind"]}, new, N.STATUS["error"]   # the model not sorting headlines is a part failure: the files were still read
+    return {"behind": N.STATUS["behind"], "alerts_new": len(new)}, new, N.STATUS["error"]   # the model not sorting headlines is a part failure: the files were still read
 
 SPACED = 6 * 3600   # a poller this slow or slower does not run at once on a restart: see _first_wait()
 POLLERS = {}
@@ -174,13 +180,13 @@ def feed_status():
     server; 'stale' when the last success is older than STALE_AFTER of its intervals; 'seeded' for a source the seed job
     reads once; otherwise 'ok'. warning is a part failure the last pass survived."""
     m = {r["key"]: r["value"] for r in q("SELECT key, value FROM meta WHERE key LIKE 'app:poll%' OR key LIKE 'seeded:%' OR key = 'seeded_at'")}
-    rows = []
+    rows = []; stop = R.paused()   # paused by an admin on the feed page: not polled until resumed
     for name, p in POLLERS.items():
         ok, bad = m.get(f"app:polled:{name}") or m.get(f"seeded:{name}"), m.get(f"app:poll_failed:{name}")
         failing = bool(bad) and (not ok or bad[:16] > ok[:16]); age = _age(ok)
         rows.append({"id": name, "label": p["label"], "note": p["note"], "last_success": ok, "last_failure": bad, "error": m.get(f"app:poll_error:{name}") if bad else None,
                      "warning": p["warning"], "polling": p["on"], "every_seconds": p["every_seconds"], "counts": p["counts"] or feed_counts(name),
-                     "state": "off" if not p["on"] else "failing" if failing else "stale" if age is None or age > STALE_AFTER * p["every_seconds"] + 600 else "ok"})
+                     "state": "off" if not p["on"] else "paused" if name in stop else "failing" if failing else "stale" if age is None or age > STALE_AFTER * p["every_seconds"] + 600 else "ok"})
     for name, label, step, note in SEEDED_ROWS:
         rows.append({"id": name, "label": label, "note": note, "last_success": m.get(f"seeded:{step}") or m.get("seeded_at"), "last_failure": None, "error": None, "warning": None,
                      "polling": False, "every_seconds": None, "counts": {}, "state": "seeded"})
@@ -213,22 +219,162 @@ def in_poll_pool(fn, *args):
     """Run fn(*args) on the pollers' threads; awaitable."""
     return asyncio.get_running_loop().run_in_executor(POLL_POOL, fn, *args)
 
+for _p in POLLERS.values(): _p.update(running=False, requested=False, next_at=None, started_at=None, wake=None)   # what the feed page and its controls need (GET /api/feeds)
+
+async def nap(p, seconds):
+    """Wait for the poller's next pass, or until an admin's run now or resume wakes it."""
+    p["next_at"] = C.utcnow() + datetime.timedelta(seconds=max(0, seconds)); p["wake"].clear()
+    try: await asyncio.wait_for(p["wake"].wait(), timeout=max(0, seconds))
+    except asyncio.TimeoutError: pass
+
 async def poller(p):
-    """One feed's loop. Everything it does off the event loop runs on the pollers' own threads (POLL_POOL), never on the default pool."""
-    await asyncio.sleep(await in_poll_pool(_first_wait, p))
+    """One feed's loop. Everything it does off the event loop runs on the pollers' own threads (POLL_POOL), never on the
+    default pool. Each pass is one row in feed_runs (dibwatch/runs.py). A paused feed waits until it is resumed; an
+    admin's run now wakes it at once (the route has already held the feed's least gap between two requests)."""
+    p["wake"] = asyncio.Event()
+    await nap(p, await in_poll_pool(_first_wait, p))
     while True:
         new, changed, began = [], [], C.utcnow()
+        try: stopped = p["name"] in await in_poll_pool(R.paused)
+        except Exception: stopped = False
+        if stopped:
+            p["next_at"] = None; p["requested"] = False; p["wake"].clear(); await p["wake"].wait(); continue
+        if not p["requested"] and p["started_at"]:   # woken by a resume: the interval still counts from the last pass, so pause and resume cannot be used to ask the source sooner
+            left = p["every_seconds"] - (C.utcnow() - p["started_at"]).total_seconds()
+            if left > 1 and not (p["name"] == "news" and N.STATUS["behind"]): await nap(p, left); continue
+        kind = "manual" if p["requested"] else "poll"
+        p.update(running=True, requested=False, next_at=None, started_at=began)
         try:
-            counts, new, warning = await in_poll_pool(p["job"])
+            counts, new, warning = await in_poll_pool(R.record_poll, p["name"], kind, p["job"])
             p.update(last_ok=stamp(), error=None, warning=warning and str(warning)[:300], counts=counts)
             await in_poll_pool(set_meta, f"app:polled:{p['name']}", p["last_ok"])
         except Exception as e:  # keep polling; the dashboard shows the error, and the failure is kept (feed_status)
             p["error"] = f"{type(e).__name__}: {str(e)[:300]}"
             with contextlib.suppress(Exception): await in_poll_pool(note_failure, p["name"], p["error"])
+        finally: p["running"] = False
         with contextlib.suppress(Exception): changed = await in_poll_pool(A.changed_since, began)   # alerts raised or reopened by this pass
         p["last_run"] = stamp(); p["runs"] += 1
         if new or changed or p["name"] == "nws" or p["error"]: broadcast({"type": "refresh", "new": new, "changed": changed})
-        await asyncio.sleep(2 if p["name"] == "news" and N.STATUS["behind"] else p["every_seconds"])
+        await nap(p, 2 if p["name"] == "news" and N.STATUS["behind"] else p["every_seconds"])
+
+# ---------- the scheduled feeds: refreshed inside this process, one at a time ----------
+# DuckDB lets one process write, so the feeds that are not polled (spending, suppliers, workforce figures, disaster
+# declarations, the second tier, and the scores worked out from them) are refreshed here and not by a seed command run
+# beside the server. They run on one thread of their own, one step at a time, each paced as its source needs, so a
+# long refresh holds that thread and nothing else: the pollers keep their own threads and requests their pool. A step
+# writes the way readers can live with: each table it replaces is swapped in one transaction from a loading table
+# (seed.replace, db.staged), so a reader sees the old rows or the new. A step cut short by a restart is marked
+# interrupted at the next start and run again after START_DELAY.
+#   DIB_SCHEDULE   a comma list of the feeds refreshed on a schedule (spend,suppliers,dc,fema,scores,subawards);
+#                  default all of them, "none" for none. A test server started with DIB_POLLERS=none refreshes
+#                  nothing either unless this names what it should.
+def _scheduled_on(name):
+    want = os.environ.get("DIB_SCHEDULE", "").strip().lower()
+    if want == "none" or (not want and os.environ.get("DIB_POLLERS", "").strip().lower() == "none"): return False
+    return not want or name in [x.strip() for x in want.split(",")]
+
+SCHEDULE_POOL = ThreadPoolExecutor(1, thread_name_prefix="schedule")   # one step at a time
+SCHED = {"enabled": {n for n in R.scheduled() if _scheduled_on(n)}, "queue": [], "running": None, "wake": None, "since": None, "pruned": 0.0}
+
+def in_schedule_pool(fn, *args): return asyncio.get_running_loop().run_in_executor(SCHEDULE_POOL, fn, *args)
+
+async def scheduler():
+    """Pick the next feed that is due (runs.pick) or asked for, run it, look again. Waits START_DELAY after start-up
+    before its first pick of its own, so start-up and the first polls come first; a run asked for by an admin does not wait."""
+    SCHED["wake"] = asyncio.Event(); SCHED["since"] = time.time()
+    while True:
+        job = SCHED["queue"].pop(0) if SCHED["queue"] else None
+        if job is None and time.time() - SCHED["since"] >= R.START_DELAY and SCHED["enabled"]:
+            try:
+                got = await in_schedule_pool(R.pick, sorted(SCHED["enabled"]))
+                if got: job = (got[0], "scheduled", got[1])
+            except Exception as e: print(f"scheduler: could not pick: {type(e).__name__}: {str(e)[:200]}", flush=True)
+        if job:
+            name, kind, why = job; SCHED["running"] = name
+            try: await in_schedule_pool(R.run_step, name, kind, why)
+            except Exception as e: print(f"scheduler: {name}: {type(e).__name__}: {str(e)[:200]}", flush=True)   # run_step records the step's own failure; this is the record itself failing
+            finally: SCHED["running"] = None
+            broadcast({"type": "refresh", "new": [], "feed": name})
+            continue   # look again at once: a derived step may now be due (the scores after the spending)
+        if time.time() - SCHED["pruned"] > 3600:
+            SCHED["pruned"] = time.time()
+            with contextlib.suppress(Exception): await in_schedule_pool(R.prune)
+        SCHED["wake"].clear()
+        with contextlib.suppress(asyncio.TimeoutError): await asyncio.wait_for(SCHED["wake"].wait(), timeout=60)
+
+# ---------- the feed page: every feed, its runs, and an admin's controls (dibwatch/runs.py) ----------
+def feed_of(feed):
+    """A feed id from the request, checked against the fixed list of feeds; 404 for anything else."""
+    if feed not in R.catalog(): raise HTTPException(404, "Unknown feed")
+    return feed
+
+def feeds_running():
+    running = {n for n, p in POLLERS.items() if p["running"]} | ({SCHED["running"]} if SCHED["running"] else set())
+    queued = {n for n, p in POLLERS.items() if p["requested"]} | {j[0] for j in SCHED["queue"]}
+    return running, queued
+
+@app.get("/api/feeds", dependencies=READ)
+def feeds_list():
+    """Every feed: what it is, how it runs, its last runs, when it runs next, what it holds and how new its newest record is."""
+    running, queued = feeds_running()
+    rows = R.overview(on={n: p["on"] for n, p in POLLERS.items()}, running=running, queued=queued, next_poll={n: p["next_at"] for n, p in POLLERS.items()}, schedule_on=SCHED["enabled"])
+    return {"feeds": rows, "now": R.stamp(C.utcnow()), "outcomes": list(R.OUTCOMES), "kinds": list(R.KINDS),
+            "schedule": {"running": SCHED["running"], "queued": [j[0] for j in SCHED["queue"]], "enabled": sorted(SCHED["enabled"]), "start_delay_seconds": R.START_DELAY, "retry_seconds": R.RETRY, "one_at_a_time": True},
+            "keep": {"days": R.KEEP_DAYS, "each": R.KEEP_EACH}, "stale_after": R.STALE_AFTER,
+            "note": "One row per feed. A poller is asked on its own interval; a scheduled feed is refreshed by this server on its own interval, one at a time; "
+                    "a derived step reads only tables already held and runs after a feed it reads has changed. Times are UTC."}
+
+@app.get("/api/feeds/{feed}/runs", dependencies=READ)
+def feed_runs(feed: str, limit: int = Query(100, ge=1, le=500), before: int = Query(None, ge=1)):
+    """One feed's runs, newest first. before: a run_id, for the page before it."""
+    name = feed_of(feed)
+    rows = R.history(name, limit + 1, before)
+    return {"feed": name, "title": R.catalog()[name]["title"], "runs": rows[:limit], "more": len(rows) > limit}
+
+@app.post("/api/feeds/{feed}/run", dependencies=ADMIN)
+async def feed_run_now(feed: str, request: Request, u: dict = Depends(U.active)):
+    """Run one feed now: a poller's next pass at once, or a scheduled feed next in the queue. Refused while the feed is
+    paused, running or queued, and before its least gap since its last run (runs.too_soon) has passed."""
+    name = feed_of(feed); f = R.catalog()[name]
+    if name in await asyncio.to_thread(R.paused): raise HTTPException(409, "The feed is paused. Resume it first.")
+    running, queued = feeds_running()
+    if name in running or name in queued: raise HTTPException(409, "A run of this feed is already going or waiting.")
+    if f["mode"] == "poll" and not POLLERS[name]["on"]: raise HTTPException(409, "This feed is not polled on this server (left out by DIB_POLLERS).")
+    if f["mode"] != "poll" and name not in SCHED["enabled"]: raise HTTPException(409, "This feed is not refreshed on this server (left out by DIB_SCHEDULE, or a test server).")
+    soon = await asyncio.to_thread(R.too_soon, name)
+    if soon:
+        g = f["min_gap_seconds"]; every_text = "a minute" if g <= 60 else "an hour" if g == 3600 else f"every {g // 3600} hours" if g >= 7200 else f"every {g // 60} minutes"
+        raise HTTPException(429, f"Too soon after the last run: this feed runs at most once {every_text} when asked by hand. It can run again at {soon:%Y-%m-%d %H:%M} UTC.")
+    if f["mode"] == "poll":
+        p = POLLERS[name]; p["requested"] = True
+        if p["wake"] is not None: p["wake"].set()
+    else:
+        SCHED["queue"].append((name, "manual", "asked for by an admin"))
+        if SCHED["wake"] is not None: SCHED["wake"].set()
+    await asyncio.to_thread(U.audit, u["username"], "feed_run_requested", name, U.client_ip(request))
+    return JSONResponse({"ok": True, "feed": name, "queued": True, "mode": f["mode"]}, status_code=202)
+
+async def _pause(feed, on, request, u):
+    name = feed_of(feed)
+    if (name in await asyncio.to_thread(R.paused)) == on: return {"ok": True, "feed": name, "paused": on, "changed": False}
+    await asyncio.to_thread(R.set_paused, name, on)
+    if not on:   # wake it: a poller then waits out what is left of its interval, the scheduler looks at what is due
+        p = POLLERS.get(name)
+        if p and p["wake"] is not None: p["wake"].set()
+        if SCHED["wake"] is not None: SCHED["wake"].set()
+    else: SCHED["queue"][:] = [j for j in SCHED["queue"] if j[0] != name]
+    await asyncio.to_thread(U.audit, u["username"], "feed_paused" if on else "feed_resumed", name, U.client_ip(request))
+    broadcast({"type": "refresh", "new": []})
+    return {"ok": True, "feed": name, "paused": on, "changed": True}
+
+@app.post("/api/feeds/{feed}/pause", dependencies=ADMIN)
+async def feed_pause(feed: str, request: Request, u: dict = Depends(U.active)):
+    """Stop polling or refreshing a feed until it is resumed. A run already going finishes."""
+    return await _pause(feed, True, request, u)
+
+@app.post("/api/feeds/{feed}/resume", dependencies=ADMIN)
+async def feed_resume(feed: str, request: Request, u: dict = Depends(U.active)):
+    return await _pause(feed, False, request, u)
 
 # ---------- health, for a process supervisor or Kubernetes; no sign-in and nothing worth hiding ----------
 @app.get("/healthz")
@@ -471,7 +617,7 @@ def alerts(scope: str = "focus", u: dict = Depends(U.active)):
             "counts": {"new_or_changed": len(fresh), "new_for_you": sum(1 for a in live if a["new_for_you"]), "ongoing": len(live) - len(fresh),
                        "red_new_or_changed": sum(1 for a in fresh if a["level"] == "red" and a["status"] == "OPEN")},
             "situations": SIT.current(sc, live),   # the counties where two or more kinds of alert stand at once, from the same alerts
-            "feed_status": feed_status()}
+            "feed_status": feed_status(), "feed_problems": R.problems({n: p["on"] for n, p in POLLERS.items()}, SCHED["enabled"])}
 
 @app.get("/api/cyclones", dependencies=READ)
 def cyclones():
@@ -564,6 +710,9 @@ def login_page(): return page("login.html")
 
 @app.get("/admin")
 def admin_page(): return page("admin.html")
+
+@app.get("/feeds")
+def feeds_page(): return page("feeds.html")
 
 C.GEO.mkdir(parents=True, exist_ok=True)
 app.mount("/static/data", StaticFiles(directory=str(C.GEO)), name="geo")   # county and state shapes from the seed job: public Census boundaries

@@ -233,3 +233,58 @@ button.primary { background: var(--accent); color: #06231f; border-color: var(--
 }
 #live { min-width: 0; flex: 0 1 auto; } #live i { flex: none; } #live span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tag.live { display: inline-block; margin-left: 0; font-size: 10px; gap: 0; }   /* the header's status light shares the class name */
+
+/* ---------- the feed page (/feeds): one row per feed, opening on its runs ----------
+   A row is a grid of nine cells on a wide screen; at tablet width it becomes a card of four short lines, each cell
+   with its own small label. Run outcomes have one colour each, the same in the strip, the key and the run table. */
+#feeds .sechead a, .sechead a.more { color: var(--accent); font-size: 11.5px; text-decoration: underline; text-decoration-color: #4fd1c566; }
+#feeds td a.fl { color: inherit; text-decoration: none; } #feeds td a.fl:hover { text-decoration: underline; }
+@media (max-width: 1200px), (pointer: coarse) { #feeds td a.fl, #feedsLink { padding: 13px 3px; } }   /* a link in running text: a taller target for a finger, as for a place link */
+.fsheet { max-width: 1560px; margin: 0 auto; padding: 16px 16px 60px; display: flex; flex-direction: column; gap: 12px; }
+.fhead p { margin: 4px 0 8px; } .fhead b { color: var(--fg); }
+.ffilter { display: flex; gap: 4px; flex-wrap: wrap; } .ffilter button { padding: 4px 10px; font-size: 12px; } .ffilter button.on { background: var(--line); border-color: var(--muted); }
+.flist { display: flex; flex-direction: column; border-top: 1px solid var(--line); }
+.frow { border-bottom: 1px solid var(--line); border-left: 3px solid transparent; scroll-margin-top: 60px; }   /* clear of the sticky header when brought into view */
+.frow.none { padding: 14px 10px; color: var(--muted); }
+.fmain { display: grid; grid-template-columns: minmax(230px, 1.7fr) 100px 118px 140px 172px 92px 108px 140px minmax(150px, 1.3fr); gap: 4px 12px; align-items: start; padding: 8px 8px 8px 7px; cursor: pointer; }
+.fhdr .fmain { cursor: default; color: var(--muted); font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; font-weight: 600; padding-top: 4px; padding-bottom: 4px; align-items: end; }
+.frow:not(.fhdr) .fmain:hover, .frow.open > .fmain { background: var(--panel2); }
+.frow.fs-failing { border-left-color: var(--alert); } .frow.fs-stale, .frow.fs-never { border-left-color: var(--warn); } .frow.open { border-left-color: var(--accent); }
+.fmain .c { min-width: 0; } .fmain .c > b { display: block; font-weight: 600; } .fmain small { display: block; color: var(--muted); font-size: 11.5px; line-height: 1.35; overflow-wrap: anywhere; }
+.fmain .lab { display: none; }
+.fmain .feed { display: flex; gap: 8px; } .fmain .feed b { font-size: 13.5px; } .fmain .feed .dot { flex: none; width: 9px; height: 9px; border-radius: 50%; margin-top: 5px; background: var(--muted); }
+.fs-ok .feed .dot { background: var(--ok); } .fs-failing .feed .dot { background: var(--alert); } .fs-stale .feed .dot, .fs-never .feed .dot { background: var(--warn); } .fs-paused .feed .dot, .fs-off .feed .dot { background: none; border: 1.5px solid var(--muted); }
+.fmain .md a { color: var(--muted); text-decoration: underline; text-decoration-color: var(--line); } .fmain .md .tag { margin-right: 6px; }
+.tag.md-poll { background: #12302c; color: #9fe9e1; } .tag.md-scheduled { background: #12283f; color: #a9d4ff; } .tag.md-derived { background: var(--line); color: var(--muted); }
+.fs-failing .state b { color: #ffb1ac; } .fs-stale .state b, .fs-never .state b { color: #ffd08a; } .fs-paused .state b, .fs-off .state b { color: var(--muted); }
+.tag.run { background: var(--accent); color: #06201d; margin: 3px 0 0; } .tag.q { background: var(--line); color: var(--fg); margin: 3px 0 0; }
+.fmain .bars { display: flex; gap: 2px; align-items: flex-end; height: 18px; margin-top: 2px; } .fmain .bars i { flex: 0 0 auto; width: 4px; height: 16px; border-radius: 1px; background: var(--muted); }
+.fmain .bars .none { color: var(--muted); font-size: 11.5px; align-self: center; }
+.o-ok { --o: var(--ok); } .o-unchanged { --o: #3b7d62; } .o-skipped { --o: #4b5a6c; } .o-failed { --o: var(--alert); } .o-interrupted { --o: var(--warn); } .o-running { --o: var(--accent); }
+.fmain .bars i[class^="o-"], .ob[class*="o-"] { background: var(--o); } .fmain .bars i.o-unchanged, .fmain .bars i.o-skipped { height: 10px; } .fmain .bars i.o-failed, .fmain .bars i.o-interrupted { height: 18px; }
+.ob { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin: 0 5px 0 2px; vertical-align: 0; }
+.fmain .ferr { font-size: 12px; line-height: 1.35; } .fmain .ferr span:not(.lab) { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; } .fmain .ferr .now { color: #ffb1ac; } .fmain .ferr .old { color: var(--muted); }
+.fdetail { display: grid; grid-template-columns: minmax(300px, 440px) minmax(0, 1fr); gap: 18px; padding: 6px 10px 16px 24px; background: var(--panel); }
+.fabout dl { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 5px 10px; margin: 6px 0 10px; font-size: 12.5px; } .fabout dt { color: var(--muted); font-size: 11.5px; } .fabout dd { margin: 0; overflow-wrap: anywhere; }
+.fabout dd a { color: var(--accent); } .fabout ul { margin: 0; padding-left: 16px; } .fabout li { margin: 2px 0; }
+.fctl { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; } .fctl .fine { margin: 0; flex: 1 1 100%; } .fctl button:disabled { opacity: .5; cursor: default; }
+.ctlmsg:empty { display: none; } .ctlmsg.err { color: #ff8a84; }
+.fruns { min-width: 0; } .fruns h3 { font-size: 11px; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); margin: 8px 0 6px; font-weight: 600; }
+table.runs { font-size: 12px; } table.runs td { padding: 4px 8px 4px 0; } table.runs th { padding-right: 8px; } table.runs td.num, table.runs td.r { white-space: nowrap; }
+table.runs td small { display: block; color: var(--muted); font-size: 10.5px; } table.runs td.cap { color: var(--muted); font-size: 11px; overflow-wrap: anywhere; max-width: 200px; }
+table.runs td.note { color: var(--muted); overflow-wrap: anywhere; } table.runs td.note .err { color: #ff8a84; } table.runs tr.o-failed td:first-child, table.runs tr.o-interrupted td:first-child { box-shadow: inset 3px 0 0 var(--o); padding-left: 6px; }
+.fruns button.link { margin-top: 8px; color: var(--accent); }
+#feedKey .ob { margin-left: 8px; }
+@media (max-width: 1200px) {
+  .fhdr { display: none; }
+  .fmain { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-areas: "feed feed feed state" "last next new held" "strip strip fresh fresh" "ferr ferr ferr ferr"; gap: 7px 14px; padding: 10px 10px 12px 9px; }
+  .fmain .ferr.none { display: none; }   /* no error recorded: one line fewer on a card */
+  .fmain .feed { grid-area: feed; } .fmain .state { grid-area: state; } .fmain .last { grid-area: last; } .fmain .next { grid-area: next; } .fmain .strip { grid-area: strip; }
+  .fmain .new { grid-area: new; } .fmain .held { grid-area: held; } .fmain .fresh { grid-area: fresh; } .fmain .ferr { grid-area: ferr; }
+  .fmain .lab { display: block; color: var(--muted); font-size: 10px; letter-spacing: .06em; text-transform: uppercase; font-weight: 600; margin-bottom: 1px; }
+  .fmain .bars { flex-wrap: nowrap; overflow: hidden; }
+  .fdetail { grid-template-columns: minmax(0, 1fr); padding: 6px 10px 16px 12px; }
+  table.runs .w { display: none; }
+  .ffilter button { min-height: 40px; padding: 6px 12px; } .fctl button { min-height: 44px; padding: 8px 16px; }
+  .fmain .md a, .fabout dd a { display: inline-block; padding: 8px 0; }
+}

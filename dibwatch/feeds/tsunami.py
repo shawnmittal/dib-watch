@@ -80,6 +80,8 @@ NAME = "tsunami"
 LABEL = "Tsunami messages"
 NOTE = "Warnings, advisories and watches from the two US tsunami warning centers, tied to counties by forecast zone; read every 2 minutes."
 ORDER = 210
+ABOUT = {"title": "Tsunami messages", "publisher": "National and Pacific Tsunami Warning Centers (NOAA)", "pages": [("tsunami.gov", "https://www.tsunami.gov/")], "terms": "Weather Service information is in the public domain unless noted otherwise; it may not be presented as official material once changed.",
+         "ties": ["counties"], "alerts": ["red", "orange", "yellow"], "held": ("SELECT count(*) FROM tsunami_messages", "messages held"), "newest": "SELECT max(sent) FROM tsunami_messages"}
 POLL_SECONDS = 120
 ALERT_KIND = "tsunami"
 ALERT_MIN_LEVEL = "yellow"

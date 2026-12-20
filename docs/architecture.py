@@ -30,7 +30,7 @@ box(C1, 204, W1, 68, "Live feeds", ["Weather Service: warnings, 5 min", "USGS, N
 box(C1, 296, W1, 68, "GDELT Project", ["news headlines, every 15 minutes"], stroke=NEWS)
 box(C1, 512, W1, 68, "Data Commons MCP server", ["any other statistic about a place"])
 # column 2: modules
-box(C2, 86, W2, 60, "Seed job", ["totals, suppliers, scores, second tier"], mono="seed.py")
+box(C2, 86, W2, 60, "Seed job, then scheduled refresh", ["one record for every run"], mono="runs.py")
 box(C2, 204, W2, 68, "Feed pollers", ["one module per feed:", "event to counties to an alert"], mono="feeds/", stroke=ALERT)
 box(C2, 296, W2, 68, "News poller", ["two rules pick out headlines"], mono="news.py", stroke=NEWS)
 box(C2, 404, W2, 68, "Language model", ["any OpenAI-compatible endpoint"], stroke=WARN, fill=PANEL2, tcol="#ffd08a")
@@ -58,7 +58,7 @@ arrow([(C1 + W1, 238), (C2 - 4, 238)], ALERT)
 arrow([(C1 + W1, 330), (C2 - 4, 330)], NEWS)
 arrow([(C1 + W1, 546), (C2 - 4, 546)], MUTED, both=True)
 # modules -> database
-arrow([(C2 + W2, 116), (C3 - 4, 116)], ACC, "writes once", (C2 + W2 + C3) / 2, 108)
+arrow([(C2 + W2, 116), (C3 - 4, 116)], ACC, "refreshes", (C2 + W2 + C3) / 2, 108)
 arrow([(C2 + W2, 238), (C3 - 4, 238)], ALERT, "live alerts", (C2 + W2 + C3) / 2, 230)
 arrow([(C2 + W2, 330), (C3 - 4, 330)], NEWS, "signals", (C2 + W2 + C3) / 2, 322)
 # model links

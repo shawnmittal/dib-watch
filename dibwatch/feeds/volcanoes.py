@@ -67,6 +67,9 @@ NAME = "volcanoes"
 LABEL = "Volcano notices"
 NOTE = "USGS alert levels for US volcanoes and the Washington centre's volcanic ash advisories, tied to counties; read every 15 minutes."
 ORDER = 220
+ABOUT = {"title": "Volcano notices", "publisher": "USGS Volcano Hazards Program; Washington Volcanic Ash Advisory Center (NOAA)", "pages": [("USGS volcano updates", "https://www.usgs.gov/programs/VHP/volcano-updates"), ("Washington VAAC", "https://www.ospo.noaa.gov/products/atmosphere/vaac/")],
+         "terms": "USGS data is in the US public domain and asks for credit. Weather Service information is in the public domain unless noted otherwise; it may not be presented as official material once changed.", "ties": ["counties"], "alerts": ["red", "orange"],
+         "held": ("SELECT count(*) FROM volcano_notices WHERE is_current", "notices in force"), "newest": "SELECT max(sent) FROM volcano_notices"}
 POLL_SECONDS = 900
 ALERT_KIND = "volcano"
 ALERT_MIN_LEVEL = "orange"

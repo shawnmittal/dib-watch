@@ -1,11 +1,47 @@
 """One DuckDB file holds the seeded tables and the runtime tables. The app is the only writer while it runs."""
-import os, re, threading, time
+import contextlib, os, re, threading, time
 import duckdb
 from .config import DB_PATH, DATA
 
 LOCK = threading.Lock()
 _con = None
 LOCKED = False
+
+# ---------- background work, and how long a write holds the lock ----------
+# A scheduled refresh inside the server (dibwatch/runs.py) can grow the Python heap by hundreds of megabytes (a bulk
+# file parsed, a gazetteer read). The memory watch on a model-written query below reads the whole process, so while
+# such work runs it watches the engine's own memory instead (duckdb_memory()): background work must never stop an
+# analyst's query. And every write records how long it held LOCK, so a run can say its longest hold (pollers wait that long).
+_bg = {"n": 0}; _bg_lock = threading.Lock(); _hold = threading.local()
+
+@contextlib.contextmanager
+def background():
+    """Mark heavy background work (a scheduled refresh) for as long as the block runs."""
+    with _bg_lock: _bg["n"] += 1
+    try: yield
+    finally:
+        with _bg_lock: _bg["n"] -= 1
+
+def busy(): return _bg["n"] > 0
+
+@contextlib.contextmanager
+def _locked():
+    with LOCK:
+        t = time.monotonic()
+        try: yield
+        finally:
+            d = time.monotonic() - t
+            if d > getattr(_hold, "max", 0.0): _hold.max = d
+
+def hold_reset(): _hold.max = 0.0
+def hold_max():
+    """The longest time a write on this thread held LOCK since hold_reset(), in seconds."""
+    return getattr(_hold, "max", 0.0)
+
+def engine_mb(cur=None):
+    """Memory the engine itself accounts for, in MB (duckdb_memory()); 0 when it cannot be read."""
+    try: return int((cur or connect().cursor()).execute("SELECT sum(memory_usage_bytes) FROM duckdb_memory()").fetchone()[0] or 0) // (1 << 20)
+    except Exception: return 0
 
 def tables(view):
     """Table names for one view. The All DIB view has its own set so that no query can add it to the sectors it already contains."""
@@ -139,11 +175,12 @@ def select(sql, max_rows=100, timeout=6):
     text = re.sub(r";\s*(--[^\n]*\s*)*$", "", stmts[0].query.strip())   # the closing semicolon, and any comment after it
     if not re.match(r"(?is)\s*(describe|show|summarize)\b", text):
         text = f"SELECT * FROM (\n{text}\n) LIMIT {max_rows + 1}"   # on its own lines, so a trailing comment in the query cannot swallow the limit
-    why = []; done = threading.Event(); start = rss_mb()
+    why = []; done = threading.Event(); start, eng = rss_mb(), engine_mb()
     def stop(reason): why.append(reason); cur.interrupt()
-    def watch():
+    def watch():   # the process's growth; or, while background work also grows the process (background()), the engine's own
+        probe = connect().cursor()
         while not done.wait(0.05):
-            if rss_mb() - start > GROWTH_MB: stop("memory"); return
+            if (engine_mb(probe) - eng if busy() else rss_mb() - start) > GROWTH_MB: stop("memory"); return
     timer = threading.Timer(timeout, stop, ["time"]); timer.start(); threading.Thread(target=watch, daemon=True).start()
     try:
         cur.execute("BEGIN TRANSACTION READ ONLY")
@@ -227,13 +264,13 @@ def q(sql, params=None):
     return [dict(zip(cols, r)) for r in cur.fetchall()]
 
 def w(sql, params=None, many=False):
-    with LOCK:
+    with _locked():
         cur = connect().cursor()
         (cur.executemany if many else cur.execute)(sql, params or [])
 
 def tx(ops):
     """Several writes as one transaction, so a reader never sees the state in between. ops is a list of (sql, params) or (sql, rows, True)."""
-    with LOCK:
+    with _locked():
         cur = connect().cursor(); cur.execute("BEGIN")
         try:
             for sql, params, *many in ops: (cur.executemany if many and many[0] else cur.execute)(sql, params)
@@ -241,10 +278,42 @@ def tx(ops):
         except Exception:
             cur.execute("ROLLBACK"); raise
 
+BULK_CHUNK = 500   # rows per statement when the engine is locked, so a poller's write waits no longer than one such statement
+
+def lit(v):
+    """One value as SQL literal text, for bulk() in the locked engine. Strings are quoted the standard way (a quote
+    doubled; DuckDB reads no backslash escapes in a plain string), so no value can end its literal early."""
+    import datetime, math
+    if v is None: return "NULL"
+    if isinstance(v, bool): return "TRUE" if v else "FALSE"
+    if isinstance(v, int): return str(v)
+    if isinstance(v, float): return repr(v) if math.isfinite(v) else "NULL"
+    if isinstance(v, datetime.datetime): return f"TIMESTAMP '{v.isoformat(sep=' ')}'"
+    if isinstance(v, datetime.date): return f"DATE '{v.isoformat()}'"
+    return "'" + str(v).replace("\x00", "").replace("'", "''") + "'"
+
+def staged(table, rows):
+    """Load rows into a staging table beside a live one, chunk by chunk with the write lock let go between chunks, and
+    return the operations for tx() that move them in: INSERT INTO <table> SELECT from the staging table, then drop it.
+    Put them in one tx() after the DELETE of the rows they replace, and a reader sees the old rows or the new, never a
+    part; the live table is never dropped or renamed, so the views over it stand. The staging table is made afresh
+    each time from the live table's columns."""
+    s = f"stage_{table}"
+    w(f"DROP TABLE IF EXISTS {s}"); w(f"CREATE TABLE {s} AS SELECT * FROM {table} LIMIT 0")
+    bulk(s, [tuple(r) for r in rows])
+    return [(f"INSERT INTO {table} SELECT * FROM {s}", []), (f"DROP TABLE {s}", [])]
+
 def bulk(table, rows):
-    """Fast insert of many rows through a temporary CSV file. After lockdown() the engine cannot read files, so rows go in directly."""
+    """Fast insert of many rows through a temporary CSV file. After lockdown() the engine cannot read files, so rows go
+    in as statements of BULK_CHUNK rows each, and the write lock is let go between two statements: a scheduled refresh
+    inside the server (dibwatch/runs.py) loads thousands of rows, and a poller or an acknowledgement waiting to write
+    must not wait for all of them. So in the locked engine use it only for a loading table (staged()), or where a
+    reader may see the rows arrive in parts."""
     if not rows: return
-    if LOCKED: return w(f"INSERT INTO {table} VALUES ({','.join('?' * len(rows[0]))})", [tuple(r) for r in rows], many=True)
+    if LOCKED:   # as literals: binding 20,000 rows of 24 values took a minute, the same as literal text takes seconds
+        for i in range(0, len(rows), BULK_CHUNK):
+            w(f"INSERT INTO {table} VALUES " + ",".join("(" + ",".join(map(lit, r)) + ")" for r in rows[i:i + BULK_CHUNK]))
+        return
     import csv, os, tempfile
     fd, path = tempfile.mkstemp(suffix=".csv", dir=str(DATA))
     with os.fdopen(fd, "w", newline="") as f:

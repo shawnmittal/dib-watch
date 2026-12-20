@@ -1,5 +1,6 @@
-# Refreshes the seeded data on an existing volume. Not part of the kustomization: run it by hand with the app stopped,
-# because one process at a time may open the database.
+# Rebuilds the seeded data on an existing volume, or loads the second tier for the first time. The running server
+# refreshes every feed on its own schedule (its feed page shows when), so this is not needed to keep data current.
+# Not part of the kustomization: run it by hand with the app stopped, because one process at a time may open the database.
 #
 #   kubectl -n dib-watch scale statefulset dib-watch --replicas=0
 #   kubectl -n dib-watch apply -f deploy/k8s/reseed-job.yaml

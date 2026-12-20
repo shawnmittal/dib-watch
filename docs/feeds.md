@@ -21,11 +21,25 @@ POLL_SECONDS = 900        # with poll()
 ALERT_KIND = "volcano"    # with evaluate()
 def evaluate(watch): ...  # optional: the alerts in force, as records for alerts.store(); watch is {county fips: dollars}
 def counts(): ...         # optional: a small dict shown beside the feed's status
+ABOUT = {...}             # what the feed is, for the feed page and the schedule: title, publisher, pages, terms, ties,
+                          # alerts, and for a feed that is not polled its interval (every) or the feeds it follows (after)
+def refresh(): ...        # optional: what the scheduler runs in place of seed(); raise feeds.Unchanged when the source has not changed
 ```
 
 Run a seed step with `.venv/bin/python -m dibwatch.seed <name>` (the app stopped: one process owns the database file).
 The server calls `poll()` every `POLL_SECONDS`, then `alerts.evaluate_feed(feed)`, which stores what `evaluate()`
 returns and ends the alerts of `ALERT_KIND` it no longer returns.
+
+## The run record and the schedule
+
+Every pass of `poll()` and every run of `seed()` or `refresh()` is one row in `feed_runs`, written by
+`dibwatch/runs.py`; a feed does nothing for that. What a feed adds is `ABOUT` (the keys are listed at the top of
+`runs.py`): give `every` and `why` for a feed that is not polled, `held` and `newest` so the page can say what it
+holds and how old its newest record is, and `keys` (SQL giving a key and a hash per row) so a refresh that changed
+nothing is recorded as unchanged. A step that runs inside the server must write the way readers can live with:
+replace a table's rows in one `db.tx()` after loading them into a table nobody reads (`db.staged()`), and never
+bind tens of thousands of values one at a time while holding the write lock (`db.bulk()` and `db.lit()` write
+literal text in chunks). A run's `detail.longest_write_s` says how long its longest write held the lock.
 
 ## An alert record
 

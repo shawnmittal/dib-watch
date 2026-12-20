@@ -316,3 +316,11 @@ def replay(ev):
     for k in [k for k in list(_asked) if k[1]]: _asked.pop(k, None)   # forget earlier replay answers, keep the live ones (the poller thread adds to this dict)
     sort_pending(True); now = when(ev["valid"])
     return supplier_signals(now, True) + county_signals(now, True)
+
+# What this source is, for the feed page and the run record (dibwatch/runs.py). It is polled by the server like a
+# feed module, but it was written before dibwatch/feeds/ existed and stays here.
+import types
+FEED = types.SimpleNamespace(NAME="news", ORDER=205, poll=cycle, POLL_SECONDS=C.NEWS_POLL_SECONDS, __doc__="News signals from the GDELT Project's files.",
+    ABOUT={"title": "News signals", "publisher": "The GDELT Project", "pages": [("The GDELT Project", "https://www.gdeltproject.org/")], "terms": "Free to use with a citation and a link to the GDELT Project.",
+           "ties": ["counties", "suppliers"], "alerts": ["signal"], "held": ("SELECT (SELECT count(*) FROM news_articles) + (SELECT count(*) FROM news_hits)", "headlines held"),
+           "newest": "SELECT max(seen) FROM news_articles", "counts": {"new": "alerts_new"}})

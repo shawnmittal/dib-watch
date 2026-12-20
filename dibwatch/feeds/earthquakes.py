@@ -68,6 +68,8 @@ NAME = "earthquakes"
 LABEL = "Earthquakes"
 NOTE = "USGS earthquakes of magnitude 4.5 or more in or near the United States, with the PAGER impact level and the ShakeMap area of strong shaking, tied to counties; read every 5 minutes."
 ORDER = 230
+ABOUT = {"title": "Earthquakes", "publisher": "USGS Earthquake Hazards Program", "pages": [("Latest earthquakes", "https://earthquake.usgs.gov/earthquakes/map/")], "terms": "USGS data is in the US public domain and asks for credit.",
+         "ties": ["counties", "sites"], "alerts": ["red", "orange", "yellow"], "held": ("SELECT count(*) FROM earthquake_events WHERE is_current", "current earthquakes near the United States"), "newest": "SELECT max(origin_time) FROM earthquake_events"}
 POLL_SECONDS = 300
 ALERT_KIND = "earthquake"
 ALERT_MIN_LEVEL = "yellow"
