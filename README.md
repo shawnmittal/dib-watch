@@ -111,7 +111,10 @@ database.
   SQL query for counts, totals and filters; the query is shown under the answer. The answer streams in with the lookups
   it made, its sources, and county names that open the county panel. Follow-up questions keep the last three answers.
   One question runs at most 8 lookups a turn and puts at most 100,000 characters of results in front of the model, which fits a
-  64,000-token window; past either limit the model is told to answer with what it has.
+  64,000-token window; past either limit the model is told to answer with what it has. An answer never ends blank:
+  the last turn is sent without tools, a turn with no text gets one second try from the results gathered, and
+  failing that the page says plainly that the model gave no text and lists the lookups. A figure the model offers
+  with no lookup behind it is sent back once and then not shown, and a county link is checked against its name.
 - **Tablets:** the two side columns fold away (the "Map only" button, or the M, [ and ] keys). Under 1200 pixels wide
   the map takes the whole width and the columns open over it as drawers; the map takes pinch zoom and taps, and
   anything pressed with a finger is about 40 pixels each way. An alert's brief opens in a panel with a Copy button.
@@ -402,7 +405,7 @@ walks the whole life with a moved clock.
 - `dibwatch/news.py`: news signals from GDELT; `dibwatch/news_names.json`: everyday names for suppliers
 - `dibwatch/ask.py`: question bar: the ten tools, the system prompt and the model loop
 - `tools/guard_test.py`: guard test for model-written queries; `tools/news_test.py`: offline checks of the news matching rules
-- `tools/ask_test.py`: question-bar limits against a stand-in model server (too many lookups, too much data, a refused request), and that the database clock is UTC
+- `tools/ask_test.py`: question-bar limits against a stand-in model server (too many lookups, too much data, a refused request, a figure from memory), and that the database clock is UTC; `tools/ask_questions.py`: 22 kept questions put to the real model, each checked against facts in the seeded data (`tools/ask_questions.json`)
 - `tools/auth_test.py`: sign-in and permission test against a running test instance
 - `tools/test_http.py`: what the shared HTTP client will open, on a first request and on a redirect; `tools/test_env.py`: the settings file is read before anything else; `tools/test_pools.py`: a feed or a model that hangs cannot hold up the rest
 - `tools/test_changes.py`, `tools/test_nws.py`, `tools/test_volcanoes.py`, `tools/test_subawards.py`: offline tests of
@@ -432,7 +435,8 @@ estimates, and a news signal is an unverified headline, not a confirmed event.
 
 - No threshold-rule editor yet.
 - The question bar has been tested with one model, Qwen 3.8 27B, in place of the design's Gemini. A model-written query can be wrong while
-  looking right (a bad join or filter), so the query text is shown under each answer for checking.
+  looking right (a bad join or filter), so the query text is shown under each answer for checking. One such mistake is
+  caught by rule: formatted money sorted as text.
 - Supplier and contract tables cover the top 25 counties per sector plus any county opened since, so supplier totals
   from a query are partial. County spend totals are complete.
 - The second tier is what primes report, at $1M or more a record. Most records since December 2024 give no place of

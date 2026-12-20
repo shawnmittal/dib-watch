@@ -247,7 +247,14 @@ counties(fips, name, state, lon, lat): all 3,220 counties.
 sector is one of: aero, ships, vehicles, munitions, semis. The tables with a sector column hold only those five.
 Helpers: usd(x) formats dollars as '$1.23B'; pct(x) formats a 0-to-1 fraction as '12.3%'. Return money through usd() and fractions through pct(), and ORDER BY the raw column.""".replace("$25M", f"${C.SPEND_FLOOR/1e6:.0f}M")
 
+# usd(amount) AS amount gives the formatted text the column's own name, and ORDER BY amount then sorts the text:
+# "$90.3M" comes before "$9.5M" and before "$63.18B". Seen with the real model on 2026-12-20: asked for the largest
+# Texas counties, it listed a county of $90M first and left Tarrant County out. Such a query is sent back.
+SHADOW = re.compile(r"\b(usd|pct)\s*\(\s*(?:\w+\s*\.\s*)?(\w+)\s*\)\s+AS\s+\"?\2\b", re.I)
 def query_database(sql, purpose=None):
+    m = SHADOW.search(str(sql))
+    if m: raise ValueError(f"{m.group(1)}({m.group(2)}) AS {m.group(2)} gives the formatted text the column's own name, so ORDER BY {m.group(2)} would sort text, not numbers. "
+                           f"Name it {m.group(2)}_text (or anything else) and ORDER BY the raw column {m.group(2)}.")
     cols, rows, more = db.select(sql)
     def tidy(v):
         if isinstance(v, float): return round(v) if abs(v) >= 1000 else round(v, 4)
@@ -332,7 +339,7 @@ PLACES_P = {"type": "array", "items": {"type": "string"}, "description": "Places
 TOOLS = [
     (find_county, "Look up US counties by name to get the 5-digit FIPS code, their Defense spend per sector and their whole Defense contract spend.",
      dict(P(name={"type": "string", "description": "County name, e.g. Tarrant"}, state={"type": "string", "description": "Optional 2-letter state code"}), required=["name"]), "Looking up county"),
-    (rank_counties, "Rank counties within one sector, or across all Defense contracts with sector 'all', by risk index, spend, hazard or workforce score. Each row has spend, share of the sector, the risk index and its parts, the largest supplier and any active weather warning.",
+    (rank_counties, "Rank counties within one sector, or across all Defense contracts with sector 'all', by risk index, spend, hazard or workforce score, in the whole country or in one state. Use this, not a query, for 'the largest counties' of a sector or a state. Each row has spend, share of the sector, the risk index and its parts, the largest supplier and any active weather warning.",
      dict(P(sector=SECTOR_P, order_by={"type": "string", "enum": ["risk", "spend", "hazard", "workforce"]}, state={"type": "string", "description": "Optional 2-letter state code"},
             only_under_warning={"type": "boolean", "description": "Keep only counties with an active weather warning"}, limit={"type": "integer", "description": "1 to 25, default 10"}), required=["sector"]), "Ranking counties"),
     (county_profile, "Everything held on one county: its whole Defense contract spend, spend and risk index per sector, top suppliers and contracts, workforce figures with dates, disaster history and active warnings.",
@@ -501,7 +508,7 @@ SECOND_TRY = ("No lookup can be run now: do not write a tool call. Answer the qu
               "If they do not hold the answer, say in one or two sentences what they do show and what is missing.")
 NO_LOOKUP = ("That answer gives figures, but no lookup was run for this question. A figure may come only from a lookup, or from the list of what the system holds at the top of these instructions. "
              "If every figure in it is from that list, give the same answer again. Otherwise run the lookups that hold those figures now and answer from their results, or answer again without any figure you cannot look up.")
-FIGURES_IN = re.compile(r"\$\s?\d[\d,.]*\s?(?:[BMKT]\b|billion|million|thousand)?|\d[\d,.]*\s?%", re.I)   # each figure of this system in an answer, whole: dollars and percentages
+FIGURES_IN = re.compile(r"\$\s?\d[\d,.]*\s?(?:[BMKT]\b|billion|million|thousand)?|\d[\d,.]*\s?%|\b\d{1,3}(?:,\d{3})+\b", re.I)   # each figure in an answer, whole: dollars, percentages, and counts written with commas (a population)
 UNBACKED = ("No lookup was run for this question, so the figures the model offered are not shown: they would be from its memory, not from this system's data. "
             "Ask again and name the county, the supplier or the sector, so that the figures are looked up.")
 

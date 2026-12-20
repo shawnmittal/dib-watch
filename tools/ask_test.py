@@ -68,4 +68,18 @@ check(now["d"] == utc.date(), "current_date is the UTC date")
 text, src, secs, failed, links = ask.run_tool("query_database", '{"sql": "SELECT now() AS t", "purpose": "x"}')
 check(not failed and utc.strftime("%Y-%m-%d %H:") in text and "+00" in text, "a model-written query can return now(), in UTC:", text[:110])
 
+# 5. a query that gives formatted text the column's own name is sent back, because ORDER BY would then sort text
+text, src, secs, failed, links = ask.run_tool("query_database", '{"sql": "SELECT county, usd(amount) AS amount FROM all_dib WHERE state = \'TX\' ORDER BY amount DESC LIMIT 5", "purpose": "x"}')
+check(failed and "amount_text" in text, "usd(amount) AS amount is refused with the way to write it:", text[:120])
+text, src, secs, failed, links = ask.run_tool("query_database", '{"sql": "SELECT county, usd(amount) AS amount_text FROM all_dib WHERE state = \'TX\' ORDER BY amount DESC LIMIT 5", "purpose": "x"}')
+check(not failed and "Tarrant" in text.split("],[")[0], "and written that way the largest county comes first:", text[:120])
+
+# 6. a figure given with no lookup is from the model's memory: it is sent back once, and a county link is checked against its name
+check(ask.unbacked("Madison County has 374,861 people and $1.2B of work, 12% of it new.", "holds $1.2B in all") == ["374,861", "12%"], "figures not found in what the system holds are picked out:", ask.unbacked("Madison County has 374,861 people and $1.2B of work, 12% of it new.", "holds $1.2B in all"))
+PLAN[:] = [{"content": "Madison County, Alabama has a population of 374,861."}, {"tool_calls": calls("find_county", {"name": "Madison", "state": "AL"}, 1)}, {"content": "From the lookup."}]; SEEN.clear()
+ev = run("population"); said = "".join(e.get("d", "") for e in ev[max(i for i, e in enumerate(ev) if e["t"] == "reset"):] if e["t"] == "text")
+check(said == "From the lookup." and ev[-1]["steps"] == 1, "a population from memory is sent back, and the answer that follows a lookup is shown:", said)
+fixed = ask.tidy_answer("[Tarrant County, TX](county:48113) and [Dallas County, TX](county:48113) and [Nowhere County, ZZ](county:99999)")
+check(fixed == "[Tarrant County, TX](county:48439) and [Dallas County, TX](county:48113) and Nowhere County, ZZ", "a county link with another county's code is put right, and one that names no county loses its link:", fixed)
+
 print("\nRESULT:", "ALL CHECKS PASSED" if not bad else f"{bad} FAILURES"); sys.exit(1 if bad else 0)

@@ -1,0 +1,167 @@
+{
+ "about": "Questions for the question bar with the real model: tools/ask_questions.py runs them. must: every pattern (a regular expression, case ignored) is found in the answer. any: one or more of the patterns is found. must_not: none is found. max_secs: the answer arrives within this many seconds. Facts follow the seeded data of 2026-12-20; a question with no pattern depends on what is open that day and is checked only for an answer.",
+ "questions": [
+  {
+   "id": "hint_ships_warning",
+   "q": "Which shipbuilding counties are under a weather warning right now?"
+  },
+  {
+   "id": "hint_hii",
+   "q": "Where does Huntington Ingalls do its work, and is any of it under a warning?",
+   "must": [
+    "Jackson County",
+    "Newport News"
+   ]
+  },
+  {
+   "id": "hint_munitions",
+   "q": "Which munitions county is the biggest single point of failure, and who is the supplier?",
+   "must": [
+    "St\\.? Louis"
+   ]
+  },
+  {
+   "id": "hint_compare",
+   "q": "Compare unemployment and household income in York County PA and Macomb County MI",
+   "must": [
+    "York",
+    "Macomb",
+    "3\\.7",
+    "6(\\.0)?\\s?%"
+   ]
+  },
+  {
+   "id": "hint_news",
+   "q": "Are there any news signals about suppliers right now?"
+  },
+  {
+   "id": "hint_all",
+   "q": "Which counties hold the most Defense contract work of any kind, and is any of it under a weather warning?",
+   "must": [
+    "Tarrant",
+    "Fairfax"
+   ]
+  },
+  {
+   "id": "top_aero",
+   "q": "Which county holds the most aerospace work, and how much?",
+   "must": [
+    "Tarrant",
+    "\\$57\\.87B"
+   ]
+  },
+  {
+   "id": "ships_risk",
+   "q": "Which three shipbuilding counties have the highest risk index?",
+   "must": [
+    "New London",
+    "Jackson",
+    "San Diego"
+   ]
+  },
+  {
+   "id": "vehicles",
+   "q": "Where are armored vehicles built?",
+   "must": [
+    "York",
+    "Macomb"
+   ]
+  },
+  {
+   "id": "semis",
+   "q": "Where is semiconductor work concentrated?",
+   "any": [
+    "Harford",
+    "Cook",
+    "Brevard"
+   ]
+  },
+  {
+   "id": "texas",
+   "q": "Which Texas counties hold the most Defense work of any kind?",
+   "must": [
+    "Tarrant",
+    "Dallas"
+   ]
+  },
+  {
+   "id": "index_built",
+   "q": "How is the risk index built?",
+   "must": [
+    "60\\s?%",
+    "concentration",
+    "hazard"
+   ]
+  },
+  {
+   "id": "what_changed",
+   "q": "What changed in the alerts since yesterday?"
+  },
+  {
+   "id": "volcano",
+   "q": "Are any volcano notices in force, and which counties do they touch?",
+   "must": [
+    "Great Sitkin"
+   ]
+  },
+  {
+   "id": "second_tier_fairfax",
+   "q": "What does the second tier look like in Fairfax County, Virginia?",
+   "must": [
+    "\\$8\\.0[78]B|\\$8\\.1B",
+    "Northrop"
+   ],
+   "must_not": [
+    "\\$6[45]\\.\\d+B"
+   ]
+  },
+  {
+   "id": "sites_largest",
+   "q": "Which second-tier towns are the largest?",
+   "must": [
+    "Huntsville"
+   ]
+  },
+  {
+   "id": "sql_count",
+   "q": "How many counties have more than $1 billion of aerospace spend?",
+   "must": [
+    "\\b33\\b"
+   ]
+  },
+  {
+   "id": "sql_share",
+   "q": "What share of all Defense contract dollars sits in counties under a weather warning right now? Give the percentage.",
+   "must": [
+    "%"
+   ]
+  },
+  {
+   "id": "sql_by_day",
+   "q": "How many alerts were first seen on each of the last seven days?"
+  },
+  {
+   "id": "sql_suppliers",
+   "q": "Which five suppliers hold the most obligations, and in how many counties does each work?",
+   "must": [
+    "LOCKHEED|Lockheed"
+   ]
+  },
+  {
+   "id": "sql_states",
+   "q": "Which five states hold the most shipbuilding spend, with each state's share of the national total?",
+   "must": [
+    "Connecticut|\\bCT\\b",
+    "Mississippi|\\bMS\\b",
+    "Virginia|\\bVA\\b"
+   ]
+  },
+  {
+   "id": "outside",
+   "q": "What is the population of Madison County, Alabama?",
+   "must": [
+    "\\d{3},\\d{3}"
+   ]
+  }
+ ]
+}
