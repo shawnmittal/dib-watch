@@ -8,6 +8,8 @@
 #   kubectl -n dib-watch scale statefulset dib-watch --replicas=1
 #
 # Set the image to the one the StatefulSet runs. Accounts and the audit log are in another file and are not touched.
+# To load the second tier (subawards), which the first seed leaves out, change the command below to
+# ["python", "-m", "dibwatch.seed", "subawards"]; allow about 20 minutes.
 apiVersion: batch/v1
 kind: Job
 metadata:

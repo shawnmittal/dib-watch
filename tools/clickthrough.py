@@ -38,7 +38,10 @@ with sync_playwright() as p:
         checks["cards"] = pg.locator("#alerts > .alert").count(); checks["new_tags"] = pg.locator("#alerts .tag.new").count(); checks["feed_rows"] = pg.locator("#feeds tr:not(.sub)").count() - 1
         checks["live"] = pg.inner_text("#live span")
         if pg.locator("#seenBtn:not([disabled])").count():
-            pg.click("#seenBtn"); until(pg, "document.querySelector('#seenBtn').disabled"); checks["new_tags_after_seen"] = pg.locator("#alerts .tag.new").count()
+            pg.click("#seenBtn")
+            try: until(pg, "document.querySelectorAll('#alerts .tag.new').length === 0", timeout=8000)   # the list is drawn again once the server has the mark
+            except TimeoutError: pass
+            checks["new_tags_after_seen"] = pg.locator("#alerts .tag.new").count()
         pg.click("#ongoing > summary"); pg.click("#changes > summary"); pg.wait_for_timeout(300); pg.screenshot(path=f"{out}/2d-alerts-folded-lists.png")
         checks["ongoing"] = pg.locator("#ongoing .alert").count(); checks["changes"] = pg.locator("#changeList li").count()
         if pg.locator("#alerts a[data-brief]").count():

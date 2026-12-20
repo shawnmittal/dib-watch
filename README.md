@@ -14,9 +14,10 @@ and also runs on a single machine.
 
 ## Screenshots
 
-![The All DIB view: a county map of the United States shaded by risk index, a ranking of counties on the left, and unverified news signals and live weather warnings with dollar figures on the right](docs/screenshots/overview.jpg)
+![The All DIB view: a county map of the United States shaded by risk index with warned counties outlined in orange and small squares for second-tier sites, a ranking of counties on the left, and on the right a list of alerts marked new, each with its level, dollar figure and the sites in its counties](docs/screenshots/overview.jpg)
 
-The All DIB view: every Defense prime contract by county, with today's weather warnings and news signals counted over it.
+The All DIB view: every Defense prime contract by county, with what is new or changed among today's warnings and news
+signals listed on the right and the second-tier sites they touch marked on the map.
 
 | | |
 | --- | --- |
@@ -76,7 +77,13 @@ database.
   beside it. See "Views and scopes" below.
 - **Map and ranking:** counties shaded by a 0 to 100 risk index for the chosen view. Weights are adjustable on the page.
 - **County panel:** spend, share of the sector, how the index is built, suppliers, largest contracts (linked to
-  USAspending.gov), workforce trends from Data Commons with source and date, and federal disaster declarations.
+  USAspending.gov), the second tier, workforce trends from Data Commons with source and date, and federal disaster
+  declarations.
+- **Second tier and sites:** what prime contractors report paying to subcontractors (USAspending subawards of $1M or
+  more), by county and by town, each town placed on the map with the Census gazetteer. An alert lists the towns
+  inside the warning's own area first, then those near it, so a flood polygon over one river reach names the sites
+  on that reach and not the whole county. Subaward dollars are part of prime obligations and are never added to
+  them. This feed is loaded by name (`python -m dibwatch.seed subawards`, about 17 minutes), not by the plain seed.
 - **Live warnings:** polls the Weather Service every 5 minutes, keeps warnings over counties with at least $25M of
   spend, and pushes new ones to open browsers. In a sector view that means $25M across the five sectors; in the
   All DIB view it means $25M of Defense contracts of any kind. A warning is one alert per event, however many
@@ -199,7 +206,9 @@ What the manifests set up:
   the alert stream and sign-in throttle in memory, so it does not scale out; a restart takes a few seconds.
 - **Seeding** is an init container that fills a new volume and does nothing on a seeded one. To refresh the data
   later, follow the five commands at the top of `deploy/k8s/reseed-job.yaml`: the app is scaled to zero while a
-  one-off job reseeds the same volume, because one process at a time may open the database.
+  one-off job reseeds the same volume, because one process at a time may open the database. The second tier is not
+  part of the first seed: to load it, run the same job with its command changed to
+  `["python", "-m", "dibwatch.seed", "subawards"]` (about 17 minutes, 500 requests to USAspending).
 - **Locked-down pod:** non-root, read-only root file system, no capabilities, no service account token, the default
   seccomp profile, memory and CPU limits, and a namespace that enforces the "restricted" pod security standard.
 - **NetworkPolicy:** only the ingress controller's own pods reach the pod (ingress-nginx or Traefik, by their standard
@@ -219,6 +228,8 @@ Settings the container reads, beyond the model settings above:
 | `DIB_COOKIE_SECURE` | `1` sends the session cookie only over HTTPS | follows the request |
 | `DIB_SESSION_IDLE_HOURS`, `DIB_SESSION_MAX_HOURS` | Session limits | 12, 168 |
 | `DIB_ASK_PER_HOUR` | Questions per account per hour | 60 |
+| `DIB_ONGOING_DAYS`, `DIB_LATE_DAYS` | Days after its last change that an alert becomes an ongoing condition; days after its start that a newly seen alert counts as already running | 1, 1 |
+| `DIB_POLLERS` | `none` turns every live feed off (a test server); a list of names (`nws,news,volcanoes`) keeps only those | all on |
 | `FORWARDED_ALLOW_IPS` | Proxies whose forwarded address and scheme are believed | `127.0.0.1` |
 | `DIB_HSTS` | `1` makes the app send `Strict-Transport-Security`. Usually the TLS proxy sends it; the rule covers every port on the host name, so turn it on only when everything on that name is HTTPS | off |
 
@@ -248,6 +259,8 @@ time to time, because a clean image picks up advisories as they are published.
 | Data Commons MCP server | Question bar: variable search and values for any place | `api.datacommons.org/mcp` (`search_indicators`, `get_observations`) |
 | OpenFEMA | Disaster declarations since FY2016, COVID-19 left out | `DisasterDeclarationsSummaries` |
 | National Weather Service | Active warnings, one alert per event | `api.weather.gov/alerts/active` |
+| USAspending.gov subawards | The second tier by county and town (reported by primes; $1M or more) | `search/spending_by_award` with `subawards`, `spending_by_geography`, `awards/<id>` |
+| Census Bureau Gazetteer | Positions of towns and ZIP code areas | `www2.census.gov/geo/docs/maps-data/data/gazetteer/` |
 | USGS Volcano Hazards Program | Alert levels of US volcanoes | `volcanoes.usgs.gov/vsc/api/volcanoApi/elevated` |
 | Washington Volcanic Ash Advisory Center (NOAA) | Ash advisories with their ash polygons | `tgftp.nws.noaa.gov/data/raw/fv/` |
 | Iowa Environmental Mesonet | Past warnings for replay | `api/1/vtec/county_zone.geojson` |
@@ -377,8 +390,8 @@ walks the whole life with a moved clock.
 - `tools/guard_test.py`: guard test for model-written queries; `tools/news_test.py`: offline checks of the news matching rules
 - `tools/ask_test.py`: question-bar limits against a stand-in model server (too many lookups, too much data, a refused request), and that the database clock is UTC
 - `tools/auth_test.py`: sign-in and permission test against a running test instance
-- `tools/test_changes.py`, `tools/test_nws.py`, `tools/test_volcanoes.py`: offline tests of the alert life and of each
-  feed's parsing, on saved real samples under `tests/fixtures/`
+- `tools/test_changes.py`, `tools/test_nws.py`, `tools/test_volcanoes.py`, `tools/test_subawards.py`: offline tests of
+  the alert life and of each feed's parsing, on saved real samples under `tests/fixtures/`
 - `Dockerfile`, `requirements.lock`: the container image and its exact, hashed dependencies; `deploy/k8s/`: Kubernetes
   manifests; `deploy/dib-watch.service`: systemd unit for one machine; `.github/workflows/image.yml`: build and scan
 - `web/`: dashboard in plain JavaScript (`index.html`, `app.js`), the sign-in page (`login.*`) and the Accounts page (`admin.*`), with the logo (`logo.svg`) and a four-county version for the browser tab (`favicon.svg`); `web/map.js` draws the map on a 2D canvas (no WebGL, no map library)
@@ -407,6 +420,18 @@ estimates, and a news signal is an unverified headline, not a confirmed event.
   looking right (a bad join or filter), so the query text is shown under each answer for checking.
 - Supplier and contract tables cover the top 25 counties per sector plus any county opened since, so supplier totals
   from a query are partial. County spend totals are complete.
+- The second tier is what primes report, at $1M or more a record. Most records since December 2024 give no place of
+  performance and are placed at the subrecipient's address. Records whose amount is plainly an order number typed as
+  dollars are set aside by three mechanical rules; other wrong amounts stay, and records that share a subaward number
+  can count the same money twice. Treat a town's figure as a pointer to who is there, not as an audited total.
+- Sites are second-tier towns only. Prime contracts are still known by county, so the first figure on every alert is
+  the county total.
+- A volcano is tied to the county it stands in and to counties whose centre is within a set distance; an ash cloud to
+  counties whose centre is under it. The distances are starting values. The Anchorage ash centre (Alaska) is not read.
+- Tsunami warnings have no feed of their own: the Weather Service feed should carry them by county, but none was in
+  force while this was built, so that path is untested.
+- An upgrade from 0.2 closes every open weather alert once and opens it again under its event key, so they all show
+  as new one time.
 - Accounts are local: there is no single sign-on (OIDC or SAML) and no second factor yet. Put the dashboard behind
   your identity-aware proxy or VPN if you need either today.
 - One process serves everyone. It does not scale out, and the sign-in throttle and question limits reset when it
