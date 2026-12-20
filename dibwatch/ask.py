@@ -10,11 +10,19 @@ Settings (environment or .env):  DIB_LLM_URL    OpenAI-compatible base URL, defa
 """
 import datetime, json, logging, os, re, threading, time, urllib.error, urllib.request
 from concurrent.futures import ThreadPoolExecutor
+from http.client import HTTPException
 from . import alerts as A, config as C, http, seed
 from . import db
 from .db import q, tables
 
 MAX_ROUNDS = 6            # model turns per question; the last one must answer without tools
+MAX_SECONDS = 60          # once a question has run this long its next turn is the last: the model must answer with what it has
+MAX_TOKENS = 1100         # the length of one model turn
+ROUND_TIMEOUT = 120       # seconds the model server may stay silent before a turn is given up
+TURN_SECONDS = 150        # and the longest one turn may run in all, however steadily it trickles in
+SECOND_TRY_CHARS = 24000  # when a turn that should have been the answer has no text, the model is asked once more with this much of the results,
+SECOND_TRY_TOKENS = 700   # this much room to answer,
+SECOND_TRY_TIMEOUT = 60   # and this long to start
 MAX_RESULT_CHARS = 12000  # a tool result longer than this is cut before the model sees it
 MAX_CALLS = 8             # lookups run in one model turn; a model that asks for more gets the first 8 and is told the rest did not run
 MAX_TOTAL_CHARS = 100000  # tool results one question may put in front of the model in all; past it the model must answer with what it has.
@@ -378,20 +386,30 @@ Rules:
 - Call several tools at once when the lookups are independent."""
 
 # ---------- model loop ----------
-def llm_stream(messages, final):
+def llm_stream(messages, final, max_tokens=None, tools=True, timeout=None):
+    """One request to the model, streamed. Yields each delta as the server sends it, then one last item {"finish": reason}.
+    final: the model must answer in text. With the tools in the request that is tool_choice "none"; the loop itself
+    sends its last turn and its second try with tools=False, which leaves the tool list out altogether, because a
+    server can answer tool_choice "none" with an empty message when the model writes a tool call anyway.
+    A line that is not JSON is skipped, never fatal."""
     url, model, key = llm_settings()
-    body = {"model": model, "messages": messages, "stream": True, "max_tokens": 1100, "temperature": 0.2,
-            "tools": SPECS, "tool_choice": "none" if final else "auto", **llm_extra()}
+    body = {"model": model, "messages": messages, "stream": True, "max_tokens": max_tokens or MAX_TOKENS, "temperature": 0.2, **llm_extra()}
+    if tools: body.update(tools=SPECS, tool_choice="none" if final else "auto")
     h = {"Content-Type": "application/json"}
     if key: h["Authorization"] = "Bearer " + key
-    with urllib.request.urlopen(urllib.request.Request(url + "/chat/completions", json.dumps(body).encode(), h), timeout=120) as r:
+    finish = None
+    with urllib.request.urlopen(urllib.request.Request(url + "/chat/completions", json.dumps(body).encode(), h), timeout=timeout or ROUND_TIMEOUT) as r:
         for line in r:
             line = line.decode("utf-8", "replace").strip()
             if not line.startswith("data:"): continue
             line = line[5:].strip()
-            if line == "[DONE]": return
-            ch = (json.loads(line).get("choices") or [{}])[0]
+            if line == "[DONE]": finish = finish or "stop"; break
+            try: ch = (json.loads(line).get("choices") or [{}])[0]
+            except (ValueError, AttributeError, IndexError): continue
+            if not isinstance(ch, dict): continue
+            if ch.get("finish_reason"): finish = ch["finish_reason"]
             if ch.get("delta"): yield ch["delta"]
+    yield {"finish": finish or "cut"}
 
 URL_KEY = re.compile(r"(^|_)url$", re.I)
 def known_urls(urls):
@@ -463,60 +481,236 @@ def shown_sql(call):
     try: return str(json.loads(call["args"] or "{}").get("sql", ""))[:2000]
     except (ValueError, AttributeError): return None
 
+# How a question can end with no text, each seen with the real model or played by tools/test_ask_loop.py, and what is done:
+#   the model answers its last turn (tool_choice "none") with an empty message, or sends only more lookups, or writes
+#   a tool call as text; its reply runs out of length before any text; the stream stops part-way; the server refuses
+#   the last request as too long or stops answering; a turn with no lookups comes back empty.
+# The cause of the first, found 2026-12-20 with vLLM and the local Qwen: after five turns of lookups the model still
+# wanted another, was not told that it had none left, and the server, asked for text only (tool_choice "none"), turned
+# the tool call it wrote into an empty message. Measured on two such questions: 8 of 8 last turns came back empty as
+# the request was; with LAST_TURN added 10 of 11 had text; with the tools left out of the request as well, 8 of 8.
+# So the last turn now carries LAST_TURN and no tools, a lookup that was already run is not run again, and tool
+# arguments that are not a JSON object are answered with an error instead of being sent back to the server. Whatever the cause, a turn that
+# should have been the answer and has no text is followed by one second try (second_try_messages: the question and the
+# results gathered, cut to SECOND_TRY_CHARS, no tools in the request, a smaller budget), and if that gives nothing the
+# viewer gets no_text(): a plain statement that the model returned no text, with the lookups listed. Each is one line
+# in the server log, starting "ask:".
+LAST_TURN = ("That was the last turn of lookups for this question. Answer it now in text from the results above, without calling a tool. "
+             "If the results do not hold the answer, say in one or two sentences what they do show and what is missing.")
+SECOND_TRY = ("No lookup can be run now: do not write a tool call. Answer the question from these results, following the rules above. "
+              "If they do not hold the answer, say in one or two sentences what they do show and what is missing.")
+NO_LOOKUP = ("That answer gives figures, but no lookup was run for this question. A figure may come only from a lookup, or from the list of what the system holds at the top of these instructions. "
+             "If every figure in it is from that list, give the same answer again. Otherwise run the lookups that hold those figures now and answer from their results, or answer again without any figure you cannot look up.")
+FIGURES_IN = re.compile(r"\$\s?\d[\d,.]*\s?(?:[BMKT]\b|billion|million|thousand)?|\d[\d,.]*\s?%", re.I)   # each figure of this system in an answer, whole: dollars and percentages
+UNBACKED = ("No lookup was run for this question, so the figures the model offered are not shown: they would be from its memory, not from this system's data. "
+            "Ask again and name the county, the supplier or the sector, so that the figures are looked up.")
+
+def unbacked(said, known):
+    """The figures in an answer that appear nowhere in `known` (the list of what the system holds at the top of the
+    instructions, and the earlier questions and answers of this conversation, whose figures came from lookups then).
+    An answer given with no lookup may carry only figures found there (without this, a figure from the
+    model's memory went straight to the viewer on a second question)."""
+    norm = lambda s: re.sub(r"[\s,]+", "", s).lower().rstrip(".")
+    have = norm(known)
+    return [f for f in FIGURES_IN.findall(said or "") if norm(f) not in have]
+
+def tidy_answer(text):
+    """The model's finished answer with its county links checked, by rule. A link is [label](county:FIPS). A code that
+    is no county, or the code of a county the label does not name (seen 2026-12-20: one county's name linked with
+    another county's code), is given the code of the county its own label names when exactly one fits, or loses its
+    brackets when none does, so a link never opens the wrong county."""
+    def fix(m):
+        name, code = m.group(1), m.group(2)
+        co = q("SELECT name, state FROM counties WHERE fips = ?", [code]) if re.fullmatch(r"\d{5}", code) else []
+        said = re.sub(r"\s+", " ", name).strip().lower()
+        if co and said.startswith(co[0]["name"].lower()) and (", " not in said or said.endswith(", " + (co[0]["state"] or "").lower())): return f"[{name}](county:{code})"
+        st = re.search(r",\s*([A-Za-z]{2})\s*$", name)
+        base = re.sub(r"\s+(county|parish|borough|census area|municipality|city and borough)\b.*$|,.*$", "", name, flags=re.I).strip()
+        hit = q("SELECT fips FROM counties WHERE lower(name) = lower(?) AND (? IS NULL OR state = upper(?))", [base, st and st.group(1), st and st.group(1)]) if base else []
+        return f"[{name}](county:{hit[0]['fips']})" if len(hit) == 1 else name
+    return re.sub(r"\[([^\]\n]+)\]\(\s*county:\s*([^)\s]*)\s*\)", fix, text or "")
+REPEAT = '{"note":"This exact lookup was already run for this question (lookup %d) and its result is above. It was not run again. Answer from what you have, or ask for something different."}'
+_MARKUP = re.compile(r"<tool_call>.*?(?:</tool_call>|$)|<think>.*?(?:</think>|$)|<\|[a-z_]+\|>", re.S | re.I)
+
+def spoken(text):
+    """The words of a model turn with tool-call and thinking markup taken out: empty when there is nothing a reader could use."""
+    return _MARKUP.sub("", text or "").strip()
+
+def unrepeated(text, least=200):
+    """The first copy of a text that has begun to repeat itself from the top, or None when it has not. Seen 2026-12-20:
+    the local model wrote a whole 1,500 character answer, three line breaks, and the same answer again."""
+    t = text.lstrip(); i = t.find(t[:80], least) if len(t) >= 2 * least else -1
+    if i < 0 or len(t) - i < least or t[i:] != t[:len(t) - i]: return None
+    return t[:i].rstrip()
+
+def call_args(raw):
+    """(the arguments as a JSON object in text, None), or ("{}", why they cannot be used). The second form is what goes
+    back to the model server in the history: some servers refuse a request whose earlier tool call does not parse."""
+    try: a = json.loads(raw or "{}")
+    except ValueError: return "{}", "The arguments of this tool call were not valid JSON; they may have been cut off. Send the call again with complete arguments, or answer with what you have."
+    if not isinstance(a, dict): return "{}", "Tool arguments must be a JSON object."
+    return raw or "{}", None
+
+def _turn(msgs, final, out, **kw):
+    """One model turn, streamed. Yields a text event for each piece of text and fills `out`: content, calls (in the
+    order asked), finish (see llm_stream; "cut" also when the turn ran past TURN_SECONDS), and error with context and
+    http when the request itself failed."""
+    out.update(content="", calls=[], finish=None, error=None, context=False, http=None, repeated=False)
+    calls, t, stream = {}, time.time(), None
+    try:
+        stream = llm_stream(msgs, final, **kw)
+        for d in stream:
+            if len(d) == 1 and "finish" in d: out["finish"] = d["finish"]; continue
+            if d.get("content"):
+                out["content"] += d["content"]; yield {"t": "text", "d": d["content"]}
+                once = unrepeated(out["content"])
+                if once is not None: out.update(content=once, finish="stop", repeated=True); break   # it has started to write its answer out again: stop it there
+            for tc in d.get("tool_calls") or []:
+                c = calls.setdefault(tc.get("index", 0), {"id": "", "name": "", "args": ""})
+                if tc.get("id"): c["id"] = tc["id"]
+                fn = tc.get("function") or {}
+                if fn.get("name"): c["name"] = fn["name"]
+                if fn.get("arguments"): c["args"] += fn["arguments"]
+            if time.time() - t > TURN_SECONDS: out["finish"] = "cut"; break   # a reply that trickles in without end
+    except (urllib.error.URLError, OSError, ValueError, HTTPException) as e:
+        why = str(getattr(e, "reason", e))[:140] or type(e).__name__
+        if isinstance(e, urllib.error.HTTPError):   # the server's own words, not just "Bad Request"
+            try: body = e.read().decode("utf-8", "replace")
+            except Exception: body = ""
+            try: body = str((json.loads(body).get("error") or {}).get("message") or json.loads(body).get("message") or body)
+            except (ValueError, AttributeError): pass
+            out["http"] = e.code; out["context"] = bool(re.search(r"context|maximum.*length|too (long|many tokens)", body, re.I))
+            why = f"HTTP {e.code}: " + (" ".join(body.split())[:220] or why)
+        out["error"] = why
+    finally:
+        if hasattr(stream, "close"): stream.close()
+    out["calls"] = [calls[i] for i in sorted(calls)]
+    if out["finish"] is None and not out["error"]: out["finish"] = "stop"   # a server that names no finish reason
+
+def second_try_messages(system, question, looked):
+    """The second try's request: the question and the results already gathered, as plain text, within SECOND_TRY_CHARS in all."""
+    kept = [(label, text) for label, state, text in looked if state != "repeat" and text]
+    left, n, share = SECOND_TRY_CHARS, len(kept), {}
+    for i in sorted(range(n), key=lambda i: len(kept[i][1])):   # short results whole, the long ones an equal part of what is left
+        share[i] = min(len(kept[i][1]), left // (n - len(share))); left -= share[i]
+    parts = [f"Lookup {i + 1}: {label}\n{text[:share[i]]}" + (" ... [cut to fit]" if len(text) > share[i] else "") for i, (label, text) in enumerate(kept)]
+    body = "Question: " + question + "\n\n" + ("Results of the lookups already run for this question:\n\n" + "\n\n".join(parts) if parts else "No lookup has been run for this question.") + "\n\n" + SECOND_TRY
+    return [{"role": "system", "content": system}, {"role": "user", "content": body}]
+
+WHY = {"empty": "it sent an empty message", "calls": "it asked for more lookups when it had none left", "markup": "it wrote a tool call where the answer should be",
+       "length": "it ran out of length before writing any", "cut": "its reply stopped part-way", "error": "the model server did not answer"}
+def no_text(looked, cause, detail="", partial=""):
+    """What the viewer reads when the model gave no text on either try: what was looked up, and that it is not an answer."""
+    state = {"ok": "done", "failed": "failed", "repeat": "a repeat, not run again"}
+    why = WHY.get(cause, cause or "no reason was given") + (f" ({detail})" if detail and cause == "error" else "")
+    head = ("The model's answer stopped part-way and a second try gave no text. What it had written:\n\n" + partial + "\n\n") if partial else \
+           f"The model returned no text for this question, on two tries: {why}. This is not an answer.\n\n"
+    if not looked: return head + "No lookup was run. Ask again, or word the question differently."
+    return (head + f"What was looked up ({len(looked)} lookup{'' if len(looked) == 1 else 's'}):\n\n" + "\n".join(f"- {label}: {state.get(st, st)}" for label, st, _ in looked[:40])
+            + "\n\nThe results were gathered but not written up. Ask again, or ask about one county, one supplier or one sector at a time.")
+
 def answer(question, history=()):
-    """Generator of events for the dashboard: step, step_done, text, reset, done, error."""
+    """Generator of events for the dashboard: step, step_done, text, reset, done, error. A question that reaches the
+    model always ends in text: the model's answer, its second try, or the plain statement of no_text(); done.ended
+    says which. The only way to end without text is an error event, which carries its own message.
+    The model is asked at most MAX_ROUNDS times in all: MAX_ROUNDS - 1 turns, the last of them without tools, and the
+    one second try."""
     if not SLOTS.acquire(blocking=False):
         yield {"t": "error", "msg": "Two questions are already running. Try again in a few seconds."}; return
     t0, sources, steps, used = time.time(), [], 0, 0
+    looked, seen = [], {}                    # every lookup asked for, as (label, ok | failed | repeat, result text); (tool, arguments) -> its number
+    text, cause, detail, partial, rounds, asked_again = "", None, "", "", 0, False
     try:
-        msgs = [{"role": "system", "content": system_prompt()}]
+        system = system_prompt(); asked = question.strip()[:600]
+        msgs = [{"role": "system", "content": system}]
         for h in list(history)[-3:]:
             msgs += [{"role": "user", "content": str(h.get("q", ""))[:500]}, {"role": "assistant", "content": str(h.get("a", ""))[:2500]}]
-        msgs.append({"role": "user", "content": question.strip()[:600]})
-        for rnd in range(MAX_ROUNDS):
-            content, calls = "", {}
-            try:
-                final = rnd == MAX_ROUNDS - 1 or used >= MAX_TOTAL_CHARS
-                for d in llm_stream(msgs, final=final):
-                    if d.get("content"): content += d["content"]; yield {"t": "text", "d": d["content"]}
-                    for tc in d.get("tool_calls") or []:
-                        c = calls.setdefault(tc.get("index", 0), {"id": "", "name": "", "args": ""})
-                        if tc.get("id"): c["id"] = tc["id"]
-                        fn = tc.get("function") or {}
-                        if fn.get("name"): c["name"] = fn["name"]
-                        if fn.get("arguments"): c["args"] += fn["arguments"]
-            except (urllib.error.URLError, OSError, ValueError) as e:
-                url, model, _ = llm_settings(); why = str(getattr(e, "reason", e))[:140]
-                if isinstance(e, urllib.error.HTTPError):   # the server's own words, not just "Bad Request"
-                    try: body = e.read().decode("utf-8", "replace")
-                    except Exception: body = ""
-                    try: body = str((json.loads(body).get("error") or {}).get("message") or json.loads(body).get("message") or body)
-                    except (ValueError, AttributeError): pass
-                    body = " ".join(body.split())
-                    log.warning("model server answered HTTP %s: %s", e.code, body[:600])
-                    if body: why = f"HTTP {e.code}: {body[:220]}"
-                yield {"t": "error", "msg": f"The model ({model}) did not answer: {why}"}; return
-            if not calls or final: break   # a server that sends lookups after being told not to does not get them run
-            if content: yield {"t": "reset"}
-            order = [calls[i] for i in sorted(calls)]
-            skipped = order[MAX_CALLS:]; order = order[:MAX_CALLS]
-            msgs.append({"role": "assistant", "content": content or None, "tool_calls": [{"id": c["id"], "type": "function", "function": {"name": c["name"], "arguments": c["args"] or "{}"}} for c in order]})
-            for i, c in enumerate(order): yield {"t": "step", "i": steps + i, "label": describe(c["name"], c["args"]), "tool": c["name"], "sql": shown_sql(c)}
+        msgs.append({"role": "user", "content": asked})
+        known = system + " " + " ".join(str(h.get("q", "")) + " " + str(h.get("a", "")) for h in list(history)[-3:])   # where a figure given without a lookup may come from
+        for rnd in range(MAX_ROUNDS - 1):
+            final = rnd == MAX_ROUNDS - 2 or used >= MAX_TOTAL_CHARS or time.time() - t0 > MAX_SECONDS
+            out = {}; rounds += 1
+            yield from _turn(msgs + [{"role": "user", "content": LAST_TURN}] if final and steps else msgs, final, out, **({"tools": False} if final else {}))   # the last turn is told it is the last and is sent no tools at all
+            calls, said = out["calls"], spoken(out["content"])
+            if out["error"]:
+                url, model, _ = llm_settings()
+                print(f"ask: the model server failed on turn {rounds} after {steps} lookups, {used:,} characters of results: {out['error']}", flush=True)
+                if not steps:   # nothing was gathered, so there is nothing to write up: say why
+                    why = out["error"]
+                    if out["context"]: why = "the question gathered more than the model can read at once. Ask about one sector, state or county at a time. (" + why + ")"
+                    yield {"t": "error", "msg": f"The model ({model}) did not answer: {why}"}; return
+                cause, detail = "error", out["error"]; break
+            if out["finish"] == "cut" and (final or not calls or any(call_args(c["args"])[1] for c in calls)):
+                cause, partial = "cut", said; break
+            if not calls and said and not steps and unbacked(said, known):
+                # Figures with no lookup behind them, found neither in the instructions' own list nor in this conversation's earlier answers, are from the model's memory
+                # and can be wrong. Once per question it is sent back to look them up; if it then gives such figures again, still without a lookup, they are not shown.
+                if not asked_again and not final:
+                    print(f"ask: the model gave figures without a lookup; sent back once to look them up", flush=True)
+                    asked_again = True; yield {"t": "reset"}
+                    msgs += [{"role": "assistant", "content": out["content"]}, {"role": "user", "content": NO_LOOKUP}]; continue
+                print(f"ask: the model gave figures without a lookup a second time ({', '.join(unbacked(said, known)[:4])}); they are not shown", flush=True)
+                text = UNBACKED; yield {"t": "reset"}; yield {"t": "text", "d": text}
+                yield {"t": "done", "secs": round(time.time() - t0, 1), "steps": steps, "sources": sources, "model": llm_settings()[1], "ended": "unbacked", "rounds": rounds, "chars": used, "cause": "figures given without a lookup"}; return
+            if final or not calls:   # a model server that ignores tool_choice "none" must not get more lookups past the limit
+                if said:
+                    text = tidy_answer(said)
+                    if text != out["content"].strip() or out.get("repeated"): yield {"t": "reset"}; yield {"t": "text", "d": text}   # markup, the start of a repeat or a slip tidy_answer() put right was shown with it: show the words as they should be
+                    if out["finish"] == "length":
+                        note = "\n\n(The answer reached its length limit and stops here.)"; text += note; yield {"t": "text", "d": note}
+                else: cause = "calls" if calls else "markup" if out["content"].strip() else "length" if out["finish"] == "length" else "empty"
+                break
+            if out["content"]: yield {"t": "reset"}
+            for i, c in enumerate(calls):
+                c["id"] = c["id"] or f"call_{rnd}_{i}"; c["name"] = c["name"] or "unnamed"; c["json"], c["bad"] = call_args(c["args"])
+            order, skipped = calls[:MAX_CALLS], calls[MAX_CALLS:]
+            msgs.append({"role": "assistant", "content": out["content"] or None, "tool_calls": [{"id": c["id"], "type": "function", "function": {"name": c["name"], "arguments": c["json"] if c in order or len(c["json"]) <= 300 else "{}"}} for c in calls]})   # every call, run or not; a call that is not run does not carry long arguments back into the request
+            for i, c in enumerate(order):
+                c["label"] = describe(c["name"], c["json"]); c["repeat"] = None
+                if not c["bad"]:
+                    key = (c["name"], json.dumps(json.loads(c["json"]), sort_keys=True))
+                    c["repeat"] = seen.get(key); seen.setdefault(key, steps + i + 1)
+                yield {"t": "step", "i": steps + i, "label": c["label"], "tool": c["name"], "sql": shown_sql({"name": c["name"], "args": c["json"]})}
+            def run(c):
+                if c["bad"]: return json.dumps({"error": c["bad"]}), [], 0.0, True, []
+                if c["repeat"]: return REPEAT % c["repeat"], [], 0.0, False, []
+                return run_tool(c["name"], c["json"])
             with ThreadPoolExecutor(max(1, min(4, len(order)))) as ex:
-                results = list(ex.map(lambda c: run_tool(c["name"], c["args"]), order))
-            for i, (c, (text, src, secs, failed, links)) in enumerate(zip(order, results)):
-                room = max(600, MAX_TOTAL_CHARS - used)
-                if len(text) > room: text = text[:room] + "... [cut: this question has gathered all it may; answer with what you have]"
-                used += len(text)
-                msgs.append({"role": "tool", "tool_call_id": c["id"], "content": text})
+                results = list(ex.map(run, order))
+            for i, (c, (result, src, secs, failed, links)) in enumerate(zip(order, results)):
+                room = MAX_TOTAL_CHARS - used   # what the question may still put in front of the model: none at all once the limit is reached
+                if room <= 0: result = '{"note":"not shown: this question has gathered all the results it may. Answer with what you have."}'
+                elif len(result) > room: result = result[:room] + "... [cut: this question has gathered all it may; answer with what you have]"
+                used += len(result)
+                looked.append((c["label"], "repeat" if c["repeat"] else "failed" if failed else "ok", result))
+                msgs.append({"role": "tool", "tool_call_id": c["id"], "content": result})
                 sources += [s for s in src if s not in sources]
-                # the page turns a web link in the answer into a real link only if a lookup returned that address as a link (links_of), so text the model was fed cannot plant one
+                # the page turns a web link in the answer into a real link only if a lookup returned that address as a source link (links_of), so text the model was fed cannot plant one
                 yield {"t": "step_done", "i": steps + i, "secs": secs, "failed": failed, "links": links}
             steps += len(order)
-            if skipped:   # every call the model made needs an answer, so the ones past the limit get one that says they did not run
-                msgs[-len(order) - 1]["tool_calls"] += [{"id": c["id"], "type": "function", "function": {"name": c["name"], "arguments": c["args"] or "{}"}} for c in skipped]
-                msgs += [{"role": "tool", "tool_call_id": c["id"], "content": f'{{"error":"not run: at most {MAX_CALLS} lookups in one turn. For many counties use one rank_counties call or one query_database call."}}'} for c in skipped]
-        yield {"t": "done", "secs": round(time.time() - t0, 1), "steps": steps, "sources": sources, "model": llm_settings()[1]}
+            # every call the model made needs an answer, or the next request is refused
+            msgs += [{"role": "tool", "tool_call_id": c["id"], "content": f'{{"error":"not run: at most {MAX_CALLS} lookups in one turn. For many counties use one rank_counties call or one query_database call."}}'} for c in skipped]
+            if rnd == MAX_ROUNDS - 4: msgs[-1]["content"] += "\n[One more turn of lookups is left for this question. After it you must answer.]"
+        ended = "answer"
+        if not text:
+            print(f"ask: no text from the model after {steps} lookups in {rounds} turns, {used:,} characters of results ({WHY.get(cause, cause)}{': ' + detail if detail else ''}); asking once more without tools", flush=True)
+            yield {"t": "reset"}
+            out = {}; rounds += 1
+            yield from _turn(second_try_messages(system, asked, looked), True, out, max_tokens=SECOND_TRY_TOKENS, tools=False, timeout=SECOND_TRY_TIMEOUT)
+            said = spoken(out["content"])
+            if said and not out["error"]:
+                text, ended = tidy_answer(said), "second_try"
+                if text != out["content"].strip() or out.get("repeated"): yield {"t": "reset"}; yield {"t": "text", "d": text}
+                if out["finish"] in ("length", "cut"):
+                    note = "\n\n(The answer stops here: it " + ("reached its length limit" if out["finish"] == "length" else "was cut off") + ".)"; text += note; yield {"t": "text", "d": note}
+            else:
+                again = "error" if out["error"] else "calls" if out["calls"] else "markup" if out["content"].strip() else "length" if out["finish"] == "length" else "cut" if out["finish"] == "cut" else "empty"
+                print(f"ask: the second try gave no text either ({WHY[again]}{': ' + out['error'] if out['error'] else ''}); the viewer gets the list of lookups", flush=True)
+                if cause != "error" and again == "error": cause, detail = "error", out["error"]
+                text, ended = no_text(looked, cause, detail, partial or said), "no_text"
+                yield {"t": "reset"}; yield {"t": "text", "d": text}
+        yield {"t": "done", "secs": round(time.time() - t0, 1), "steps": steps, "sources": sources, "model": llm_settings()[1], "ended": ended, "rounds": rounds, "chars": used,
+               **({"cause": WHY.get(cause, cause)} if ended != "answer" else {})}
     finally:
         SLOTS.release()
 

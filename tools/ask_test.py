@@ -39,18 +39,22 @@ ev = run("too many lookups")
 steps = [e for e in ev if e["t"] == "step"]; asked = [m for m in SEEN[1]["messages"] if m["role"] == "assistant"][-1]["tool_calls"]; got = tool_msgs(SEEN[1])
 check(len(steps) == ask.MAX_CALLS, "only the first lookups ran:", len(steps))
 check(len(asked) == 20 and len(got) == 20 and [m["tool_call_id"] for m in got] == [c["id"] for c in asked], "every call the model made has an answer, in order")
-check(sum("not run" in m["content"] for m in got) == 20 - ask.MAX_CALLS, "the rest are told they did not run")
+check(sum("not run: at most" in m["content"] for m in got) == 20 - ask.MAX_CALLS, "the rest are told they did not run")
+check(sum("already run" in m["content"] for m in got) == ask.MAX_CALLS - 1, "a lookup asked for twice is run once")
 check(ev[-1]["t"] == "done" and ev[-1]["steps"] == ask.MAX_CALLS, "the question still ends with an answer")
 
 # 2. lookups that return a lot: once the total is reached the model must answer without tools, and the total stays bounded
-big = lambda: {"tool_calls": calls("query_database", {"sql": "SELECT * FROM county_risk", "purpose": "x"}, 8)}
+N = iter(range(10 ** 6))   # every lookup different, because one asked for twice is not run again
+big = lambda: {"tool_calls": [{"index": i, "id": f"c{len(SEEN)}-{i}", "function": {"name": "query_database", "arguments": json.dumps({"sql": f"SELECT * FROM county_risk OFFSET {next(N)}", "purpose": "x"})}} for i in range(8)]}
 PLAN[:] = [big, big, big, big, big]; SEEN.clear()
 ev = run("too much data")
 sizes = [sum(len(m["content"]) for m in tool_msgs(b)) for b in SEEN]
-check(max(len(m["content"]) for m in tool_msgs(SEEN[-1])) > 5000, "the lookups really are large:", max(len(m["content"]) for m in tool_msgs(SEEN[-1])))
-check(SEEN[-1]["tool_choice"] == "none" and len(SEEN) < ask.MAX_ROUNDS, "the model is made to answer early, and lookups it sends anyway are not run:", f"{len(SEEN)} requests")
-check(sizes[-1] <= ask.MAX_TOTAL_CHARS + 8 * 800, "results in front of the model stay bounded:", sizes[-1])
-check(ev[-1]["t"] == "done", "the question ends with an answer")
+largest = max(len(m["content"]) for b in SEEN for m in tool_msgs(b))
+check(largest > 5000, "the lookups really are large:", largest)
+last_turn = next((i for i, b in enumerate(SEEN) if "tools" not in b), None)   # the turn that must answer is sent no tool list at all
+check(last_turn is not None and last_turn < ask.MAX_ROUNDS - 2 and len(SEEN) <= ask.MAX_ROUNDS, "the model is made to answer early, without tools, and lookups it sends anyway are not run:", f"{len(SEEN)} requests, the last turn was number {last_turn}")
+check(max(sizes) <= ask.MAX_TOTAL_CHARS + 2000, "results in front of the model stay bounded:", max(sizes))
+check(ev[-1]["t"] == "done" and ev[-1].get("ended") == "no_text" and "What was looked up" in "".join(e.get("d", "") for e in ev if e["t"] == "text"), "a model that only ever asks for lookups ends in a plain statement, not a blank:", ev[-1].get("ended"))
 
 # 3. the model server refuses the request: its own words reach the user
 PLAN[:] = [{"status": 400, "body": {"error": {"message": "This model's maximum context length is 32768 tokens. However, you requested 51234 tokens."}}}]; SEEN.clear()

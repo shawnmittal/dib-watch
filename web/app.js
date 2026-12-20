@@ -627,8 +627,10 @@ function initAsk() {
       else if (ev.t === "error") failed = ev.msg;
       else if (ev.t === "done") {
         ans.innerHTML = md(text) || `<p class="err">The model returned no answer. Try rephrasing the question.</p>`;
-        foot.textContent = `${ev.secs.toFixed(1)} s · ${ev.steps} lookup${ev.steps === 1 ? "" : "s"}` + (ev.sources.length ? ` · Sources: ${ev.sources.map((s) => s.split(" | ")[0]).join(", ")}` : "");
-        if (text) { history.push({ q: question, a: text }); while (history.length > 3) history.shift(); }
+        if (ev.ended === "no_text") ans.classList.add("err");   // the server's plain statement that the model gave no text, with the lookups listed: shown as it is, marked as not an answer
+        foot.textContent = `${Number(ev.secs || 0).toFixed(1)} s · ${ev.steps} lookup${ev.steps === 1 ? "" : "s"}` + (ev.ended === "second_try" ? " · answered on a second try" : ev.ended === "no_text" ? " · no answer from the model" : "")
+          + ((ev.sources || []).length ? ` · Sources: ${ev.sources.map((s) => s.split(" | ")[0]).join(", ")}` : "");
+        if (text && ev.ended !== "no_text") { history.push({ q: question, a: text }); while (history.length > 3) history.shift(); }   // a statement of no answer is not carried into the next question
       }
       panel.scrollTop = panel.scrollHeight;
     };
