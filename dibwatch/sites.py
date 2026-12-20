@@ -2,7 +2,9 @@
 an alert lists the sites inside the event's own footprint, or nearest to it, before any county total.
 
 A site is a town where contract work is performed, with a position. Today the only source is the second tier: towns
-named as the place of performance in subaward reports (dibwatch/feeds/subawards.py). Prime contracts are known by
+named as the place of performance in subaward reports, or the subrecipient's address where a report gives no place
+(dibwatch/feeds/subawards.py). A site's confidence says how it was placed: 'town' by the town's name, 'zip' by its
+ZIP code area, 'county' at the county's centre because the town could not be placed. Prime contracts are known by
 county only, so the county totals stay the first figure on every alert and the sites say where inside the county the
 second tier sits.
 
@@ -24,11 +26,14 @@ CREATE TABLE IF NOT EXISTS site_figures (site_id VARCHAR, measure VARCHAR, value
 """)
 
 MEASURE = "subaward_usd"      # the figure sites are ordered by
-NEAR_MAX = 25                 # sites listed on one alert
-NOTE = ("Second-tier sites: towns named as the place of performance in subaward reports. Subawards are reported by prime contractors, "
-        "are part of prime obligations and are never added to them.")
+NEAR_MAX = 12                 # sites listed on one alert; near_total says how many there are
+NOTE = ("Second-tier sites: towns named as the place of performance in subaward reports, or the subrecipient's address where a report gives no place. "
+        "Subawards are reported by prime contractors, are part of prime obligations and are never added to them.")
 
-def _usd(v): return "n/a" if v is None else f"${v/1e9:.2f}B" if abs(v) >= 1e9 else f"${v/1e6:.1f}M" if abs(v) >= 1e6 else f"${v/1e3:.0f}K"
+def _usd(v):
+    if v is None: return "n/a"
+    a, sign = abs(v), "-" if v < 0 else ""
+    return sign + (f"${a/1e9:.2f}B" if a >= 1e9 else f"${a/1e6:.1f}M" if a >= 1e6 else f"${a/1e3:.0f}K")
 
 def load(fips=None):
     """Sites with their figures, largest first; narrowed to counties when given. Empty when no site feed has run."""
@@ -60,7 +65,8 @@ def tie(alerts, scope="focus"):
         d = a.get("detail") or {}; geom = a.get("geometry"); rings = geo.polygons(geom)
         for s in cand:
             s["km"] = None
-            if rings and s["lon"] is not None:
+            if s.get("confidence") == "county": s["inside"] = False; s["basis"] = "in a county the event names; the town could not be placed"   # a county centre says nothing about an area inside the county
+            elif rings and s["lon"] is not None:
                 s["inside"] = geo.inside(geom, s["lon"], s["lat"])
                 if not s["inside"]: s["km"] = round(min(geo.ring_km(r, s["lon"], s["lat"]) for r in rings))
                 s["basis"] = "inside the warned area" if s["inside"] else f"about {s['km']} km from the warned area"
@@ -69,7 +75,8 @@ def tie(alerts, scope="focus"):
             else: s["inside"] = False; s["basis"] = "in a county the event names"
         cand.sort(key=lambda s: (not s["inside"], s["km"] if s["km"] is not None else 0, -(s["value"] or 0)) if rings or d.get("origin_name") else (0, 0, -(s["value"] or 0)))
         a["near_total"] = len(cand); a["near_inside"] = sum(1 for s in cand if s["inside"])
-        a["near"] = [{"site_id": s["site_id"], "name": s["name"], "state": s["state"], "fips": s["fips"], "lon": s["lon"], "lat": s["lat"], "inside": s["inside"], "km": s["km"], "basis": s["basis"],
+        a["near"] = [{"site_id": s["site_id"], "name": s["name"], "state": s["state"], "fips": s["fips"], "lon": s["lon"] if s.get("confidence") != "county" else None, "lat": s["lat"] if s.get("confidence") != "county" else None,
+                      "confidence": s.get("confidence"), "inside": s["inside"], "km": s["km"], "basis": s["basis"],
                       "value": s["value"], "figures": s["figures"], "text": _line(s)} for s in cand[:NEAR_MAX]]
         a["near_note"] = NOTE + (" The source drew an area for this event; sites inside it are listed first." if rings else "")
     return alerts

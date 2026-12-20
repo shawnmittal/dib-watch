@@ -108,11 +108,11 @@ const MapView = (() => {
     const sel = selected && byFips.get(selected);
     if (sel) { ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 2.5 / k; ctx.stroke(sel.path); }
     for (const t of points) {   // where an event starts from: a volcano. A triangle in the alert's colour
-      const r = 8 / Math.sqrt(k); ctx.lineWidth = 1.5 / k; ctx.strokeStyle = "#06090d"; ctx.fillStyle = t.src.level === "red" ? "#ff5a52" : t.src.level === "orange" ? "#f0a44b" : "#e8d15a";
+      const r = 8 * Math.min(1.6, k ** 0.2) / k; ctx.lineWidth = 1.5 / k; ctx.strokeStyle = "#06090d"; ctx.fillStyle = t.src.level === "red" ? "#ff5a52" : t.src.level === "orange" ? "#f0a44b" : "#e8d15a";
       ctx.beginPath(); ctx.moveTo(t.x, t.y - r); ctx.lineTo(t.x + r * 0.9, t.y + r * 0.7); ctx.lineTo(t.x - r * 0.9, t.y + r * 0.7); ctx.closePath(); ctx.fill(); ctx.stroke();
     }
     for (const t of sites) {   // sites tied to an alert: a square, filled when inside the source's own area
-      const r = (t === hotSite ? 5 : 3.5) / Math.sqrt(k);
+      const r = (t === hotSite ? 5.5 : 3.5) * Math.min(1.5, k ** 0.15) / k;   // nearly the same size on screen at every zoom, so a town's sites do not swell into one block
       ctx.lineWidth = 1.2 / k; ctx.strokeStyle = "#06090d"; ctx.fillStyle = t.src.inside ? "#ffd36b" : "rgba(255,211,107,0.35)";
       ctx.beginPath(); ctx.rect(t.x - r, t.y - r, 2 * r, 2 * r); ctx.fill(); ctx.stroke();
       if (!t.src.inside) { ctx.strokeStyle = "#ffd36b"; ctx.stroke(); }

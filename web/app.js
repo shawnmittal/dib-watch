@@ -1,7 +1,7 @@
 /* DIB-Watch prototype dashboard. Plain JavaScript, no build step. */
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-const money = (v) => v == null ? "n/a" : Math.abs(v) >= 1e12 ? `$${(v / 1e12).toFixed(2)}T` : Math.abs(v) >= 1e9 ? `$${(v / 1e9).toFixed(v >= 1e10 ? 1 : 2)}B` : Math.abs(v) >= 1e6 ? `$${(v / 1e6).toFixed(0)}M` : Math.abs(v) >= 1e3 ? `$${Math.round(v / 1e3)}K` : `$${Math.round(v)}`;
+const money = (v) => v == null ? "n/a" : v < 0 ? `-${money(-v)}` : Math.abs(v) >= 1e12 ? `$${(v / 1e12).toFixed(2)}T` : Math.abs(v) >= 1e9 ? `$${(v / 1e9).toFixed(v >= 1e10 ? 1 : 2)}B` : Math.abs(v) >= 1e6 ? `$${(v / 1e6).toFixed(0)}M` : Math.abs(v) >= 1e3 ? `$${Math.round(v / 1e3)}K` : `$${Math.round(v)}`;
 const pct = (v, d = 1) => v == null ? "n/a" : d === 1 && v > 0 && v < 0.0005 ? "<0.1%" : `${(100 * v).toFixed(d)}%`;
 /* Every request goes through send(): it adds the session's CSRF token to anything that is not a plain read, and sends the browser to the sign-in page when the session has ended. */
 const send = async (p, opt = {}) => {
@@ -493,7 +493,7 @@ async function openCounty(fips, fly = false) {
       <div class="track"><div class="fill" style="width:${v ?? 0}%"></div></div><span class="num">${v == null ? "n/a" : v.toFixed(0)}</span></div><p>${esc(txt)}</p></div>`).join("")}</div></section>` : `<div class="empty">No Defense contract spending on record for this county.</div>`}
     ${d.suppliers.length ? `<section><div class="sechead"><h2>${allv ? "Largest Defense contractors in this county" : "Suppliers in this county and sector"}</h2></div><table><tr><th>Recipient</th><th class="r">Obligated</th><th class="r">Of county</th></tr>
       ${d.suppliers.slice(0, 8).map((s) => `<tr><td>${esc(s.recipient)}</td><td class="r num">${money(s.amount)}</td><td class="r num">${s.share_of_county != null && s.share_of_county < 0.005 ? "&lt;1%" : pct(s.share_of_county, 0)}</td></tr>`).join("")}</table>
-      <p class="fine">Source: USAspending.gov, prime contracts ${allv ? "of every industry " : ""}by place of performance.${d.second_tier ? " The second tier is listed below." : " Lower-tier suppliers are not shown."}</p></section>` : ""}
+      <p class="fine">Source: USAspending.gov, prime contracts ${allv ? "of every industry " : ""}by place of performance.${d.second_tier ? " The second tier is listed below, from subaward reports." : " Lower-tier suppliers are not shown."}</p></section>` : ""}
     ${secondTier(d.second_tier)}
     ${d.awards.length ? `<section><div class="sechead"><h2>Largest contracts active in the window</h2></div><table><tr><th>Award</th><th class="r">Lifetime value</th></tr>
       ${d.awards.map((a) => `<tr><td>${a.internal_id ? `<a href="https://www.usaspending.gov/award/${encodeURIComponent(a.internal_id)}" target="_blank" rel="noopener">${esc(a.award_id)}</a>` : esc(a.award_id)} ${esc(a.recipient)}<small>${esc((a.description || "").slice(0, 110))} · ends ${esc(a.end_date || "n/a")}</small></td><td class="r num">${money(a.amount)}</td></tr>`).join("")}</table></section>` : ""}
@@ -514,15 +514,18 @@ async function openCounty(fips, fly = false) {
   dr.querySelectorAll("a[data-v]").forEach((a) => { a.onclick = () => { if (a.dataset.v !== S.sector) setSector(a.dataset.v); }; });
   dr.querySelectorAll("a[data-brief]").forEach((a) => { a.onclick = (e) => { e.preventDefault(); openBrief(a.dataset.brief); }; });
 }
-function secondTier(t) {   // the county's second tier: what prime contractors report paying to subcontractors for work performed here
-  if (!t || !t.total) return "";
-  return `<section><div class="sechead"><h2>Second tier: subawards performed in this county</h2></div>
-    <div class="big"><div class="kpi"><b class="num">${money(t.total)}</b><span>in subawards, net</span></div>
+function secondTier(t) {   // the county's second tier: what prime contractors report paying to subcontractors
+  if (!t) return "";   // the subawards feed is not loaded on this server
+  const sec = t.view !== "all", head = `Second tier${sec ? `, under ${esc(view(t.view)?.short || t.view)} prime awards` : ""}`;
+  if (!t.held || !t.total) return `<section><div class="sechead"><h2>${head}</h2></div><div class="empty">No subaward of $1M or more names this county${sec ? " in this sector" : ""}.</div></section>`;
+  return `<section><div class="sechead"><h2>${head}</h2></div>
+    <div class="big"><div class="kpi"><b class="num">${money(t.total)}</b><span>in subawards, net${t.period ? `, ${esc(t.period)}` : ""}</span></div>
       <div class="kpi"><b class="num">${(t.subrecipients ?? 0).toLocaleString()}</b><span>second-tier suppliers</span></div>
-      <div class="kpi"><b class="num">${(t.towns || []).length}</b><span>towns named</span></div></div>
-    ${(t.top || []).length ? `<table><tr><th>Second-tier supplier</th><th class="r">Subawards</th></tr>${t.top.slice(0, 8).map((x) => `<tr><td>${esc(x.recipient)}${x.primes ? `<small>under ${esc(x.primes)}</small>` : ""}</td><td class="r num">${money(x.amount)}</td></tr>`).join("")}</table>` : ""}
-    ${(t.towns || []).length ? `<p class="fine">Towns: ${t.towns.slice(0, 8).map((x) => `${esc(x.name)} ${money(x.amount)}`).join(" · ")}${t.towns.length > 8 ? ` · and ${t.towns.length - 8} more` : ""}.</p>` : ""}
-    <p class="fine">${esc(t.note || "Source: USAspending.gov subaward reports. Subawards are reported by prime contractors, are part of prime obligations and are never added to them.")}</p></section>`;
+      <div class="kpi"><b class="num">${t.towns_total ?? (t.towns || []).length}</b><span>towns named</span></div></div>
+    <p class="fine"><b>Part of prime obligations, never added to them.</b> ${esc(t.caveat || "")}</p>
+    ${(t.top || []).length ? `<table><tr><th>Second-tier supplier</th><th class="r">Subawards</th></tr>${t.top.map((x) => `<tr><td>${esc(x.recipient)}<small>${x.primes ? `under ${esc(x.primes)}` : ""}${x.towns?.length ? ` · ${esc(x.towns.join(", "))}` : ""}</small></td><td class="r num">${money(x.amount)}</td></tr>`).join("")}</table>` : ""}
+    ${(t.towns || []).length ? `<p class="fine">Towns: ${t.towns.slice(0, 8).map((x) => `${esc(x.name)} ${money(x.amount)}${x.confidence === "county" ? " (not placed on the map)" : ""}`).join(" · ")}${t.towns_total > 8 ? ` · and ${t.towns_total - 8} more` : ""}.</p>` : ""}
+    <p class="fine">${esc(t.note || "")} Source: USAspending.gov subaward reports.</p></section>`;
 }
 function closeDrawer() {
   S.selected = null; S.panel = null; if (S.mapReady) MapView.setSelected(null); $("#drawer").hidden = true; renderRank();

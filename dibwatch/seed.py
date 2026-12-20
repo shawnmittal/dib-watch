@@ -215,7 +215,7 @@ def main(argv):
             except Exception as e:   # a later feed that is down must not undo the base seed; the summary says which
                 failed.append(name); log(f"  FAILED: {type(e).__name__}: {str(e)[:300]}"); continue
         set_meta(f"seeded:{name}", C.utcnow().strftime("%Y-%m-%d %H:%M UTC"))
-    set_meta("seeded_at", C.utcnow().strftime("%Y-%m-%d %H:%M UTC"))
+    if any(a.partition(":")[0] in STEPS for a in (argv or DEFAULT)): set_meta("seeded_at", C.utcnow().strftime("%Y-%m-%d %H:%M UTC"))   # a run of feed steps alone does not re-date the base data
     log("done" if not failed else f"done, with failures: {failed}")
     if failed and not if_empty: sys.exit(1)
 

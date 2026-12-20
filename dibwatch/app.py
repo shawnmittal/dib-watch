@@ -163,6 +163,12 @@ SEEDED_ROWS = (("usaspending", "USAspending contract totals", "spend", "County t
                ("datacommons", "Data Commons workforce figures", "dc", "Read by the seed job, and once per county when it is first opened."),
                ("fema", "FEMA disaster declarations", "fema", "Read by the seed job."))
 
+def feed_counts(name):
+    """A feed's own counts as it last stored them, for the time between a restart and the first pass."""
+    f = FEEDS.get(name)
+    try: return f.counts() if f and hasattr(f, "counts") else {}
+    except Exception: return {}
+
 def feed_status():
     """One line per outside source: when it last answered, when it last failed and why.
     state: 'failing' when the last failure is newer than the last success; 'off' when its poller is not running on this
@@ -174,16 +180,17 @@ def feed_status():
         ok, bad = m.get(f"app:polled:{name}") or m.get(f"seeded:{name}"), m.get(f"app:poll_failed:{name}")
         failing = bool(bad) and (not ok or bad[:16] > ok[:16]); age = _age(ok)
         rows.append({"id": name, "label": p["label"], "note": p["note"], "last_success": ok, "last_failure": bad, "error": m.get(f"app:poll_error:{name}") if bad else None,
-                     "warning": p["warning"], "polling": p["on"], "every_seconds": p["every_seconds"], "counts": p["counts"],
+                     "warning": p["warning"], "polling": p["on"], "every_seconds": p["every_seconds"], "counts": p["counts"] or feed_counts(name),
                      "state": "off" if not p["on"] else "failing" if failing else "stale" if age is None or age > STALE_AFTER * p["every_seconds"] + 600 else "ok"})
     for name, label, step, note in SEEDED_ROWS:
         rows.append({"id": name, "label": label, "note": note, "last_success": m.get(f"seeded:{step}") or m.get("seeded_at"), "last_failure": None, "error": None, "warning": None,
                      "polling": False, "every_seconds": None, "counts": {}, "state": "seeded"})
     for f in FEEDS.values():   # a feed with a seed step and no poller: second-tier data and the like
         if f.NAME in POLLERS or not hasattr(f, "seed"): continue
-        done = m.get(f"seeded:{f.NAME}")
-        rows.append({"id": f.NAME, "label": f.LABEL, "note": f.NOTE, "last_success": done, "last_failure": None, "error": None, "warning": None, "polling": False, "every_seconds": None,
-                     "counts": {}, "state": "seeded" if done else "absent"})
+        own = f.summary() if hasattr(f, "summary") else {}   # a feed that records its own loads says when the last one worked and failed
+        done = m.get(f"seeded:{f.NAME}") or (own.get("last_success") if own.get("loaded") else None)
+        rows.append({"id": f.NAME, "label": f.LABEL, "note": f.NOTE, "last_success": done, "last_failure": own.get("last_failure"), "error": own.get("error"), "warning": None, "polling": False, "every_seconds": None,
+                     "counts": f.counts() if hasattr(f, "counts") and done else {}, "state": "failing" if own.get("state") == "failing" else "seeded" if done else "absent"})
     return rows
 
 def poll_view():
@@ -321,10 +328,16 @@ def volcano_rows(fips):
         out.append({"volcano": r["volcano"], "kind": r["kind"], "level": r["level"], "raw_level": r["raw_level"], "source": r["source"], "sent": r["sent"], "url": r["url"], "km": c["km"], "basis": c["basis"]})
     return out
 
-def second_tier(fips):
-    """The county's second tier from subaward reports, or None when that feed has not been seeded."""
+def second_tier(fips, view="all"):
+    """The county's second tier from subaward reports, in the shape the panel draws; None when that feed has not been loaded.
+    In a sector view it is the part under prime awards of that sector."""
     f = FEEDS.get("subawards")
-    return f.county(fips) if f else None
+    if not f or not f.summary()["loaded"]: return None
+    t = f.county(fips, view if view in {s["id"] for s in C.SECTORS} else "all", n=8)
+    return {"view": t["view"], "held": t["held"], "total": t["subaward_usd"], "records": t["records"], "subrecipients": t["subrecipients"], "primes": t["primes"],
+            "top": [{"recipient": s["subrecipient"], "amount": s["subaward_usd"], "primes": ", ".join(u["prime_recipient"] for u in s["under"] if u.get("prime_recipient")), "towns": s["towns"]} for s in t["top_subrecipients"]],
+            "towns": [{"name": x["name"], "state": x["state"], "amount": x["subaward_usd"], "subrecipients": x["subrecipients"], "confidence": x["confidence"]} for x in t["towns"]], "towns_total": t["towns_total"],
+            "performed": t.get("performed_usd"), "by_address": t.get("by_address_usd"), "period": t["period"], "caveat": t["caveat"], "note": t["note"]}
 
 @app.get("/api/county/{fips}", dependencies=READ)
 def county(fips: str, sector: str = "", u: dict = Depends(U.active)):
@@ -353,7 +366,7 @@ def county(fips: str, sector: str = "", u: dict = Depends(U.active)):
             "awards": q(f"SELECT award_id, recipient, amount, description, start_date, end_date, internal_id FROM {t['awards']} WHERE sector=? AND fips=? ORDER BY amount DESC", [sid, fips]),
             "hazards": q("SELECT disaster_number, incident_type, declaration_type, fy, title, declared FROM hazards WHERE fips=? ORDER BY declared DESC", [fips]),
             "alerts": [a for a in A.mark(A.current(scope_of(sid)), marks.seen(u["username"])) if any(c["fips"] == fips for c in a["counties"])],   # the scope of the view actually shown
-            "volcanoes": volcano_rows(fips), "second_tier": second_tier(fips)}
+            "volcanoes": volcano_rows(fips), "second_tier": second_tier(fips, sid)}
 
 @app.get("/api/search", dependencies=READ)
 def search(term: str = Query("", alias="q"), view: str = ""):
