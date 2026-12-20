@@ -21,7 +21,7 @@ def run(code, file_text, **env):
     if file_text is None: f.unlink(missing_ok=True)
     else: f.write_text(file_text)
     e = {k: v for k, v in os.environ.items() if k not in NAMES}
-    e.update(DIB_ENV_FILE=str(f), PYTHONPATH=str(ROOT), PYTHONDONTWRITEBYTECODE="1", **env)
+    e.update(DIB_ENV_FILE=str(f), PYTHONPATH=os.pathsep.join(x for x in (str(ROOT), os.environ.get("PYTHONPATH")) if x), PYTHONDONTWRITEBYTECODE="1", **env)   # the code first, then wherever the packages are (the image keeps them on PYTHONPATH)
     out = subprocess.run([sys.executable, "-c", code], cwd=tmp, env=e, capture_output=True, text=True)
     if out.returncode: return f"exit {out.returncode}: {out.stderr.strip()[-300:]}"
     return json.loads(out.stdout.strip().splitlines()[-1])
