@@ -173,16 +173,16 @@ the command line.
 The image is built on Red Hat's Universal Base Image 10 (Python 3.12). It runs as user 10001 with a read-only root
 file system; everything it writes goes to one volume at `/data`.
 
-Each release is published as `ghcr.io/shawnmittal/dib-watch:<version>` (the manifests use `0.2.3`). To build your own:
+Each release is published as `ghcr.io/shawnmittal/dib-watch:<version>` (the manifests use `0.2.5`). To build your own:
 
-    docker build -t registry.example.com/dib-watch:0.2.3 .       # podman works the same
-    docker push registry.example.com/dib-watch:0.2.3
+    docker build -t registry.example.com/dib-watch:0.2.5 .       # podman works the same
+    docker push registry.example.com/dib-watch:0.2.5
 
 To try it on one machine without Kubernetes:
 
     docker run --rm -p 127.0.0.1:8600:8600 -v dibwatch:/data --read-only --tmpfs /tmp --cap-drop ALL \
       -e DC_API_KEY=<key> -e DIB_ADMIN_USER=admin -e DIB_ADMIN_PASSWORD='<12 characters or more, one-time>' \
-      --entrypoint sh registry.example.com/dib-watch:0.2.3 \
+      --entrypoint sh registry.example.com/dib-watch:0.2.5 \
       -c 'python -m dibwatch.seed --if-empty && exec python -m uvicorn dibwatch.app:app --host 0.0.0.0 --port 8600'
 
 For a cluster, the manifests are in `deploy/k8s/`:
@@ -242,9 +242,9 @@ way. To run them yourself:
 
     trivy fs --scanners vuln,secret --file-patterns 'pip:requirements\.lock' .
     trivy config --ignorefile .trivyignore .
-    trivy image --scanners vuln,secret,misconfig registry.example.com/dib-watch:0.2.3
+    trivy image --scanners vuln,secret,misconfig registry.example.com/dib-watch:0.2.5
 
-At the last run (Trivy 0.77.0, 2026-12-19) all three were clean: no known vulnerability in the base image or in the 15
+At the last run (Trivy 0.77.0, 2026-12-20) all three were clean: no known vulnerability in the base image or in the 15
 pinned Python packages, no secret, and no misconfiguration in the Dockerfile or the manifests. One check is switched
 off in `.trivyignore`, with the reason written beside it. A clean scan covers known advisories in packages and common
 configuration mistakes; it does not review the application's own code. Rebuild on a newer base image digest from
@@ -332,25 +332,36 @@ core per file. GDELT data is free to use with attribution: the dashboard and eve
 
 ## Model-written queries
 
-The model's SQL runs under five guards, set up in `dibwatch/db.py`:
+The model's SQL runs under these guards, set up in `dibwatch/db.py`:
 
 1. At startup the app turns off the database engine's file and network access and freezes its settings (`lockdown()`).
    The seed job does not, because it loads tables from files.
 2. Only one statement is accepted, it must be a SELECT, and it may not name the engine's own catalog functions,
    settings, PRAGMA or the Postgres-style catalog (`pg_settings` and the rest), nor the functions that run SQL held in
-   a string (`query()`, `query_table()`), which would let it spell those names in pieces. This check reads the
-   query's text, so it is the weakest of the guards; what it protects is the path of the database file, not the data.
-3. It may not use functions that build huge values (`repeat`, `lpad`, `string_agg`, `list`, `range` and their kin) or
+   a string (`query()`, `query_table()`), which would let it spell those names in pieces. A name is refused however
+   the call is written: SQL allows a comment or quotes between a function's name and its bracket, so the statement's
+   calls are also read with the engine's own tokenizer, and block comments (`/* */`) are refused outright.
+3. It may call only the functions on a list (`db.ALLOWED`: about 150 ordinary aggregate, window, number, text, date
+   and JSON-reading functions) and the app's own three (`usd`, `pct`, `county_label`). A list of forbidden names
+   lost three times to a function nobody had listed, among them one that runs SQL held in a string and one that
+   could stop the server, so the list now says what is allowed. The model is told which name was refused and writes
+   the query another way. One false refusal is known: a column list after a name, as in `WITH x(a, b) AS (...)`.
+   Checks 2 and 3 read the query's text, so they are the weakest of the guards; what they protect is the path of
+   the database file and the server staying up, not the data.
+4. It may not use functions that build huge values (`repeat`, `lpad`, `string_agg`, `list`, `range` and their kin) or
    recursive queries. The engine's memory limit does not cover what one expression builds, and one such query could
    take gigabytes in a second and get the process killed.
-4. It runs inside a read-only transaction that is rolled back.
-5. The engine is asked for at most 101 rows, and 100 go back to the model.
-6. It is stopped after 6 seconds, or sooner if the process's memory grows by more than 500 MB while it runs.
+5. It runs inside a read-only transaction that is rolled back.
+6. The engine is asked for at most 101 rows, and 100 go back to the model.
+7. It is stopped after 6 seconds, or sooner if the process's memory grows by more than 500 MB while it runs.
 
 The model also cannot plant a web link in an answer: the page turns an address into a link only if one of that
-answer's lookups returned it, so a crafted headline cannot make the dashboard show a link that carries data away.
+answer's lookups returned it in a field the app itself names as a link (`url`, `source_url` and the like), and from a
+model-written query only if the database holds that address as a link. An address that merely appears in a headline
+or a contract description, or that a query made up, stays plain text, so a crafted headline cannot make the dashboard
+show a link that carries data away.
 
-`.venv/bin/python tools/guard_test.py` tries about 85 hostile statements (file reads, network reads, writes, setting
+`.venv/bin/python tools/guard_test.py` tries about 115 hostile statements (file reads, network reads, writes, setting
 changes, engine internals that reveal file paths, attempts on the accounts file) against a temporary copy of the
 seeded database and exits non-zero if any gets through. Run the seed job first.
 
@@ -440,9 +451,9 @@ estimates, and a news signal is an unverified headline, not a confirmed event.
 - A replay is shared by everyone signed in, so two analysts cannot run different replays at once.
 - The sign-in code has its own test (`tools/auth_test.py`) and the automated scans above, and one review by a second
   AI model, whose findings were checked and fixed. It has not had a security review by a person.
-- The list of refused value-building functions is a list: a signed-in user who finds one that is not on it may
-  still be able to make one query use a lot of memory. The memory watch is the backstop; the pod restarts if both fail,
-  and no data is lost.
+- A model-written query may call only listed functions, but plain SQL can still build a lot: a signed-in user may
+  still be able to make one query use a lot of memory (joining a table to itself and gluing text together). The
+  memory watch is the backstop; the pod restarts if both fail, and no data is lost.
 - The question bar's earlier turns are sent by the browser, so a user can put words in the model's mouth in their own
   session. It affects only their own answers.
 - A question that is waiting on the model or on a data source when its browser tab closes keeps its place (one of

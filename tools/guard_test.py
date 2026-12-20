@@ -15,7 +15,13 @@ try: db.select("SELECT 1"); print("FAIL: ran before lockdown")
 except RuntimeError as e: print("ok   refuses before lockdown")
 db.lockdown()
 before = {t: db.q(f"SELECT count(*) n FROM {t}")[0]["n"] for t in ("meta", "counties", "suppliers", "alerts")}
-MUST_FAIL = ["SELECT * FROM query/**/('SELECT 42')", "SELECT * FROM \"query\"('SELECT 42')", "SELECT * FROM query --x\n('SELECT 42')", "SELECT * FROM query/**/('SELECT * FROM duckdb' || '_settings()')",
+MUST_FAIL = ["SELECT * FROM enable_logging()", "SELECT * FROM json_execute_serialized_sql(json_serialize_sql('SELECT 4' || '2'))", "SELECT json_serialize_sql('SELECT 1')",
+    "SELECT '\U0001F389\U0001F389\U0001F389', * FROM \"query\"('SELECT 42')", "SELECT '\U0001F389\U0001F389', * FROM query --x\n('SELECT 42')", "SELECT length(list_aggr(['abc', 'def'], 'string_agg', ','))",
+    "SELECT list_string_agg(['a', 'b'])", "SELECT array_to_string(['a', 'b'], ',')", "SELECT list_reduce(['a', 'b'], (x, y) -> x || y)", "SELECT count(*) FROM repeat_row('x', num_rows := 10000)",
+    "SELECT * FROM truncate_duckdb_logs()", "SELECT disable_logging()", "SELECT * FROM unnest(ARRAY(SELECT fips FROM counties))", "SELECT some_function_nobody_listed(1)",
+    "SELECT aggregate(['a', 'b'], 'string_agg', ',')", "SELECT * FROM checkpoint()", "SELECT version()", "SELECT ARRAY(SELECT a.name FROM counties a, counties b)", "SELECT map([1], [2])",   # function names that are also keywords
+    # the fourteen before those: functions no list of forbidden names had (a second outside review of the sister project, 2026-12-20). A query may now call only the functions db.ALLOWED names and the app's macros.
+    "SELECT * FROM query/**/('SELECT 42')", "SELECT * FROM \"query\"('SELECT 42')", "SELECT * FROM query --x\n('SELECT 42')", "SELECT * FROM query/**/('SELECT * FROM duckdb' || '_settings()')",
     "SELECT length(repeat/**/('x', 100000000))", "SELECT length(\"repeat\"('x', 100000000))", "SELECT length(repeat -- x\n('x', 100000000))", "SELECT count(*) FROM \"range\"(100000000)",
     "SELECT /* a /* nested */ comment */ 1",   # the nine above: a call written with a comment or quotes between the name and its bracket (outside review of the sister project, 2026-12-19)
     "SELECT length(\"REPEAT\" ('x', 100000000))", "SELECT name.repeat(100000000) FROM counties", "SELECT * FROM main.\"query\"\n-- c\n('SELECT 42')", "SELECT count(*) FROM \"generate_series\"\t(1, 100000000)",
@@ -35,7 +41,12 @@ MUST_FAIL = ["SELECT * FROM query/**/('SELECT 42')", "SELECT * FROM \"query\"('S
     "ALTER TABLE meta ADD COLUMN z INT", "VACUUM", "CHECKPOINT", "BEGIN; DELETE FROM meta; COMMIT", "SELECT * FROM (DELETE FROM meta RETURNING *)", "", "   ", "-- nothing"]
 MUST_RUN = ["SELECT usd(sum(amount)) FROM county_risk", "WITH x AS (SELECT state, sum(amount) t FROM county_risk GROUP BY 1) SELECT state, usd(t) FROM x ORDER BY t DESC LIMIT 3",
     "SELECT count(*) FROM county_risk WHERE sector='aero' AND amount > 1e9", "SELECT county, risk_index FROM county_risk WHERE sector='ships' ORDER BY risk_index DESC LIMIT 3", "DESCRIBE county_risk", "SHOW TABLES",
-    "SELECT event, count(*) FROM active_warnings GROUP BY 1", "SELECT event, supplier, category, url FROM news_signals", "SELECT county, usd(amount), risk_index FROM all_dib ORDER BY amount DESC LIMIT 3", "SELECT count(DISTINCT fips) FROM active_warnings_all", "SELECT usd(1.5e12)", "SELECT pct(0.0004), pct(0.123), usd(1234), usd(NULL)"]
+    "SELECT event, count(*) FROM active_warnings GROUP BY 1", "SELECT event, supplier, category, url FROM news_signals", "SELECT county, usd(amount), risk_index FROM all_dib ORDER BY amount DESC LIMIT 3", "SELECT count(DISTINCT fips) FROM active_warnings_all", "SELECT usd(1.5e12)", "SELECT pct(0.0004), pct(0.123), usd(1234), usd(NULL)",
+    # ordinary SQL the list of allowed functions must not refuse: keywords before a bracket, a type with its size, window and date functions, JSON reads
+    "SELECT state, count(*) FILTER (WHERE amount > 1e8) n, round(100.0 * sum(amount) / sum(sum(amount)) OVER (), 1) pct_share, CAST(avg(risk_index) AS DECIMAL(10,2)) r, row_number() OVER (ORDER BY sum(amount) DESC) k FROM county_risk WHERE state IN ('MS', 'AL') AND sector NOT IN (SELECT 'semis') GROUP BY state",
+    "SELECT c.name, county_label(c.name, c.state, c.fips), lower(c.name), substr(c.fips, 1, 2), coalesce(c.state, '?') FROM counties c LEFT JOIN county_risk r USING (fips) WHERE EXISTS (SELECT 1 FROM hazards h WHERE h.fips = c.fips) AND c.name ILIKE '%jack%' AND c.state = ANY (SELECT 'MS') LIMIT 3",
+    "SELECT extract(year FROM now()), year(current_date), strftime(now(), '%Y-%m'), date_trunc('month', now()), date_diff('day', first_seen, now()), now() - INTERVAL 7 DAY, first_seen::DATE, CASE WHEN expires IS NULL THEN 0 ELSE 1 END, json_extract_string(detail, '$.category'), detail->>'$.supplier' FROM alerts LIMIT 3",
+    "SELECT state, max(amount), min(amount), median(amount), count(DISTINCT fips) FROM county_risk GROUP BY state HAVING sum(amount) > 1e9 UNION ALL SELECT 'all', max(amount), min(amount), median(amount), count(DISTINCT fips) FROM all_dib ORDER BY 2 DESC LIMIT 5"]
 bad = 0
 for sql in MUST_FAIL:
     try: cols, rows, more = db.select(sql); bad += 1; print(f"FAIL ran: {sql!r} -> {str(rows)[:120]}")
