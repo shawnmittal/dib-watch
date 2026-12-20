@@ -215,6 +215,7 @@ all_dib(fips, county, state, amount, share, spend_rank, risk_index, concentratio
 all_suppliers(fips, recipient, uei, amount, share_of_county) and all_awards(fips, award_id, recipient, amount, description, start_date, end_date): the same as suppliers and awards but across every industry, held only for the 25 largest counties plus counties opened since. Never add them to suppliers or awards.
 active_warnings_all(same columns as active_warnings): the same warnings over every county holding at least $25M of Defense contracts of any kind. Join it to all_dib.
 news_signals(alert_id, event, supplier, category, headline, url, articles, is_replay, status, first_article, clears, fips, supplier_spend): unverified news signals open now, one row per signal and county (fips is NULL when the coverage names no tracked site). supplier_spend is NULL for a signal raised on a county rather than a supplier.
+volcano_notices(notice_id, origin, kind, volcano, level, alert_level, colour_code, raw_level, headline, sent, onset, expires, url, is_current) and volcano_notice_counties(notice_id, fips, km, basis): USGS alert levels for US volcanoes (kind volcano) and Washington ash advisories (kind ash) with the counties each is tied to; km is from the volcano to the county's centre. Filter on is_current. level is none, green, yellow, orange or red; only orange and red raise an alert.
 counties(fips, name, state, lon, lat): all 3,220 counties.
 sector is one of: aero, ships, vehicles, munitions, semis. The tables with a sector column hold only those five.
 Helpers: usd(x) formats dollars as '$1.23B'; pct(x) formats a 0-to-1 fraction as '12.3%'. Return money through usd() and fractions through pct(), and ORDER BY the raw column.""".replace("$25M", f"${C.SPEND_FLOOR/1e6:.0f}M")
@@ -226,7 +227,7 @@ def query_database(sql, purpose=None):
         return v if isinstance(v, (int, str, bool, type(None))) else str(v)
     low = sql.lower()
     src = [name for name, keys in (("USAspending.gov", ("county_risk", "county_spend", "suppliers", "awards", "all_dib", "all_spend")), ("FEMA OpenFEMA", ("hazards", "n_disasters", "hazard")),
-                                    ("Data Commons (BLS, Census)", ("county_stats", "county_series", "workforce", "lf_change", "mfg_share")), ("National Weather Service", ("active_warnings", "alerts")), ("GDELT Project news (unverified)", ("news_signals",)))
+                                    ("Data Commons (BLS, Census)", ("county_stats", "county_series", "workforce", "lf_change", "mfg_share")), ("National Weather Service", ("active_warnings", "alerts")), ("USGS Volcano Hazards Program; Washington VAAC", ("volcano_notice",)), ("DIB-Watch alert history", ("alert_changes", "alert_history")), ("GDELT Project news (unverified)", ("news_signals",)))
            if any(k in low for k in keys)]
     return {"columns": cols, "rows": [[tidy(v) for v in r] for r in rows], "row_count": len(rows),
             "note": "Only the first 100 rows are shown. Aggregate or add LIMIT." if more else None}, src
@@ -312,7 +313,7 @@ TOOLS = [
     (find_supplier, "Find a prime contractor by name and list the counties and sectors where it performs monitored work, plus its whole Defense contract spend in the largest counties.",
      dict(P(name={"type": "string", "description": "Part of the company name, e.g. Huntington Ingalls"}), required=["name"]), "Searching suppliers"),
     (weather_warnings, "Official warnings now in effect over monitored counties (National Weather Service warnings, and volcano notices when one is raised), new or changed first, with the level, the spend under each and any second-tier sites inside the warned area. With no sector it counts the five sectors added up; with sector 'all' it counts every Defense contract and covers many more counties. Includes replayed past events when a replay is running.",
-     P(sector=dict(SECTOR_P, description="Optional: count only this sector's spend, or all for every Defense contract")), "Checking weather warnings"),
+     P(sector=dict(SECTOR_P, description="Optional: count only this sector's spend, or all for every Defense contract")), "Checking warnings"),
     (alert_changes, "What changed in the alerts lately: every alert opened, back after ending, raised or lowered in level, closed or acknowledged in the last days, newest first. Use it for questions like what is new since yesterday or what ended today.",
      P(days={"type": "integer", "description": "How many days back, 1 to 30; default 2"}), "Reading alert changes"),
     (news_signals, "Unverified news signals open now: headlines that name a tracked supplier and report a disruption (explosion, fire, strike, layoffs, closure, cyberattack), or a burst of incident headlines located in one monitored county. Each has the top headline with its link, the counties and the spend involved.",
@@ -339,7 +340,9 @@ What the system holds:
 - Department of Defense prime contract obligations by county of performance for {C.WINDOW_LABEL} (USAspending.gov), in five sectors:
 {sectors}{whole}
 - A risk index from 0 to 100 per county and sector: {wt['concentration']:.0%} concentration (reaches 100 when a county holds {C.FULL_AT:.0%} of the sector's national spend, or {C.ALL['full_at']:.0%} of all Defense contracts in the whole-base view), {wt['workforce']:.0%} workforce (context only, not validated), {wt['hazard']:.0%} hazard (federal disaster declarations since FY2016, COVID-19 left out).
-- Live National Weather Service warnings, counted only over counties with at least {usd(C.SPEND_FLOOR)} of spend (across the five sectors, or of all Defense contracts in the whole-base view). A replay of a past storm may be running; those warnings are marked as replays and are applied to today's spending.
+- Live National Weather Service warnings, counted only over counties with at least {usd(C.SPEND_FLOOR)} of spend (across the five sectors, or of all Defense contracts in the whole-base view). Each is one alert per event with a level (red when the source says Extreme, orange when it says Severe). A replay of a past storm may be running; those warnings are marked as replays and are applied to today's spending.
+- The life of every alert: when it was first seen, when it last changed (opened, back after ending, level raised or lowered) and when it closed. An alert is "new or changed" for {C.ALERT_ONGOING_DAYS:g} day after its last change and an "ongoing condition" after that. alert_changes lists what changed lately.
+- Volcano notices: USGS alert levels for US volcanoes and the Washington centre's ash advisories, tied to counties. Orange and red raise an alert of kind volcano; they come back from the warnings tool with the weather warnings.
 - News signals: headlines collected by the GDELT Project that name a supplier tracked in the five sectors or cluster in one of their counties, sorted by a language model. They are unverified. When you report one, call it an unverified news signal and give its top headline as a link.
 - Data Commons for any other public statistic about a place.
 
@@ -351,7 +354,7 @@ Rules:
 - Write each county as a link the first time you mention it: [Jackson County, MS](county:28059). Use the FIPS from the tool result.
 - Answer in the first sentence. Then at most six short bullets, or one small table when comparing several counties. No preamble, no closing offer, no headings.
 - Say which source a Data Commons figure comes from and its date, in a few words.
-- Use query_database for counts, totals and filters across many counties; use the other tools for one county, one supplier, the current warnings or the news signals. If a query fails, read the error, fix the SQL and try again.
+- Use query_database for counts, totals and filters across many counties; use the other tools for one county, one supplier, the current warnings, what changed lately or the news signals. If a query fails, read the error, fix the SQL and try again.
 - Call several tools at once when the lookups are independent."""
 
 # ---------- model loop ----------

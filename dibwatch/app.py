@@ -311,8 +311,23 @@ def sector(sid: str):
                 LEFT JOIN (SELECT sector, fips, arg_max(recipient, amount) recipient, max(share_of_county) share_of_county FROM {t['suppliers']} GROUP BY 1, 2) s USING (sector, fips)
                 WHERE p.sector = ? AND p.amount > 0 ORDER BY p.rank""", [sid])
 
+def volcano_rows(fips):
+    """Volcano notices in force that are tied to a county, whatever their level: yellow raises no alert but belongs on the county's panel."""
+    f = FEEDS.get("volcanoes")
+    if not f: return []
+    out = []
+    for r in f.in_force(fips):
+        c = next(c for c in r["counties"] if c["fips"] == fips)
+        out.append({"volcano": r["volcano"], "kind": r["kind"], "level": r["level"], "raw_level": r["raw_level"], "source": r["source"], "sent": r["sent"], "url": r["url"], "km": c["km"], "basis": c["basis"]})
+    return out
+
+def second_tier(fips):
+    """The county's second tier from subaward reports, or None when that feed has not been seeded."""
+    f = FEEDS.get("subawards")
+    return f.county(fips) if f else None
+
 @app.get("/api/county/{fips}", dependencies=READ)
-def county(fips: str, sector: str = ""):
+def county(fips: str, sector: str = "", u: dict = Depends(U.active)):
     co = q("SELECT * FROM counties WHERE fips=?", [fips])
     if not co: raise HTTPException(404, "Unknown county")
     part = lambda t: f"""SELECT p.sector, p.amount, p.share, p.rank, k.concentration, k.workforce, k.hazard, k.mfg_share, k.lf_change, k.n_disasters
@@ -337,7 +352,8 @@ def county(fips: str, sector: str = ""):
             "suppliers": q(f"SELECT recipient, uei, amount, share_of_county FROM {t['suppliers']} WHERE sector=? AND fips=? ORDER BY amount DESC", [sid, fips]),
             "awards": q(f"SELECT award_id, recipient, amount, description, start_date, end_date, internal_id FROM {t['awards']} WHERE sector=? AND fips=? ORDER BY amount DESC", [sid, fips]),
             "hazards": q("SELECT disaster_number, incident_type, declaration_type, fy, title, declared FROM hazards WHERE fips=? ORDER BY declared DESC", [fips]),
-            "alerts": [a for a in A.current(scope_of(sid)) if any(c["fips"] == fips for c in a["counties"])]}   # the scope of the view actually shown
+            "alerts": [a for a in A.mark(A.current(scope_of(sid)), marks.seen(u["username"])) if any(c["fips"] == fips for c in a["counties"])],   # the scope of the view actually shown
+            "volcanoes": volcano_rows(fips), "second_tier": second_tier(fips)}
 
 @app.get("/api/search", dependencies=READ)
 def search(term: str = Query("", alias="q"), view: str = ""):

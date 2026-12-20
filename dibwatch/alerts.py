@@ -335,6 +335,7 @@ def brief(alert_id, scope="focus"):
              f"- In effect: {a['effective']} to {a['expires']}" if a["is_replay"] else f"- In effect: {in_effect(a)}"]
     if not a["is_replay"]: lines.append(_life(a))
     if d.get("areas"): lines.append(f"- Areas named by the source: {d['areas']}")
+    if d.get("counties_note"): lines.append(f"- How the counties are tied: {d['counties_note']}" + (f" {d['level_note']}" if d.get("level_note") else ""))
     if d.get("footprint") == "polygon": lines.append("- The source drew an area for this event. It is smaller than the counties listed; the counties are those it touches.")
     lines += [f"- {what} in affected counties ({C.WINDOW_LABEL}): {_usd(a['dollars_at_risk'])}",
               f"- Counties above the ${C.SPEND_FLOOR/1e6:.0f}M floor: {a['county_count']}", f"- Known suppliers in those counties: {a['supplier_count']}", "", "## Counties", ""]

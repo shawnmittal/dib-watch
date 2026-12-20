@@ -30,7 +30,7 @@ const MapView = (() => {
 
   let cv, ctx, W = 0, H = 0, dpr = 1, counties = [], states = [], byFips = new Map(), cb = {};
   let view = { k: 1, x: 0, y: 0 }, scores = new Map(), rings = [], selected = null, pulse = true, ready = false, anim = null;
-  let al = { red: new Set(), orange: new Set(), quiet: new Set(), news: new Set() }, areaSrc = [], areas = [], siteSrc = [], sites = [], hotSite = null;
+  let al = { red: new Set(), orange: new Set(), quiet: new Set(), news: new Set() }, areaSrc = [], areas = [], siteSrc = [], sites = [], hotSite = null, pointSrc = [], points = [];
   const KMAX = 14;
   const regionAt = (lon, lat) => (lat > 50 && (lon < -129 || lon > 0)) ? "AK" : (lat < 23.5 && lon < -154) ? "HI" : (lat < 19.5 && lon > -68.5) ? "PR" : "main";
 
@@ -73,6 +73,7 @@ const MapView = (() => {
       return { path, level: a.level };
     });
     sites = siteSrc.filter((t) => t.lon != null && t.lat != null).map((t) => { const [x, y] = point(t.lon, t.lat, t.state); return { x, y, src: t }; });
+    points = pointSrc.filter((t) => t.lon != null && t.lat != null).map((t) => { const [x, y] = point(t.lon, t.lat); return { x, y, src: t }; });
   }
 
   function draw() {
@@ -106,6 +107,10 @@ const MapView = (() => {
     for (const r of rings) { ctx.beginPath(); ctx.arc(r.x, r.y, r.r / Math.sqrt(k), 0, 2 * Math.PI); ctx.fill(); ctx.stroke(); }
     const sel = selected && byFips.get(selected);
     if (sel) { ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 2.5 / k; ctx.stroke(sel.path); }
+    for (const t of points) {   // where an event starts from: a volcano. A triangle in the alert's colour
+      const r = 8 / Math.sqrt(k); ctx.lineWidth = 1.5 / k; ctx.strokeStyle = "#06090d"; ctx.fillStyle = t.src.level === "red" ? "#ff5a52" : t.src.level === "orange" ? "#f0a44b" : "#e8d15a";
+      ctx.beginPath(); ctx.moveTo(t.x, t.y - r); ctx.lineTo(t.x + r * 0.9, t.y + r * 0.7); ctx.lineTo(t.x - r * 0.9, t.y + r * 0.7); ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
     for (const t of sites) {   // sites tied to an alert: a square, filled when inside the source's own area
       const r = (t === hotSite ? 5 : 3.5) / Math.sqrt(k);
       ctx.lineWidth = 1.2 / k; ctx.strokeStyle = "#06090d"; ctx.fillStyle = t.src.inside ? "#ffd36b" : "rgba(255,211,107,0.35)";
@@ -201,6 +206,7 @@ const MapView = (() => {
     setAlerts(sets) { al = { red: new Set(), orange: new Set(), quiet: new Set(), news: new Set(), ...sets }; draw(); },   // county sets by how they are drawn
     setAreas(list) { areaSrc = list || []; if (ready) { place(); draw(); } },   // [{rings: [[[lon, lat], ...], ...], level}]: areas the sources drew
     setSites(list) { siteSrc = list || []; hotSite = null; if (ready) { place(); draw(); } },   // [{lon, lat, state, inside, ...}]: sites tied to alerts
+    setPoints(list) { pointSrc = list || []; if (ready) { place(); draw(); } },   // [{lon, lat, level}]: where an event starts from
     reset() { glide({ k: 1, x: 0, y: 0 }); },
     setSelected(fips) { selected = fips; draw(); },
     focus(fips) { const c = byFips.get(fips); if (!c) return; const k = Math.max(view.k, c.reg === "main" ? 3.2 : 2), cx = (c.box[0] + c.box[2]) / 2, cy = (c.box[1] + c.box[3]) / 2; glide({ k, x: W * 0.4 - cx * k, y: H / 2 - cy * k }); },

@@ -154,7 +154,7 @@ async function initMap() {
     <div class="key"><span class="ring"></span>ring size: spend in this view</div>
     <div class="key"><span class="al red"></span>red alert, new or changed</div><div class="key"><span class="al orange"></span>orange alert, new or changed</div>
     <div class="key"><span class="al quiet"></span>ongoing condition</div><div class="key"><span class="al area"></span>area drawn by the source</div>
-    <div class="key"><span class="st"></span>second-tier site near an alert</div><div class="key"><span class="nw"></span>news signal, unverified</div>`;
+    <div class="key"><span class="vo"></span>volcano with a notice in force</div><div class="key"><span class="st"></span>second-tier site near an alert</div><div class="key"><span class="nw"></span>news signal, unverified</div>`;
   await MapView.init($("#map"), {
     hover(p, x, y, site) {
       const tip = $("#tip"); if (!p && !site) { tip.hidden = true; return; }
@@ -188,6 +188,7 @@ function paintAlerts() {
   if (!S.mapReady) return;
   MapView.setAlerts({ red, orange, quiet, news });
   MapView.setAreas(S.alerts.filter((a) => top(a) && a.geometry).map((a) => ({ rings: ringsOf(a.geometry), level: a.level })));
+  MapView.setPoints(S.alerts.filter((a) => HAZ(a) && a.status === "OPEN" && a.lon != null && a.detail?.origin_name).map((a) => ({ lon: a.lon, lat: a.lat, level: a.level, name: a.detail.origin_name })));
   const seen = new Set();   // a site under two alerts is drawn once
   MapView.setSites(S.alerts.filter(top).flatMap((a) => (a.near || []).map((st) => ({ ...st, alert: a.event }))).filter((st) => !seen.has(st.site_id) && seen.add(st.site_id)));
 }
@@ -301,6 +302,7 @@ function hazardCard(a, opt = {}) {   // opt.quiet: an ongoing condition, shorter
     ${opt.quiet || !a.headline ? "" : `<div class="cos clamp" title="${esc(a.headline)}">${esc(a.headline)}</div>`}
     <div class="cos">${cos.slice(0, 4).map((c) => `<a data-f="${c.fips}">${esc(c.name)}, ${c.state}</a> ${money(c.total)}`).join(" · ")}${cos.length > 4 ? ` · and ${cos.length - 4} more` : ""}</div>
     <div class="cos win">${a.county_count} ${isAll() ? "" : "monitored "}${a.county_count > 1 ? "counties" : "county"}${isAll() && !a.supplier_count ? "" : ` · ${a.supplier_count} known suppliers`} · ${a.is_replay ? `until ${utc(a.expires)}` : `in effect ${inEffect(a)}`}</div>
+    ${!opt.quiet && d.counties_note ? `<div class="cos why clamp" title="${esc(d.counties_note)}">${esc(d.counties_note)}${d.level_note ? ` ${esc(d.level_note)}` : ""}</div>` : ""}
     ${opt.quiet ? "" : siteLine(a)}${lifeLine(a)}
     ${opt.compact ? "" : `<div class="act">${ackPart(a)}${briefBtn(a)}</div>`}</div>`;
 }
@@ -479,6 +481,9 @@ async function openCounty(fips, fly = false) {
   dr.innerHTML = `
     <header><div><h1>${esc(c.name)}, ${c.state}</h1><small>County FIPS ${c.fips}${st.Count_Person ? ` · population ${Math.round(st.Count_Person.value).toLocaleString()} (${esc(st.Count_Person.date)})` : ""}</small></div><button class="close">Close</button></header>
     ${d.alerts.map((a) => card(a, { compact: true })).join("")}
+    ${(d.volcanoes || []).length ? `<section><div class="sechead"><h2>Volcano notices tied to this county</h2></div><table><tr><th>Volcano</th><th>Level</th><th class="r">From county centre</th></tr>
+      ${d.volcanoes.map((v) => `<tr><td>${link(v.url, esc(v.volcano))}<small>${esc(v.kind === "ash" ? "ash advisory" : "alert level")} · ${esc(v.source)} · ${utc(v.sent)}</small></td><td><span class="tag lv ${esc(v.level)}">${esc(String(v.level).toUpperCase())}</span><small>${esc(v.raw_level || "")}</small></td><td class="r num">${v.km == null ? "n/a" : `${Math.round(v.km)} km`}<small>${esc(v.basis || "")}</small></td></tr>`).join("")}</table>
+      <p class="fine">Orange and red raise an alert; yellow is shown here only. Sources: USGS Volcano Hazards Program; Washington Volcanic Ash Advisory Center (NOAA).</p></section>` : ""}
     ${d.notes.map((n) => `<div class="empty">${esc(n)}</div>`).join("")}
     ${sec ? `<section><div class="sechead"><h2>${esc(lab(d.sector))}</h2></div>
       <div class="big"><div class="kpi"><b class="num">${money(sec.amount)}</b><span>obligated, ${esc(S.meta.window)}</span></div>
