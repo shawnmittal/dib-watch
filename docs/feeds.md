@@ -96,7 +96,9 @@ model server is the one thing not reached this way: it is the operator's own and
 
 Checked live on 2026-12-20 with one request each: `api.usaspending.gov`, `api.datacommons.org`, `www.fema.gov`,
 `api.weather.gov`, `mesonet.agron.iastate.edu`, `cdn.jsdelivr.net`, `www2.census.gov`, `volcanoes.usgs.gov`,
-`tgftp.nws.noaa.gov` and `storage.googleapis.com` (GDELT's bucket) all answered and none redirected. So no call
+`tgftp.nws.noaa.gov` and `storage.googleapis.com` (GDELT's bucket) all answered and none redirected. The feeds added since
+(`earthquake.usgs.gov`, `www.tsunami.gov`, `www.weather.gov`, `www.nhc.noaa.gov`) were checked the same day when
+each was built, and name their hosts. So no call
 lists a redirect target. A source that starts to redirect fails with a message naming where it was sent; the fix
 is one host added to that call (`redirect_hosts=`). `tools/test_http.py` checks the rules offline.
 

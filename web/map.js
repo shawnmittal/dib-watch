@@ -30,7 +30,7 @@ const MapView = (() => {
 
   let cv, ctx, W = 0, H = 0, dpr = 1, counties = [], states = [], byFips = new Map(), cb = {};
   let view = { k: 1, x: 0, y: 0 }, scores = new Map(), rings = [], selected = null, pulse = true, ready = false, anim = null;
-  let al = { red: new Set(), orange: new Set(), quiet: new Set(), news: new Set() }, areaSrc = [], areas = [], siteSrc = [], sites = [], hotSite = null, pointSrc = [], points = [];
+  let al = { red: new Set(), orange: new Set(), quiet: new Set(), news: new Set() }, areaSrc = [], areas = [], trackSrc = [], tracks = [], siteSrc = [], sites = [], hotSite = null, pointSrc = [], points = [];
   const KMAX = 14;
   const regionAt = (lon, lat) => (lat > 50 && (lon < -129 || lon > 0)) ? "AK" : (lat < 23.5 && lon < -154) ? "HI" : (lat < 19.5 && lon > -68.5) ? "PR" : "main";
 
@@ -72,6 +72,11 @@ const MapView = (() => {
         ring.forEach(([lon, lat], i) => { const [x, y] = proj(reg === "AK" && lon > 0 ? lon - 360 : lon, lat), px = f.ox + x * f.s, py = f.oy + y * f.s; i ? path.lineTo(px, py) : path.moveTo(px, py); }); path.closePath(); }
       return { path, level: a.level };
     });
+    tracks = trackSrc.filter((t) => (t.line || []).length > 1).map((t) => {   // a storm's forecast track: one line through its forecast positions, in the frame of the place it is heading for
+      const end = t.line[t.line.length - 1], reg = regionAt(end[0], end[1]), f = REG[reg].fit, proj = REG[reg].proj, path = new Path2D(), dots = [];
+      t.line.forEach(([lon, lat], i) => { const [x, y] = proj(reg === "AK" && lon > 0 ? lon - 360 : lon, lat), px = f.ox + x * f.s, py = f.oy + y * f.s; i ? path.lineTo(px, py) : path.moveTo(px, py); dots.push([px, py]); });
+      return { path, dots, level: t.level };
+    });
     sites = siteSrc.filter((t) => t.lon != null && t.lat != null).map((t) => { const [x, y] = point(t.lon, t.lat, t.state); return { x, y, src: t }; });
     points = pointSrc.filter((t) => t.lon != null && t.lat != null).map((t) => { const [x, y] = point(t.lon, t.lat); return { x, y, src: t }; });
   }
@@ -102,6 +107,10 @@ const MapView = (() => {
     for (const a of areas) {   // the area the source drew: what the warning really covers
       ctx.setLineDash([5 / k, 3 / k]); ctx.lineWidth = 1.6 / k; ctx.strokeStyle = a.level === "red" ? "#ffd7d4" : "#ffe2b8"; ctx.fillStyle = a.level === "red" ? "rgba(255,90,82,0.18)" : "rgba(240,164,75,0.14)";
       ctx.fill(a.path); ctx.stroke(a.path); ctx.setLineDash([]);
+    }
+    for (const t of tracks) {   // the forecast track inside its cone: a line, and a dot at each forecast position
+      ctx.lineWidth = 1.8 / k; ctx.strokeStyle = "#ffffff"; ctx.stroke(t.path); ctx.fillStyle = t.level === "red" ? "#ff5a52" : "#f0a44b";
+      for (const [x, y] of t.dots) { ctx.beginPath(); ctx.arc(x, y, 3 / k, 0, 2 * Math.PI); ctx.fill(); ctx.stroke(); }
     }
     ctx.fillStyle = "rgba(255,255,255,0.05)"; ctx.strokeStyle = "rgba(255,255,255,0.8)"; ctx.lineWidth = 1.2 / k;
     for (const r of rings) { ctx.beginPath(); ctx.arc(r.x, r.y, r.r / Math.sqrt(k), 0, 2 * Math.PI); ctx.fill(); ctx.stroke(); }
@@ -205,6 +214,7 @@ const MapView = (() => {
     setData(scoreMap, ringList) { scores = scoreMap; if (ready) { setRings(ringList); draw(); } else this._pending = [scoreMap, ringList]; },
     setAlerts(sets) { al = { red: new Set(), orange: new Set(), quiet: new Set(), news: new Set(), ...sets }; draw(); },   // county sets by how they are drawn
     setAreas(list) { areaSrc = list || []; if (ready) { place(); draw(); } },   // [{rings: [[[lon, lat], ...], ...], level}]: areas the sources drew
+    setTracks(list) { trackSrc = list || []; if (ready) { place(); draw(); } },   // [{line: [[lon, lat], ...], level}]: forecast tracks of storms behind an alert
     setSites(list) { siteSrc = list || []; hotSite = null; if (ready) { place(); draw(); } },   // [{lon, lat, state, inside, ...}]: sites tied to alerts
     setPoints(list) { pointSrc = list || []; if (ready) { place(); draw(); } },   // [{lon, lat, level}]: where an event starts from
     reset() { glide({ k: 1, x: 0, y: 0 }); },

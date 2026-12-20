@@ -100,13 +100,19 @@ database.
 - **Tsunami messages:** warnings, advisories and watches of the two US tsunami warning centers, read every 2
   minutes and tied to counties through the Weather Service forecast zones each message names. A warning is red, an
   advisory orange, a watch yellow; each raises an alert. The whole county is tied though only its shore is warned.
+- **Tropical cyclone forecasts:** the National Hurricane Center's forecast cone, track and wind radii for each
+  advisory, read every 30 minutes and kept, so a track that shifts can be compared. A county is tied when its
+  centre is inside the cone, within 100 km of the forecast track, or inside a forecast wind radius, and it alerts
+  when closest approach is within 72 hours: "inside the forecast cone; closest approach forecast 27 Sep 03:00Z,
+  110 kt". The level follows the forecast wind then (red from 64 kt, orange from 50, yellow from 34). The cone and
+  track are drawn on the map and second-tier sites are listed by whether they lie inside the cone.
 - **Alerts by change:** the alert column lists what is new or changed, not every condition that holds. Each alert
   keeps when it began, when this system first saw it and when it last changed (opened, back after ending, level
   raised or lowered), and every change is kept as history. "New or changed" holds what changed in the last day or
   since you last pressed "Mark all as seen"; the rest is folded away as ongoing conditions. A new install does not
   present warnings that were already days old as news. See "Alerts by change" below.
 - **What stands together:** where two or more kinds of alert are open over the same county (a weather warning beside
-  a news signal, an earthquake beside a tsunami message), the alert column opens with one card for it: what stands
+  a news signal, an earthquake beside a tsunami message, a cyclone forecast beside a warning), the alert column opens with one card for it: what stands
   there, the dollars and second-tier sites held there, and whether the signals belong together. The sentences are
   built by rule from what the feeds stored; no model writes them. See "Situations" below.
 - **Feed status:** the page says when each outside source last answered and last failed, and why, and keeps saying
@@ -247,7 +253,7 @@ Settings the container reads, beyond the model settings above:
 | `DIB_ASK_PER_HOUR` | Questions per account per hour | 60 |
 | `DIB_ONGOING_DAYS`, `DIB_LATE_DAYS` | Days after its last change that an alert becomes an ongoing condition; days after its start that a newly seen alert counts as already running | 1, 1 |
 | `DIB_ENV_FILE` | A settings file to read in place of `.env` in the code folder. It is read before any setting is worked out, however the code is started; a variable already in the environment wins | `.env` |
-| `DIB_POLLERS` | `none` turns every live feed off (a test server); a list of names (`nws,news,volcanoes,earthquakes,tsunami`) keeps only those | all on |
+| `DIB_POLLERS` | `none` turns every live feed off (a test server); a list of names (`nws,news,volcanoes,earthquakes,tsunami,cyclones`) keeps only those | all on |
 | `FORWARDED_ALLOW_IPS` | Proxies whose forwarded address and scheme are believed: addresses or ranges, never `*`. uvicorn reads it before the app loads, so it must be in the process's own environment, not only in `.env` | `127.0.0.1` |
 | `DIB_HSTS` | `1` makes the app send `Strict-Transport-Security`. Usually the TLS proxy sends it; the rule covers every port on the host name, so turn it on only when everything on that name is HTTPS | off |
 
@@ -284,6 +290,7 @@ time to time, because a clean image picks up advisories as they are published.
 | USGS Earthquake Hazards Program | Earthquakes, PAGER impact level, ShakeMap contours | `earthquake.usgs.gov/earthquakes/feed/v1.0/` |
 | US tsunami warning centers (NOAA) | Tsunami messages as CAP documents | `www.tsunami.gov/events/xml/PAAQAtom.xml`, `PHEBAtom.xml` |
 | National Weather Service | Forecast zones to counties, for tsunami messages | `www.weather.gov/gis/ZoneCounty` |
+| National Hurricane Center (NOAA) | Tropical cyclone forecast cone, track and wind radii per advisory | `www.nhc.noaa.gov/CurrentStorms.json` and the files it links |
 | Iowa Environmental Mesonet | Past warnings for replay | `api/1/vtec/county_zone.geojson` |
 | The GDELT Project | News headlines with the places they mention, every 15 minutes | `data.gdeltproject.org/gdeltv2/<time>.gkg.csv.zip` (Global Knowledge Graph 2.1), read from its storage bucket over HTTPS |
 | us-atlas (Census boundaries) | County and state shapes | `us-atlas@3.0.1/counties-10m.json` |
@@ -300,7 +307,8 @@ on the list, in the history, in a brief and in the question bar.
 | yellow | not read | ADVISORY or YELLOW; any ash | yellow, or magnitude 6.5 with no PAGER level yet | Watch | earthquakes and tsunami messages only; a yellow volcano notice is shown on the county panel |
 | green, none | not read | NORMAL or GREEN | green | Information, cancellation | no |
 
-A news signal has no level: it is not an official notice, and it is marked unverified everywhere it appears. The
+A tropical cyclone forecast takes its level from the forecast wind at a county's closest approach: red from 64 kt,
+orange from 50, yellow from 34, each raising an alert. A news signal has no level: it is not an official notice, and it is marked unverified everywhere it appears. The
 mapping for each feed, with its reasons, is in `docs/feeds.md`.
 
 ## Risk index
@@ -431,7 +439,7 @@ An alert is one rule's reading of one feed. A situation is every open alert over
   and the second-tier sites inside the drawn areas (a site inside every drawn area is named first); a third with
   the reading.
 - **The reading** is one of four words, each by a stated rule. `linked`: an earthquake and a tsunami message are one
-  event seen by two sources. `may_follow`: a news signal sorted as a closure, an outage, a fire or an accident,
+  event seen by two sources, and a cyclone forecast beside a weather warning is most likely one storm. `may_follow`: a news signal sorted as a closure, an outage, a fire or an accident,
   whose coverage began after the hazard did, may be its consequence; the card says nothing confirms it. `separate`:
   any other news signal, or one whose coverage began first. `independent`: two official hazards of different kinds.
   A card that holds a replay gives no reading.
@@ -449,7 +457,7 @@ news signal placed beside a real weather warning.
   modules that have a seed step of their own (`--list` shows them)
 - `dibwatch/app.py`: API, one poller per feed, feed status, alert stream; `dibwatch/alerts.py`: alert matching and the
   life of an alert, shared by live and replay
-- `dibwatch/feeds/`: one module per feed, found by file name (`nws`, `volcanoes`, `earthquakes`, `tsunami`, and the second tier); the rules for
+- `dibwatch/feeds/`: one module per feed, found by file name (`nws`, `volcanoes`, `earthquakes`, `tsunami`, `cyclones`, and the second tier); the rules for
   writing one are in `docs/feeds.md`. `dibwatch/http.py`: the one paced, retrying client they share
 - `dibwatch/situations.py`: one fused picture per county where alerts of different kinds stand at once
 - `dibwatch/sites.py`: points below the county, tied to an event's own area
@@ -462,7 +470,7 @@ news signal placed beside a real weather warning.
 - `tools/auth_test.py`: sign-in and permission test against a running test instance
 - `tools/test_http.py`: what the shared HTTP client will open, on a first request and on a redirect; `tools/test_env.py`: the settings file is read before anything else; `tools/test_pools.py`: a feed or a model that hangs cannot hold up the rest
 - `tools/test_situations.py`: offline check of situations on made-up alerts
-- `tools/test_changes.py`, `tools/test_nws.py`, `tools/test_volcanoes.py`, `tools/test_earthquakes.py`, `tools/test_tsunami.py`, `tools/test_subawards.py`: offline tests of
+- `tools/test_changes.py`, `tools/test_nws.py`, `tools/test_volcanoes.py`, `tools/test_earthquakes.py`, `tools/test_tsunami.py`, `tools/test_cyclones.py`, `tools/test_subawards.py`: offline tests of
   the alert life and of each feed's parsing, on saved real samples under `tests/fixtures/`
 - `Dockerfile`, `requirements.lock`: the container image and its exact, hashed dependencies; `deploy/k8s/`: Kubernetes
   manifests; `deploy/dib-watch.service`: systemd unit for one machine; `.github/workflows/image.yml`: build and scan
@@ -507,6 +515,11 @@ estimates, and a news signal is an unverified headline, not a confirmed event.
 - A tsunami message is tied to whole counties by forecast zone, so a watch along a coast puts every dollar in those
   counties under it, inland work included. The same warning can also arrive through the Weather Service feed as a
   second alert; the two are not merged, and each names the other where the event line matches.
+- No tropical cyclone had a current forecast while that feed was built (December). It was run on 74 real past
+  advisories of six storms (Helene, Ian, Milton, Beryl, Hone, Hilary), which the Hurricane Center keeps at the same
+  addresses; the list of active storms during a real storm has not been seen. Counties are tied by their centre, a
+  wide wind field puts whole counties' dollars under a yellow, the level moves when the forecast wind crosses 50
+  or 64 kt, and the four storms backtested all made landfall, so nothing here measures false alarms.
 - An earthquake's distances, and the choice of intensity VI as "strong shaking", are starting values that have not
   been tested against past earthquakes.
 - An upgrade from 0.2 closes every open weather alert once and opens it again under its event key, so they all show

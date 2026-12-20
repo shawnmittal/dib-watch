@@ -19,7 +19,7 @@ const S = { me: null, meta: null, sector: null, rows: [], byFips: new Map(), wei
 
 /* Alerts are of two sorts: an event over counties (a weather warning, a volcano notice) and a news signal about a supplier. */
 const HAZ = (a) => a.kind !== "news";
-const KIND = { weather: "WEATHER", volcano: "VOLCANO", ash: "ASH", earthquake: "EARTHQUAKE", tsunami: "TSUNAMI", news: "NEWS" };
+const KIND = { weather: "WEATHER", volcano: "VOLCANO", ash: "ASH", earthquake: "EARTHQUAKE", tsunami: "TSUNAMI", cyclone: "CYCLONE", news: "NEWS" };
 const RANK = { red: 4, orange: 3, signal: 3, yellow: 2, green: 1 };
 const cap = (t) => t ? t[0].toUpperCase() + t.slice(1) : "";
 const ms = (t) => { const d = new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(t || "") ? t : (t || "") + "Z"); return isNaN(d) ? null : d.getTime(); };
@@ -154,7 +154,7 @@ async function initMap() {
     <div class="key"><span class="ring"></span>ring size: spend in this view</div>
     <div class="key"><span class="al red"></span>red alert, new or changed</div><div class="key"><span class="al orange"></span>orange alert, new or changed</div>
     <div class="key"><span class="al quiet"></span>ongoing condition</div><div class="key"><span class="al area"></span>area drawn by the source</div>
-    <div class="key"><span class="vo"></span>volcano or epicentre behind an alert</div><div class="key"><span class="st"></span>second-tier site near an alert</div><div class="key"><span class="nw"></span>news signal, unverified</div>`;
+    <div class="key"><span class="vo"></span>volcano, epicentre or storm behind an alert</div><div class="key"><span class="st"></span>second-tier site near an alert</div><div class="key"><span class="nw"></span>news signal, unverified</div>`;
   await MapView.init($("#map"), {
     hover(p, x, y, site) {
       const tip = $("#tip"); if (!p && !site) { tip.hidden = true; return; }
@@ -188,6 +188,9 @@ function paintAlerts() {
   if (!S.mapReady) return;
   MapView.setAlerts({ red, orange, quiet, news });
   MapView.setAreas(S.alerts.filter((a) => top(a) && a.geometry).map((a) => ({ rings: ringsOf(a.geometry), level: a.level })));
+  const storms = S.alerts.filter((a) => a.kind === "cyclone" && a.status === "OPEN");   // the forecast track is asked for only while a storm's forecast holds an alert open
+  if (!storms.length) MapView.setTracks([]);
+  else api("/api/cyclones", QUIET).then((g) => MapView.setTracks((g.features || []).filter((f) => f.properties.layer === "track").map((f) => ({ line: f.geometry.coordinates, level: (storms.find((a) => a.detail?.storm_id === f.properties.storm_id) || storms[0]).level })))).catch(() => {});
   MapView.setPoints(S.alerts.filter((a) => HAZ(a) && a.status === "OPEN" && a.lon != null && a.detail?.origin_name && a.kind !== "tsunami")   /* a tsunami's origin is an earthquake that can be an ocean away: its counties are shaded, its origin is not marked */.map((a) => ({ lon: a.lon, lat: a.lat, level: a.level, name: a.detail.origin_name })));
   const seen = new Set();   // a site under two alerts is drawn once
   MapView.setSites(S.alerts.filter(top).flatMap((a) => (a.near || []).map((st) => ({ ...st, alert: a.event }))).filter((st) => !seen.has(st.site_id) && seen.add(st.site_id)));
@@ -315,7 +318,7 @@ function inEffect(a) {   // "since 2026-12-20 21:00 UTC (3 hours ago) until ..."
 }
 function siteLine(a) {   // the second-tier sites an alert is tied to, inside the source's own area first
   const n = a.near || []; if (!n.length) return "";
-  const head = a.near_inside ? `<b>${a.near_inside}</b> second-tier site${a.near_inside > 1 ? "s" : ""} inside the warned area` : a.geometry ? "Second-tier sites near the warned area" : "Second-tier sites in these counties";
+  const head = a.near_inside ? `<b>${a.near_inside}</b> second-tier site${a.near_inside > 1 ? "s" : ""} inside ${a.kind === "cyclone" ? "the forecast cone" : a.kind === "earthquake" ? "the area of strong shaking" : "the warned area"}` : a.geometry ? "Second-tier sites near the warned area" : "Second-tier sites in these counties";
   return `<div class="cos near" title="${esc(a.near_note || "")}">${head}: ${n.slice(0, 3).map((st) => `<a data-f="${esc(st.fips)}">${esc(st.name)}, ${esc(st.state)}</a> ${money(st.value)}${st.km != null && !st.inside ? ` (${st.km} km)` : ""}`).join(" · ")}${a.near_total > 3 ? ` · and ${a.near_total - 3} more` : ""}</div>`;
 }
 function hazardCard(a, opt = {}) {   // opt.quiet: an ongoing condition, shorter. opt.compact: inside the county panel, no buttons

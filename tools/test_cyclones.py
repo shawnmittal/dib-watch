@@ -510,8 +510,8 @@ check("advisory 6, Tropical Storm Helene: the same alert, red for Taylor and Leo
 check("it began with the first advisory of the run, and names the advisory before and how far the forecast moved", (a["effective"], a["detail"]["previous_advisory"], a["detail"]["shift"], a["detail"]["advisories_held"], alert_row(HEL)["effective"]),
       ("2024-09-23T15:00:00Z", "1", {"km": 224, "valid_time": "2024-09-26T06:00:00Z"}, 2, "2024-09-23T15:00:00Z"))
 al = next(x for x in A.current("all") if x["alert_id"] == HEL)
-check("sites inside the cone are listed as inside the area (the wording is the shared one for any drawn area)", [(s["name"], s["inside"], s["basis"]) for s in al.get("near") or []],
-      [("Tallahassee", True, "inside the warned area"), ("Perry", True, "inside the warned area")])
+check("sites inside the cone are listed as inside the area , in those words", [(s["name"], s["inside"], s["basis"]) for s in al.get("near") or []],
+      [("Tallahassee", True, "inside the forecast cone"), ("Perry", True, "inside the forecast cone")])
 at(2024, 9, 25, 22, 0)
 files_10 = serve("al092024", "10")
 new, more = go(helene("10", "2024-09-25T21:00:00Z", "HU", -86.6, 22.5, 75))
@@ -525,7 +525,7 @@ check("its headline", a["headline"], "Hurricane Helene: Leon County, FL is insid
       "9 more watched counties are at a level (2 red, 2 orange, 6 yellow in all). National Hurricane Center advisory 10, issued 25 Sep 21:00Z; the storm's maximum wind then was 75 kt. "
       "The wind is the storm's forecast maximum, not the wind in the county.")
 al = next(x for x in A.current("all") if x["alert_id"] == HEL)
-check("a site outside the cone is listed by its distance from it", [(s["name"], s["inside"], s["basis"]) for s in al.get("near") or []], [("Tallahassee", True, "inside the warned area"), ("Perry", False, "about 36 km from the warned area")])
+check("a site outside the cone is listed by its distance from it", [(s["name"], s["inside"], s["basis"]) for s in al.get("near") or []], [("Tallahassee", True, "inside the forecast cone"), ("Perry", False, "about 36 km from the forecast cone")])
 m = Cy.forecast_map()
 check("the forecast for a map: the cone, the track, 8 positions and 13 wind areas", ({k: sum(1 for f in m["features"] if f["properties"]["layer"] == k) for k in ("cone", "track", "point", "wind_area")}, m["features"][1]["geometry"]["coordinates"][:2],
                                                                                     m["features"][2]["properties"]),

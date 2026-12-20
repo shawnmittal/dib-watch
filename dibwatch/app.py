@@ -347,6 +347,11 @@ def notice_rows(fips):
         c = next(c for c in r["counties"] if c["fips"] == fips)
         out.append({"kind": "earthquake", "title": r["title"], "level": r["level"], "raw_level": r["raw_level"] or r.get("level_basis"), "source": r["source"], "time": r["origin_time"], "url": r["url"],
                     "how": f"{round(c['km'])} km" if c.get("km") is not None else None, "basis": c["basis"]})
+    f = FEEDS.get("cyclones")
+    for r in (f.in_force(fips) if f else []):
+        c = next(c for c in r["counties"] if c["fips"] == fips)
+        out.append({"kind": "cyclone", "title": f"{r['title']}, advisory {r['advisory']}", "level": c["level"], "raw_level": f"{c['wind_kt']} kt forecast at closest approach" if c.get("wind_kt") is not None else None, "source": r["source"],
+                    "time": r["issued"], "url": r.get("url"), "how": f"{round(c['km'])} km from the track" if c.get("km") is not None else None, "basis": c["basis"]})
     f = FEEDS.get("tsunami")
     for r in (f.in_force(fips=fips) if f else []):
         c = next(c for c in r["counties"] if c["fips"] == fips)
@@ -467,6 +472,12 @@ def alerts(scope: str = "focus", u: dict = Depends(U.active)):
                        "red_new_or_changed": sum(1 for a in fresh if a["level"] == "red" and a["status"] == "OPEN")},
             "situations": SIT.current(sc, live),   # the counties where two or more kinds of alert stand at once, from the same alerts
             "feed_status": feed_status()}
+
+@app.get("/api/cyclones", dependencies=READ)
+def cyclones():
+    """The forecast of every tropical cyclone with a current advisory, as GeoJSON: cone, track, positions and wind areas (dibwatch/feeds/cyclones.py)."""
+    f = FEEDS.get("cyclones")
+    return f.forecast_map() if f else {"type": "FeatureCollection", "features": []}
 
 @app.get("/api/situations", dependencies=READ)
 def situations(scope: str = "focus", u: dict = Depends(U.active)):

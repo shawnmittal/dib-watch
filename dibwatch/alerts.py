@@ -341,6 +341,7 @@ WOULD_CHANGE = {"weather": "the Weather Service ending, extending or upgrading t
                 "volcano": "the source raising or lowering the level, or ash reaching or leaving the counties. It is read every 15 minutes.",
                 "earthquake": "a revised magnitude or impact level, a ShakeMap that redraws the area of strong shaking, or aftershocks. An earthquake stays listed for seven days.",
                 "tsunami": "the warning centre upgrading, downgrading or cancelling the message. A cancellation ends the alert.",
+                "cyclone": "the next advisory (every six hours, every three near land): the track moving, the forecast wind changing, or the 72-hour window reaching more counties.",
                 "news": "more articles (each extends it), an official source confirming or denying it, or 36 hours with no new article, which clears it.",
                 None: "the source changing or ending its report. Each change is recorded in the alert's history."}
 

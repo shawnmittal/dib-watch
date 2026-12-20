@@ -26,6 +26,7 @@ WHAT A CARD HOLDS
 
 WHETHER THE SIGNALS BELONG TOGETHER (reading(), the one place the judgement is made)
     linked        an earthquake and a tsunami message: the tsunami centres issue a message because of an earthquake.
+                  A cyclone forecast and a weather warning: most likely the same storm, forecast and in force.
     may_follow    a news signal of a kind a natural hazard can cause (a closure, an outage, a fire, an accident) whose
                   first article is not older than the hazard: it may be a consequence. The card says to read the
                   articles; it does not say it is one.
@@ -39,9 +40,9 @@ The wording is in one place, sentences(). tools/test_situations.py checks the ru
 import datetime
 from . import alerts as A, config as C
 
-ORDER = ("tsunami", "earthquake", "volcano", "weather", "news")   # how the kinds are listed on a card; a kind not named here goes before news
+ORDER = ("tsunami", "earthquake", "cyclone", "volcano", "weather", "news")   # how the kinds are listed on a card; a kind not named here goes before news
 WORDS = {"weather": ("a weather warning", "weather warnings"), "volcano": ("a volcano notice", "volcano notices"), "earthquake": ("an earthquake", "earthquakes"),
-         "tsunami": ("a tsunami message", "tsunami messages"), "news": ("an unverified news signal", "unverified news signals")}
+         "tsunami": ("a tsunami message", "tsunami messages"), "cyclone": ("a tropical cyclone forecast", "tropical cyclone forecasts"), "news": ("an unverified news signal", "unverified news signals")}
 CAN_FOLLOW = ("closure", "outage", "fire", "accident")   # news categories (news.CATEGORIES) that a natural hazard can cause
 NUMBER = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"]
 MON = ["", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
@@ -88,7 +89,9 @@ def reading(alerts):
                 agreement = agreement or "separate"
                 why = f"its coverage began before the hazard did ({clock(a['began'])} against {clock(first)})" if cat in CAN_FOLLOW else f"it is sorted as {cat}, which the hazard does not explain"
                 out.append(f"The news signal and the official warning are two things that share a county: {why}.")
-    ok = {a["kind"] for a in official}; pair = {"earthquake", "tsunami"} <= ok
+    if {"cyclone", "weather"} <= kinds:   # the Hurricane Center's forecast and the Weather Service's warnings for the same storm
+        agreement = agreement or "linked"; out.append("The cyclone forecast and the weather warning are most likely the same storm: the forecast says where it is heading, the warning what is in force now.")
+    ok = {a["kind"] for a in official} - ({"weather"} if {"cyclone", "weather"} <= kinds else set()); pair = {"earthquake", "tsunami"} <= ok
     if len(ok - ({"earthquake", "tsunami"} if pair else set())) >= (1 if pair else 2):   # two official hazards that no rule ties together
         agreement = agreement or "independent"
         out.append("The official hazards are of different kinds and come from different sources: neither explains the other, and the county carries both at once.")
